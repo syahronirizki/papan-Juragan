@@ -11,7 +11,7 @@ A row is `passed` only when its Proof column names a test, a measured number or 
 | 00 Tooling | done | 2026-12-23 | No acceptance IDs in this phase. Tool choices are in `docs/TOOLING.md` |
 | 01 Walking skeleton, live on pages.dev | done | 2026-12-23 | Live at https://papan-juragan.pages.dev. Typecheck, 7 unit tests and the build pass; all 9 browser tests pass both locally and against the live site, with the socket on `wss://` at the same host and no Content Security Policy errors |
 | 02 Rules engine | done | 2026-12-23 | 91 rule, bot and random-play tests, 10,000 bot matches without an illegal move, stall or negative cash, 98.9% branch coverage. Figures under "Match statistics" |
-| 03 Room server | not started | | |
+| 03 Room server | done | 2026-12-23 | 51 tests in the Workers runtime, 11 browser tests. 25 rooms with 100 players: 95% of actions answered within 45 ms locally, no errors. 1.93 rows written per action |
 | 04 Board, light, camera, loading | not started | | |
 | 05 Playable match in 3D | not started | | |
 | 06 Interface and controls | not started | | |
@@ -24,7 +24,9 @@ A row is `passed` only when its Proof column names a test, a measured number or 
 
 | Item | Needed by |
 |---|---|
-| Live rooms have no `Origin` check and no message limit until AC-10.5 and the limits in phase 03, so a script could use up the free daily quota | 03 |
+| The live site still runs phase 01, without the origin check and limits of phase 03, until the next deploy | next deploy |
+| A script outside a browser can fake `Origin` and create rooms until the free daily quota is used up. Unused rooms delete themselves after 10 minutes. A limit per address needs a Cloudflare setting | 10 |
+| `/security-review` needs a git remote, which this repository does not have. Phase 03 was reviewed by hand with the same checklist instead | 09 |
 | Players who trade a lot make matches harsher: with bots offering a trade every third turn, 4-player Normal ended with a bankruptcy in 98% of matches instead of 56%. The numbers in `board.json` are unchanged; decide after real matches | 06 |
 | Model name of the Android test phone, for `docs/PERF.md` | 09 |
 
@@ -44,6 +46,17 @@ Cases the PRD leaves open. Each takes the simplest reading and has a test in `pa
 - The free upgrade cannot be declined. When the clock runs out the most valuable one is chosen.
 - Half amounts round against the player: sales down, redeeming up.
 - Bankrupt players rank below everyone still in the match, the last to go first.
+
+## Room clarifications
+
+- While nobody is connected the match waits and nothing runs. After 2 hours the room deletes itself. Whoever returns first gets a full clock, and the others get a new 60 seconds.
+- Managing property does not add time to the turn clock. Each new decision does.
+- "Alone against bots" means one person whose seat is not played by a bot. They can pause without limit. Otherwise only the host can pause.
+- Leaving on purpose during a match is final: a bot keeps the seat. When the last person leaves, the room closes.
+- The host changes only when the host leaves or stays away for 60 seconds, and does not change back.
+- `rematch` returns the room to the lobby, where everyone gets ready again.
+- Joining twice with the same seat closes the older connection.
+- The server also sends `emote`, which PRD 5.6 does not list among its messages.
 
 ## Match statistics
 
@@ -102,7 +115,7 @@ Cases the PRD leaves open. Each takes the simplest reading and has a test in `pa
 | AC-3.6 | Win and lose conditions | 02 | unit | passed | `packages/engine/test/money.test.ts`, "the end of a match" and "debt" |
 | AC-3.7 | NPC behaviour follows its logic | 02 | unit | passed | `packages/engine/test/matches.test.ts`, 10,000 matches, and `bots.test.ts` |
 | AC-3.8 | Collectibles and rewards | 02, 08 | unit | open | Salary, pot and cards pass: `packages/engine/test/turn.test.ts`, "rolling and moving", "tiles" and "cards". Coins in the Plaza are phase 08 |
-| AC-3.9 | Menu, gameplay, pause, game over transitions | 03, 06 | unit, e2e | open | |
+| AC-3.9 | Menu, gameplay, pause, game over transitions | 03, 06 | unit, e2e | open | Server side passes: `apps/server/test/match.test.ts`, "refuses every step that does not fit the phase". Screens are phase 06 |
 
 ### 4. Controls
 
@@ -186,10 +199,10 @@ Cases the PRD leaves open. Each takes the simplest reading and has a test in `pa
 | ID | Criterion | Phase | Proof type | Status | Proof |
 |---|---|---|---|---|---|
 | AC-10.1 | Assets from trusted sources | 01 | e2e | passed | `e2e/skeleton.spec.ts`, "AC-10.1 everything comes from our own host, and the browser blocks the rest", locally and on the live site |
-| AC-10.2 | User input validated | 03 | unit | open | |
-| AC-10.3 | Server-side validation | 03 | unit | open | |
-| AC-10.4 | Client state is not authoritative | 03 | unit | open | |
-| AC-10.5 | WSS/HTTPS only | 03 | unit | open | |
+| AC-10.2 | User input validated | 03 | unit | passed | `apps/server/test/tampering.test.ts`; the page checks the name and code with the same schemas |
+| AC-10.3 | Server-side validation | 03 | unit | passed | `apps/server/test/tampering.test.ts`, "cannot move for someone else, out of order, or with an old revision" |
+| AC-10.4 | Client state is not authoritative | 03 | unit | passed | `apps/server/test/tampering.test.ts`, "cannot send dice, cash or anything else outside the protocol" |
+| AC-10.5 | WSS/HTTPS only | 03 | unit | passed | `apps/server/test/tampering.test.ts` and `e2e/skeleton.spec.ts`, "other websites" |
 | AC-10.6 | Network failure does not crash rendering | 05 | e2e | open | |
 | AC-10.7 | Tab suspension and resumption | 05 | e2e | open | |
 | AC-10.8 | No critical errors or unhandled exceptions | 01 | e2e | passed | `e2e/fixtures.ts` applies it to every test; the two "AC-10.8 the shared fixture" tests in `e2e/skeleton.spec.ts` prove that it catches both kinds and fails the test |

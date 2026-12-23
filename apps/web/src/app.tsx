@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'preact/hooks';
 import { t } from './i18n';
-import { createRoom, joinRoom, lastRoll, problem, roll, roomCode, status } from './room';
+import { act, createRoom, joinRoom, lastRoll, mySeat, nickname, problem, room, roomCode, send, status } from './room';
 
 function Cube() {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -22,7 +22,7 @@ function Cube() {
   return <canvas ref={canvas} class="cube" aria-hidden="true" />;
 }
 
-function Lobby() {
+function Entrance() {
   const busy = status.value === 'connecting';
   const submit = (event: SubmitEvent) => {
     event.preventDefault();
@@ -30,6 +30,15 @@ function Lobby() {
   };
   return (
     <>
+      <label for="name">{t('nameLabel')}</label>
+      <input
+        id="name"
+        value={nickname.value}
+        maxLength={16}
+        autocomplete="off"
+        spellcheck={false}
+        onInput={(event) => (nickname.value = event.currentTarget.value)}
+      />
       <button type="button" class="primary" disabled={busy} onClick={createRoom}>
         {t('createRoom')}
       </button>
@@ -55,30 +64,47 @@ function Lobby() {
 }
 
 function Table() {
+  const { phase, host, seats, match } = room.value!;
   const last = lastRoll.value;
+  const me = seats.find(({ id }) => id === mySeat.value);
+  const myTurn = match?.players[match.turn]?.id === mySeat.value;
   return (
     <>
       <p class="room">
         {t('room')} <strong data-testid="room-code">{roomCode}</strong>
       </p>
-      <div class="roll" aria-live="polite">
-        {last ? (
-          <>
-            <p class="dice" data-testid="dice">
-              {last.dice[0]} + {last.dice[1]}
-            </p>
-            <p data-testid="roll-number">
-              {t('rollNumber')}
-              {last.n}
-            </p>
-          </>
-        ) : (
-          <p>{t('noRoll')}</p>
-        )}
-      </div>
-      <button type="button" class="primary" onClick={roll}>
-        {t('roll')}
-      </button>
+      <ul>
+        {seats.map(({ id, name, ready }) => (
+          <li key={id}>
+            {name} {phase === 'lobby' && (ready || id === host) && '✓'}
+          </li>
+        ))}
+      </ul>
+      {phase === 'lobby' && host === mySeat.value && (
+        <>
+          <button type="button" onClick={() => send({ t: 'addBot' })}>
+            {t('addBot')}
+          </button>
+          <button type="button" class="primary" onClick={() => send({ t: 'start' })}>
+            {t('start')}
+          </button>
+        </>
+      )}
+      {phase === 'lobby' && host !== mySeat.value && (
+        <button type="button" class="primary" onClick={() => send({ t: 'setReady', ready: !me?.ready })}>
+          {t('ready')}
+        </button>
+      )}
+      {match && (
+        <>
+          <p class="dice" data-testid="dice" aria-live="polite">
+            {last && `${last[0]} + ${last[1]}`}
+          </p>
+          <button type="button" class="primary" disabled={!myTurn || match.step.type !== 'roll'} onClick={() => act({ type: 'roll' })}>
+            {t('roll')}
+          </button>
+        </>
+      )}
     </>
   );
 }
@@ -89,7 +115,7 @@ export function App() {
       <h1>Juragan</h1>
       <Cube />
       <section class="panel">
-        {status.value === 'open' ? <Table /> : <Lobby />}
+        {status.value === 'open' ? <Table /> : <Entrance />}
         <p class="notice" role="status">
           {status.value === 'connecting' ? t('connecting') : problem.value && t(problem.value)}
         </p>

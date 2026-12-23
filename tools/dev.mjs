@@ -61,7 +61,7 @@ function isOpen(port) {
 /** Port 8788 opens before Pages can reach the room server, so only a created room proves the game works. */
 async function canCreateRoom() {
   try {
-    const response = await fetch('http://localhost:8788/api/rooms', { method: 'POST', signal: AbortSignal.timeout(5000) });
+    const response = await fetch('http://localhost:8788/api/rooms', { method: 'POST', headers: { Origin: 'http://localhost:8788' }, signal: AbortSignal.timeout(5000) });
     return response.status === 201;
   } catch {
     return false;

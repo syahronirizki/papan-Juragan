@@ -17,10 +17,12 @@
     "e2e": "playwright test",
     "deploy:server": "npm run deploy -w @juragan/server",
     "deploy:web": "npm run build && npm run deploy -w @juragan/web",
-    "sim": "node tools/sim.ts"
+    "sim": "node tools/sim.ts",
+    "loadtest": "node tools/loadtest.ts"
   },
   "devDependencies": {
     "@juragan/engine": "0.0.0",
+    "@juragan/protocol": "0.0.0",
     "@playwright/test": "1.66.1",
     "@types/node": "22.20.8",
     "typescript": "7.1.2",

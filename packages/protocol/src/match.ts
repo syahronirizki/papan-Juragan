@@ -1,0 +1,106 @@
+// Schemas for the engine's own types. `satisfies` keeps them in step: a field that is missing or
+// has another type here is a compile error.
+import type { GameEvent, Goods, Move, PublicState, Standing, Trade } from '@juragan/engine';
+import { z } from 'zod';
+
+const whole = z.int();
+const amount = z.int().min(0).max(1_000_000);
+const seat = z.int().min(0).max(3);
+const tile = z.int().min(0).max(63);
+
+// ---------------------------------------------------------------- From the player. Strict: an extra field is refused.
+
+const offered = z.strictObject({
+  cash: amount,
+  tiles: z.array(tile).max(64),
+  passes: z.int().min(0).max(24),
+}) satisfies z.ZodType<Goods>;
+
+export const moveSchema = z.discriminatedUnion('type', [
+  z.strictObject({
+    type: z.literal([
+      'roll', 'payJam', 'usePass', 'endTurn', 'buy', 'decline', 'pass', 'bookFlight', 'skipFlight',
+      'acceptTrade', 'rejectTrade', 'cancelTrade', 'settleDebt',
+    ]),
+  }),
+  z.strictObject({ type: z.literal(['fly', 'build', 'sell', 'mortgage', 'redeem', 'freeBuild']), tile }),
+  z.strictObject({ type: z.literal('bid'), amount }),
+  z.strictObject({ type: z.literal('offerTrade'), to: seat, give: offered, get: offered }),
+]) satisfies z.ZodType<Move>;
+
+// ---------------------------------------------------------------- From the server
+
+const goods = z.object({ cash: whole, tiles: z.array(tile), passes: whole }) satisfies z.ZodType<Goods>;
+const trade = z.object({ from: seat, to: seat, give: goods, get: goods }) satisfies z.ZodType<Trade>;
+const reason = z.enum(['rent', 'tax', 'card', 'jam', 'flight']);
+const debt = { seat, to: seat.nullable(), amount: whole, reason };
+const ending = {
+  reason: z.enum(['lastStanding', 'roundCap']),
+  ranking: z.array(z.object({ seat, netWorth: whole, cash: whole }) satisfies z.ZodType<Standing>),
+};
+
+export const modeSchema = z.enum(['cepat', 'normal', 'tuntas']);
+
+export const matchSchema = z.object({
+  mode: modeSchema,
+  round: whole,
+  cap: whole,
+  turn: seat,
+  revision: whole,
+  pot: whole,
+  doubles: whole,
+  again: z.boolean(),
+  offers: whole,
+  step: z.discriminatedUnion('type', [
+    z.object({ type: z.literal('roll') }),
+    z.object({ type: z.literal('buy'), tile }),
+    z.object({ type: z.literal('auction'), tile, bid: whole, bidder: seat.nullable(), active: z.array(seat) }),
+    z.object({ type: z.literal('airport') }),
+    z.object({ type: z.literal('freeBuild') }),
+    z.object({ type: z.literal('trade'), trade, back: z.enum(['roll', 'end']) }),
+    z.object({ type: z.literal('debt') }),
+    z.object({ type: z.literal('end') }),
+    z.object({ type: z.literal('over'), ...ending }),
+  ]),
+  debts: z.array(z.object(debt)),
+  owedMove: whole,
+  players: z.array(
+    z.object({
+      id: z.string(),
+      cash: whole,
+      position: tile,
+      jam: whole,
+      passes: z.array(z.string()),
+      flight: z.boolean(),
+      out: whole.nullable(),
+    }),
+  ),
+  tiles: z.array(z.object({ owner: seat.nullable(), level: whole, mortgaged: z.boolean() })),
+}) satisfies z.ZodType<PublicState>;
+
+export const eventSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('turnStarted'), seat, round: whole }),
+  z.object({ type: z.literal('diceRolled'), seat, dice: z.tuple([z.int().min(1).max(6), z.int().min(1).max(6)]) }),
+  z.object({
+    type: z.literal('tokenMoved'),
+    seat,
+    from: tile,
+    to: tile,
+    steps: whole,
+    by: z.enum(['dice', 'card', 'flight', 'jam']),
+  }),
+  z.object({ type: z.literal('auctionStarted'), tile, seats: z.array(seat) }),
+  z.object({ type: z.literal('auctionEnded'), seat: seat.nullable(), tile, amount: whole }),
+  z.object({ type: z.literal(['bought', 'bidPlaced', 'mortgaged', 'redeemed']), seat, tile, amount: whole }),
+  z.object({ type: z.literal('bidPassed'), seat, tile }),
+  z.object({ type: z.literal(['salaryPaid', 'received', 'potCollected']), seat, amount: whole }),
+  z.object({ type: z.literal('cardDrawn'), seat, card: z.string() }),
+  z.object({ type: z.literal(['paid', 'debtStarted']), ...debt }),
+  z.object({ type: z.literal(['jammed', 'flightBooked']), seat }),
+  z.object({ type: z.literal('jamRollFailed'), seat, left: whole }),
+  z.object({ type: z.literal('jamLeft'), seat, how: z.enum(['fee', 'pass', 'doubles']) }),
+  z.object({ type: z.literal(['built', 'sold']), seat, tile, level: whole, amount: whole }),
+  z.object({ type: z.literal(['tradeOffered', 'tradeAccepted', 'tradeRejected', 'tradeCancelled']), trade }),
+  z.object({ type: z.literal('bankrupt'), seat, to: seat.nullable(), cash: whole, tiles: z.array(tile) }),
+  z.object({ type: z.literal('matchEnded'), ...ending }),
+]) satisfies z.ZodType<GameEvent>;

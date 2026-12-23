@@ -1,36 +1,135 @@
 import { z } from 'zod';
+import { eventSchema, matchSchema, modeSchema, moveSchema } from './match.ts';
 
-// Phase 01 only: just enough to prove one server roll reaches every browser.
-// Phase 03 replaces the two message unions with the full list in PRD 5.6.
+// ---------------------------------------------------------------- Rooms
 
 /** 31 characters that cannot be mistaken for one another: no 0, O, 1, I or L. */
 export const ROOM_CODE_ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
 export const ROOM_CODE_LENGTH = 5;
 export const roomCodeSchema = z.string().regex(/^[2-9A-HJKMNP-Z]{5}$/);
-
 export const createdRoomSchema = z.object({ code: roomCodeSchema });
 
-const dieSchema = z.int().min(1).max(6);
-export const rollSchema = z.object({
-  /** Counts up from 1 within a room. */
-  n: z.int().positive(),
-  dice: z.tuple([dieSchema, dieSchema]),
-});
-export type Roll = z.infer<typeof rollSchema>;
+export const MAX_SEATS = 4;
+export const PIECES = ['becak', 'pinisi', 'angkot', 'gerobak', 'ayam', 'kancil'] as const;
+export const pieceSchema = z.enum(PIECES);
+export type Piece = z.infer<typeof pieceSchema>;
 
-const clientMessageSchema = z.discriminatedUnion('t', [z.object({ t: z.literal('roll') })]);
+export const EMOTES = ['halo', 'mantap', 'aduh', 'ayo', 'wkwk', 'makasih'] as const;
+export const emoteSchema = z.enum(EMOTES);
+
+/** 2 to 16 characters: letters, digits, spaces and a little punctuation. No invisible or direction-changing characters. */
+export const nicknameSchema = z
+  .string()
+  .max(64)
+  .transform((name) => name.normalize('NFC').trim().replace(/\s+/g, ' '))
+  .pipe(z.string().regex(/^[\p{L}\p{N}][\p{L}\p{M}\p{N} ._'-]{1,15}$/u));
+
+const seatIdSchema = z.string().regex(/^s\d{1,6}$/);
+const tokenSchema = z.string().regex(/^[0-9a-f]{32}$/);
+
+export const phaseSchema = z.enum(['lobby', 'playing', 'paused', 'results', 'closed']);
+export type Phase = z.infer<typeof phaseSchema>;
+
+const seatSchema = z.object({
+  id: seatIdSchema,
+  name: z.string(),
+  piece: pieceSchema,
+  bot: z.boolean(),
+  ready: z.boolean(),
+  connected: z.boolean(),
+  /** A bot plays for this person until they return. */
+  standIn: z.boolean(),
+});
+export type SeatInfo = z.infer<typeof seatSchema>;
+
+const clockSchema = z.object({
+  kind: z.enum(['turn', 'auction', 'trade', 'debt', 'pause']),
+  /** Server time in milliseconds. */
+  at: z.int(),
+});
+
+const presence = { host: seatIdSchema.nullable(), seats: z.array(seatSchema) };
+const clock = { clock: clockSchema.nullable(), now: z.int() };
+
+const snapshotSchema = z.object({
+  phase: phaseSchema,
+  mode: modeSchema,
+  ...presence,
+  /** `players[].id` is the ID of a seat above. */
+  match: matchSchema.nullable(),
+  pausesLeft: z.int(),
+  ...clock,
+});
+export type Snapshot = z.infer<typeof snapshotSchema>;
+
+// ---------------------------------------------------------------- Messages. Client ones are strict: an extra field is refused.
+
+const profile = { name: nicknameSchema, piece: pieceSchema };
+
+const clientMessageSchema = z.discriminatedUnion('t', [
+  /** Always first. A known token gives the old seat back, whatever the profile says. */
+  z.strictObject({ t: z.literal('hello'), token: tokenSchema.nullable(), ...profile }),
+  z.strictObject({ t: z.literal('setProfile'), ...profile }),
+  z.strictObject({ t: z.literal('setReady'), ready: z.boolean() }),
+  z.strictObject({ t: z.literal('configure'), mode: modeSchema }),
+  z.strictObject({ t: z.literal('addBot') }),
+  /** Your own seat to leave, or as host someone else's in the lobby. */
+  z.strictObject({ t: z.literal('removeSeat'), seat: seatIdSchema }),
+  z.strictObject({ t: z.literal(['start', 'pause', 'resume', 'rematch']) }),
+  z.strictObject({
+    t: z.literal('action'),
+    /** Chosen by the client. Sending the same one again is harmless. */
+    id: z.string().min(1).max(36),
+    /** `match.revision` this was based on. */
+    revision: z.int().min(0),
+    move: moveSchema,
+  }),
+  z.strictObject({ t: z.literal('emote'), emote: emoteSchema }),
+  /** Phase 08. The server refuses it until then. */
+  z.strictObject({ t: z.literal('plazaMove'), x: z.number(), y: z.number(), z: z.number(), turn: z.number() }),
+]);
 export type ClientMessage = z.infer<typeof clientMessageSchema>;
+/** What a client writes: the nickname before it is trimmed. */
+export type ClientMessageInput = z.input<typeof clientMessageSchema>;
+
+export const errorCodeSchema = z.enum([
+  'notAllowed', // not in this phase, not the host, or not possible yet
+  'illegalMove',
+  'stale', // based on an old revision; a snapshot follows
+  'pieceTaken',
+  'roomFull',
+]);
+export type ErrorCode = z.infer<typeof errorCodeSchema>;
 
 const serverMessageSchema = z.discriminatedUnion('t', [
-  z.object({ t: z.literal('welcome'), lastRoll: rollSchema.nullable() }),
-  z.object({ t: z.literal('rolled'), roll: rollSchema }),
+  z.object({ t: z.literal('welcome'), seat: seatIdSchema, token: tokenSchema, snapshot: snapshotSchema }),
+  z.object({ t: z.literal('snapshot'), snapshot: snapshotSchema }),
+  /** What happened, in order, and the state it led to. */
+  z.object({ t: z.literal('events'), events: z.array(eventSchema), match: matchSchema, ...clock }),
+  z.object({ t: z.literal('presence'), ...presence }),
+  z.object({ t: z.literal('clock'), ...clock }),
+  z.object({ t: z.literal('emote'), seat: seatIdSchema, emote: emoteSchema }),
+  z.object({ t: z.literal('error'), code: errorCodeSchema, id: z.string().nullable() }),
+  z.object({
+    t: z.literal('plazaState'),
+    tokens: z.array(z.object({ seat: seatIdSchema, x: z.number(), y: z.number(), z: z.number(), turn: z.number() })),
+  }),
 ]);
 export type ServerMessage = z.infer<typeof serverMessageSchema>;
 
 /** Close codes the server uses. A browser cannot read the HTTP status of a failed upgrade, so these carry the reason. */
-export const CLOSE = { badMessage: 4400, roomNotFound: 4404 } as const;
+export const CLOSE = {
+  badMessage: 4400,
+  removed: 4401,
+  roomNotFound: 4404,
+  replaced: 4408, // the same seat connected from somewhere else
+  matchStarted: 4409,
+  roomFull: 4410,
+  tooFast: 4429,
+} as const;
 
-const MAX_CLIENT_MESSAGE_BYTES = 4096;
+export const MAX_CLIENT_MESSAGE_BYTES = 4096;
+export const MAX_MESSAGES_PER_SECOND = 20;
 
 function parse<T>(schema: z.ZodType<T>, raw: string): T | null {
   try {
@@ -42,7 +141,7 @@ function parse<T>(schema: z.ZodType<T>, raw: string): T | null {
 
 /** Returns null for anything the server should refuse, including binary and oversized frames. */
 export function parseClientMessage(raw: string | ArrayBuffer): ClientMessage | null {
-  if (typeof raw !== 'string') return null;
+  if (typeof raw !== 'string' || raw.length > MAX_CLIENT_MESSAGE_BYTES) return null;
   if (new TextEncoder().encode(raw).byteLength > MAX_CLIENT_MESSAGE_BYTES) return null;
   return parse(clientMessageSchema, raw);
 }
@@ -51,14 +150,21 @@ export function parseServerMessage(raw: string): ServerMessage | null {
   return parse(serverMessageSchema, raw);
 }
 
-/** Uniform integer in [0, limit), limit up to 256. Rejects the uneven tail so no value is favoured. */
+/** Browsers always send Origin on a POST and on a WebSocket, so a missing one is refused too. */
+export function isSameOrigin(request: { url: string; headers: { get(name: string): string | null } }): boolean {
+  return request.headers.get('Origin') === new URL(request.url).origin;
+}
+
+// ---------------------------------------------------------------- Randomness
+
+/** Uniform integer in [0, limit). Rejects the uneven tail so no value is favoured. */
 export function randomBelow(limit: number): number {
-  const fair = 256 - (256 % limit);
-  const byte = new Uint8Array(1);
+  const fair = 2 ** 32 - (2 ** 32 % limit);
+  const word = new Uint32Array(1);
   let value: number;
   do {
-    crypto.getRandomValues(byte);
-    value = byte[0]!;
+    crypto.getRandomValues(word);
+    value = word[0]!;
   } while (value >= fair);
   return value % limit;
 }

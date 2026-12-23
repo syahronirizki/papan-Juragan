@@ -3,10 +3,15 @@ import { expect, test } from './fixtures';
 
 const code = (page: Page) => page.getByTestId('room-code');
 const dice = (page: Page) => page.getByTestId('dice');
-const rollNumber = (page: Page) => page.getByTestId('roll-number');
+const rollButton = (page: Page) => page.getByRole('button', { name: 'Lempar dadu' });
 
-async function join(page: Page, room: string): Promise<void> {
+async function open(page: Page, name = 'Ani'): Promise<void> {
   await page.goto('/');
+  await page.getByLabel('Nama panggilan').fill(name);
+}
+
+async function join(page: Page, room: string, name: string): Promise<void> {
+  await open(page, name);
   await page.getByLabel('Kode ruangan').fill(room);
   await page.getByRole('button', { name: 'Masuk' }).click();
   await expect(code(page)).toHaveText(room);
@@ -17,31 +22,51 @@ test('two browsers in one room see the same server roll', async ({ newPlayer, ba
   const sockets: string[] = [];
   for (const page of [ani, budi]) page.on('websocket', (socket) => sockets.push(socket.url()));
 
-  await ani.goto('/');
+  await open(ani);
   await ani.getByRole('button', { name: 'Buat ruangan' }).click();
   await expect(code(ani)).toHaveText(/^[2-9A-HJKMNP-Z]{5}$/);
   const room = await code(ani).innerText();
-  await join(budi, room);
+  await join(budi, room, 'Budi');
 
-  for (const [n, roller] of [ani, budi, ani].entries()) {
-    await roller.getByRole('button', { name: 'Lempar dadu' }).click();
-    for (const page of [ani, budi]) await expect(rollNumber(page)).toHaveText(`Lemparan ke-${n + 1}`);
-    await expect(dice(ani)).toHaveText(/^[1-6] \+ [1-6]$/);
-    expect(await dice(budi).innerText()).toBe(await dice(ani).innerText());
-  }
+  await budi.getByRole('button', { name: 'Siap' }).click();
+  await expect(ani.getByText('Budi ✓')).toBeVisible();
+  await ani.getByRole('button', { name: 'Mulai main' }).click();
+  for (const page of [ani, budi]) await expect(rollButton(page)).toBeVisible();
+  const roller = (await rollButton(ani).isEnabled()) ? ani : budi; // the server decides who starts
+  await rollButton(roller).click();
+  for (const page of [ani, budi]) await expect(dice(page)).toHaveText(/^[1-6] \+ [1-6]$/);
+  expect(await dice(budi).innerText()).toBe(await dice(ani).innerText());
 
-  // Someone who arrives later sees the stored roll.
+  // Joining again from the same browser gives the same seat, not a new one.
+  await join(budi, room, 'Budi');
+  await expect(budi.getByRole('listitem')).toHaveCount(2);
+  // A stranger cannot enter a running match.
   const citra = await newPlayer();
-  await join(citra, room);
-  await expect(dice(citra)).toHaveText(await dice(ani).innerText());
+  await open(citra, 'Citra');
+  await citra.getByLabel('Kode ruangan').fill(room);
+  await citra.getByRole('button', { name: 'Masuk' }).click();
+  await expect(citra.getByRole('status')).toContainText('sudah dimulai');
 
   // Same host as the page, and encrypted wherever the page is.
   const expected = `${baseURL!.replace(/^http/, 'ws').replace(/\/$/, '')}/api/rooms/${room}/ws`;
-  expect(sockets).toEqual([expected, expected]);
+  expect(sockets).toEqual([expected, expected, expected]);
+});
+
+test('AC-10.5 other websites cannot create or open a room', async ({ request, baseURL }) => {
+  const own = new URL(baseURL!).origin;
+  const post = (headers: Record<string, string>) => request.post('/api/rooms', { headers });
+  expect((await post({ Origin: 'https://evil.example' })).status()).toBe(403);
+  const created = await post({ Origin: own });
+  expect(created.status()).toBe(201);
+  const { code: room } = (await created.json()) as { code: string };
+  const upgrade = await request.get(`/api/rooms/${room}/ws`, {
+    headers: { Origin: 'https://evil.example', Upgrade: 'websocket', Connection: 'Upgrade', 'Sec-WebSocket-Version': '13', 'Sec-WebSocket-Key': 'dGhlIHNhbXBsZSBub25jZQ==' },
+  });
+  expect(upgrade.status()).toBe(403);
 });
 
 test('an unknown or malformed code explains what to do', async ({ page }) => {
-  await page.goto('/');
+  await open(page);
   await page.getByLabel('Kode ruangan').fill('22222');
   await page.getByRole('button', { name: 'Masuk' }).click();
   await expect(page.getByRole('status')).toContainText('Ruangan tidak ditemukan');
@@ -115,7 +140,7 @@ test('the page works without WebGL', async ({ page, problems }) => {
     HTMLCanvasElement.prototype.getContext = () => null;
   });
   const sceneLoaded = page.waitForResponse(/\/assets\/scene-/);
-  await page.goto('/');
+  await open(page);
   await sceneLoaded;
   await page.getByRole('button', { name: 'Buat ruangan' }).click();
   await expect(code(page)).toBeVisible();
@@ -124,9 +149,22 @@ test('the page works without WebGL', async ({ page, problems }) => {
   problems.length = 0; // provoked on purpose
 });
 
+test('the page works when the browser blocks storage', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'localStorage', {
+      get: () => {
+        throw new DOMException('blocked', 'SecurityError');
+      },
+    });
+  });
+  await open(page);
+  await page.getByRole('button', { name: 'Buat ruangan' }).click();
+  await expect(code(page)).toBeVisible();
+});
+
 test('a server message the page cannot read ends the connection instead of hanging', async ({ page }) => {
   await page.routeWebSocket(/\/ws$/, (socket) => socket.send('{"t":"from-a-newer-server"}'));
-  await page.goto('/');
+  await open(page);
   await page.getByLabel('Kode ruangan').fill('22222');
   await page.getByRole('button', { name: 'Masuk' }).click();
   await expect(page.getByRole('status')).toContainText('Sambungan terputus');
