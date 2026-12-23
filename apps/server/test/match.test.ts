@@ -1,5 +1,5 @@
 import { evictDurableObject, runInDurableObject } from 'cloudflare:test';
-import { chooseMove, waitingFor } from '@juragan/engine';
+import { chooseMove, count, highlightsOf, newTally, waitingFor } from '@juragan/engine';
 import { CLOSE, randomBelow } from '@juragan/protocol';
 import { expect, it, vi } from 'vitest';
 import { connect, edit, expire, join, newRoom, read, startMatch } from './client.ts';
@@ -18,6 +18,7 @@ async function playToEnd(players: Player[]): Promise<void> {
 
 it('two people play a full match, see the same things, and write at most 2 rows per action', async () => {
   const { room, ani, budi } = await startMatch();
+  const start = ani.view.match!;
   let rows = 0;
   await runInDurableObject(room, (_, { storage }) => {
     const [exec, setAlarm] = [storage.sql.exec.bind(storage.sql), storage.setAlarm.bind(storage)];
@@ -33,10 +34,21 @@ it('two people play a full match, see the same things, and write at most 2 rows 
   });
 
   await playToEnd([ani, budi]);
-  await budi.until('results', () => budi.view.phase === 'results');
+  for (const player of [ani, budi]) await player.until('results', () => player.view.phase === 'results');
   expect(ani.view.match).toEqual(budi.view.match);
   expect(ani.log.filter(({ t }) => t === 'events')).toEqual(budi.log.filter(({ t }) => t === 'events'));
   expect([...ani.log, ...budi.log].filter(({ t }) => t === 'error')).toEqual([]);
+
+  // The highlights are about this match, and come to everyone when it is over.
+  let [tally, before] = [newTally(), start];
+  for (const message of ani.log) {
+    if (message.t === 'snapshot' && message.snapshot.phase !== 'results') expect(message.snapshot.highlights).toBeNull();
+    if (message.t !== 'events') continue;
+    tally = count(tally, message.events, before);
+    before = message.match;
+  }
+  expect(highlightsOf(tally).busiest).not.toBeNull();
+  for (const player of [ani, budi]) expect(player.view.highlights).toEqual(highlightsOf(tally));
 
   const actions = ani.view.match!.revision;
   console.log(`rows written per action: ${(rows / actions).toFixed(2)} (${rows} rows, ${actions} actions)`);
@@ -50,6 +62,7 @@ it('two people play a full match, see the same things, and write at most 2 rows 
   expect(ani.view).toMatchObject({ match: null, host: ani.seat });
   ani.send({ t: 'start' });
   await budi.until('second match', () => budi.view.match?.revision === 0);
+  expect((await read(room)).tally).toEqual(newTally());
 }, 40_000);
 
 it('never sends the order of the cards, a token of someone else, or a token hash', async () => {

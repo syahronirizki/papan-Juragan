@@ -1,6 +1,6 @@
 // Schemas for the engine's own types. `satisfies` keeps them in step: a field that is missing or
 // has another type here is a compile error.
-import type { GameEvent, Goods, Move, PublicState, Standing, Trade } from '@juragan/engine';
+import type { GameEvent, Goods, Highlights, Move, PublicState, Standing, Trade } from '@juragan/engine';
 import { z } from 'zod';
 
 const whole = z.int();
@@ -77,6 +77,12 @@ export const matchSchema = z.object({
   ),
   tiles: z.array(z.object({ owner: seat.nullable(), level: whole, mortgaged: z.boolean() })),
 }) satisfies z.ZodType<PublicState>;
+
+export const highlightsSchema = z.object({
+  rent: z.object({ from: seat, to: seat, tile, amount: whole }).nullable(),
+  earner: z.object({ tile, amount: whole }).nullable(),
+  busiest: z.object({ tile, visits: whole }).nullable(),
+}) satisfies z.ZodType<Highlights>;
 
 export const eventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('turnStarted'), seat, round: whole }),

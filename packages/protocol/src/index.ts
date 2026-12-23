@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { eventSchema, matchSchema, modeSchema, moveSchema } from './match.ts';
+import { eventSchema, highlightsSchema, matchSchema, modeSchema, moveSchema } from './match.ts';
 
 // ---------------------------------------------------------------- Rooms
 
@@ -57,6 +57,8 @@ const snapshotSchema = z.object({
   ...presence,
   /** `players[].id` is the ID of a seat above. */
   match: matchSchema.nullable(),
+  /** Only when the match is over. */
+  highlights: highlightsSchema.nullable(),
   pausesLeft: z.int(),
   ...clock,
 });

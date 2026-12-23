@@ -192,7 +192,7 @@ async function serve(page: Page): Promise<void> {
 
 const say = (page: Page, message: ServerMessage) => page.evaluate((message) => (window as unknown as { say(message: ServerMessage): void }).say(message), message);
 
-const snapshotOf = (match: PublicState) => ({ phase: 'playing' as const, mode: 'cepat' as const, host: 's0', seats: SEATS, match, pausesLeft: 3, clock: null, now: 0 });
+const snapshotOf = (match: PublicState) => ({ phase: 'playing' as const, mode: 'cepat' as const, host: 's0', seats: SEATS, match, highlights: null, pausesLeft: 3, clock: null, now: 0 });
 
 /** Joins as s0, in the middle of a match. */
 async function enter(page: Page, match: PublicState): Promise<void> {

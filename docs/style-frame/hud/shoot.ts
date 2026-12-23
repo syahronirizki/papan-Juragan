@@ -56,7 +56,7 @@ async function board(width: number, height: number, pixels: number) {
   const seats = PIECES.map((piece, i) => ({ id: `s${i}`, name: 'Roni', piece, bot: i > 0, ready: true, connected: true, standIn: false }));
   await page.evaluate((message) => (window as any).say(message), {
     t: 'welcome', seat: 's0', token: '0'.repeat(32),
-    snapshot: { phase: 'playing', mode: 'cepat', host: 's0', seats, match, pausesLeft: 2, clock: null, now: 0 },
+    snapshot: { phase: 'playing', mode: 'cepat', host: 's0', seats, match, highlights: null, pausesLeft: 2, clock: null, now: 0 },
   });
   await page.waitForTimeout(1500);
   await page.evaluate(() => {

@@ -36,12 +36,28 @@ export function rentFor(state: PublicState, index: number): number {
   return Math.floor(rent * (level > 0 ? RULES.fullRegionBuiltBonus : RULES.fullRegionBareMultiplier));
 }
 
-export function netWorth(state: PublicState, seat: Seat): number {
-  return state.tiles.reduce((sum, { owner, level, mortgaged }, index) => {
+export interface Worth {
+  cash: number;
+  /** Tiles at their price, or half of it while mortgaged. */
+  land: number;
+  /** Everything built, at what it cost. */
+  buildings: number;
+}
+
+export function worthOf(state: PublicState, seat: Seat): Worth {
+  const worth = { cash: state.players[seat]!.cash, land: 0, buildings: 0 };
+  state.tiles.forEach(({ owner, level, mortgaged }, index) => {
     const tile = TILES[index]!;
-    if (owner !== seat || !('price' in tile)) return sum;
-    return sum + (mortgaged ? mortgageValue(tile.price) : tile.price) + (tile.type === 'city' ? tile.build * level : 0);
-  }, state.players[seat]!.cash);
+    if (owner !== seat || !('price' in tile)) return;
+    worth.land += mortgaged ? mortgageValue(tile.price) : tile.price;
+    if (tile.type === 'city') worth.buildings += tile.build * level;
+  });
+  return worth;
+}
+
+export function netWorth(state: PublicState, seat: Seat): number {
+  const { cash, land, buildings } = worthOf(state, seat);
+  return cash + land + buildings;
 }
 
 /** Best first. Bankrupt players come last, the first to go at the very end. */

@@ -1,4 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
+import { newTally } from '@juragan/engine';
 import { CLOSE, isSameOrigin, MAX_MESSAGES_PER_SECOND, parseClientMessage } from '@juragan/protocol';
 import type { ClientMessage } from '@juragan/protocol';
 import { finish, handle, join, newRoom, nextDeadline, snapshot, tick, updatePresence, work } from './room.ts';
@@ -156,7 +157,10 @@ export class GameRoom extends DurableObject<Env> {
     // An unknown code must not create a table, or guessing codes would fill the storage.
     if (sql.exec("SELECT 1 FROM sqlite_master WHERE name = 'room'").toArray().length === 0) return null;
     const row = sql.exec<{ data: string }>('SELECT data FROM room').toArray()[0];
-    return row ? (JSON.parse(row.data) as Room) : null;
+    if (!row) return null;
+    const room = JSON.parse(row.data) as Room;
+    room.tally ??= newTally(); // stored before there were highlights
+    return room;
   }
 
   private save(room: Room): void {

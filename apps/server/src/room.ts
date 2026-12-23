@@ -1,7 +1,7 @@
 // The room: phases, seats and deadlines. No storage, sockets or clock in here, so index.ts can
 // load a room, change it, store it and only then tell the players.
-import { chooseMove, createMatch, defaultMove, publicView, reduce, waitingFor } from '@juragan/engine';
-import type { BotStyle, MatchState, ModeId, Move, Step } from '@juragan/engine';
+import { chooseMove, count, createMatch, defaultMove, highlightsOf, newTally, publicView, reduce, waitingFor } from '@juragan/engine';
+import type { BotStyle, MatchState, ModeId, Move, Step, Tally } from '@juragan/engine';
 import { CLOSE, MAX_SEATS, PIECES, randomBelow } from '@juragan/protocol';
 import type { ClientMessage, ErrorCode, Phase, Piece, SeatInfo, ServerMessage, Snapshot } from '@juragan/protocol';
 
@@ -41,6 +41,8 @@ export interface Room {
   /** Seat IDs are never reused, so an old socket cannot end up in someone else's seat. */
   nextSeat: number;
   match: MatchState | null;
+  /** For the highlights. Players who came back have missed events, so only the room can count them. */
+  tally: Tally;
   timers: Timer[];
   /** What the turn clock had left when the match was paused. */
   clockLeft: number;
@@ -68,6 +70,7 @@ export function newRoom(now: number): Room {
     seats: [],
     nextSeat: 1,
     match: null,
+    tally: newTally(),
     timers: [{ kind: 'idle', at: now + IDLE_UNUSED }],
     clockLeft: 0,
     pausesLeft: PAUSES,
@@ -115,8 +118,9 @@ const presence = ({ host, seats }: Room) => ({
 });
 
 export function snapshot({ room, now }: Work): Snapshot {
-  const { phase, mode, match, pausesLeft } = room;
-  return { phase, mode, ...presence(room), match: match && publicView(match), pausesLeft, clock: clockOf(room), now };
+  const { phase, mode, match, tally, pausesLeft } = room;
+  const highlights = phase === 'results' ? highlightsOf(tally) : null;
+  return { phase, mode, ...presence(room), match: match && publicView(match), highlights, pausesLeft, clock: clockOf(room), now };
 }
 
 const tell = (w: Work, to: string | null, make: () => ServerMessage): void => void w.out.push({ to, make });
@@ -233,6 +237,7 @@ function act(w: Work, seat: number, move: Move): boolean {
   if (!result.ok) return false;
   const match = result.state;
   room.match = match;
+  room.tally = count(room.tally, result.events, before);
   w.changed = true;
 
   drop(room, 'bot');
@@ -380,6 +385,7 @@ export function handle(w: Work, seat: Seat, message: ClientMessage): void {
       const ready = room.seats.length >= 2 && room.seats.every((other) => other.ready || other === seat);
       if (!isHost || !inLobby || !ready || !go(w, 'playing')) return refuse(); // paused may go to playing too, but only by resuming
       room.match = createMatch({ mode: room.mode, players: room.seats.map(({ id }) => id) }, randomBelow);
+      room.tally = newTally();
       room.pausesLeft = PAUSES;
       return tellSnapshot(w);
     }
