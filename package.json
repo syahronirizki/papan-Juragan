@@ -1,0 +1,27 @@
+{
+  "name": "juragan",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.19"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "node tools/dev.mjs",
+    "build": "npm run build -w @juragan/web",
+    "typecheck": "npm run typecheck --workspaces && tsc -p e2e",
+    "test": "npm run test --workspaces --if-present",
+    "e2e": "playwright test",
+    "deploy:server": "npm run deploy -w @juragan/server",
+    "deploy:web": "npm run build && npm run deploy -w @juragan/web"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "@types/node": "22.20.8",
+    "typescript": "7.1.2",
+    "wrangler": "4.177.0"
+  }
+}

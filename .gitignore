@@ -4,4 +4,5 @@ dist/
 .dev.vars
 .env*
 test-results/
+worker-configuration.d.ts
 .claude/settings.local.json
