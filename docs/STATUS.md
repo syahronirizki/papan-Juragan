@@ -9,7 +9,7 @@ A row is `passed` only when its Proof column names a test, a measured number or 
 | Phase | State | Date | Notes |
 |---|---|---|---|
 | 00 Tooling | done | 2026-12-23 | No acceptance IDs in this phase. Tool choices are in `docs/TOOLING.md` |
-| 01 Walking skeleton, live on pages.dev | not started | | |
+| 01 Walking skeleton, live on pages.dev | built, not deployed | 2026-12-23 | Typecheck, 7 unit tests, 9 browser tests and the build pass locally. Still to do: both deploys, then the browser tests against the public address |
 | 02 Rules engine | not started | | |
 | 03 Room server | not started | | |
 | 04 Board, light, camera, loading | not started | | |
@@ -24,9 +24,8 @@ A row is `passed` only when its Proof column names a test, a measured number or 
 
 | Item | Needed by |
 |---|---|
-| Approve the `context7` server from `.mcp.json` when Claude Code asks, once | 01 |
-| Pages project name, which becomes the public address | 01 |
-| Decide on `typescript-lsp` once TypeScript 7.1.2 is installed | 01 |
+| Sign in with `npx wrangler login` and approve the first deploy. The name `papan-juragan` is agreed, but only creating the Pages project shows whether it is free | 01 |
+| Live rooms have no `Origin` check and no message limit until AC-10.5 and the limits in phase 03, so a script could use up the free daily quota | 03 |
 | Model name of the Android test phone, for `docs/PERF.md` | 09 |
 
 ## Proof
@@ -139,7 +138,7 @@ A row is `passed` only when its Proof column names a test, a measured number or 
 | AC-8.4 | Progress reflects real status | 04 | unit | open | |
 | AC-8.5 | Failed requests handled | 04 | e2e | open | |
 | AC-8.6 | Compression where useful | 04 | unit | open | |
-| AC-8.7 | Caching | 01, 09 | e2e | open | |
+| AC-8.7 | Caching | 01, 09 | e2e | open | First half passes locally: `e2e/skeleton.spec.ts`, "AC-8.7 hashed files are cached for a year, HTML is revalidated". The size of a second visit is phase 09 |
 | AC-8.8 | Release unused assets | 04, 08 | e2e | open | |
 
 ### 9. Compatibility
@@ -159,14 +158,14 @@ A row is `passed` only when its Proof column names a test, a measured number or 
 
 | ID | Criterion | Phase | Proof type | Status | Proof |
 |---|---|---|---|---|---|
-| AC-10.1 | Assets from trusted sources | 01 | e2e | open | |
+| AC-10.1 | Assets from trusted sources | 01 | e2e | open | Passes locally: `e2e/skeleton.spec.ts`, "AC-10.1 everything comes from our own host, and the browser blocks the rest". Waits for the same run on the live site |
 | AC-10.2 | User input validated | 03 | unit | open | |
 | AC-10.3 | Server-side validation | 03 | unit | open | |
 | AC-10.4 | Client state is not authoritative | 03 | unit | open | |
 | AC-10.5 | WSS/HTTPS only | 03 | unit | open | |
 | AC-10.6 | Network failure does not crash rendering | 05 | e2e | open | |
 | AC-10.7 | Tab suspension and resumption | 05 | e2e | open | |
-| AC-10.8 | No critical errors or unhandled exceptions | 01 | e2e | open | |
+| AC-10.8 | No critical errors or unhandled exceptions | 01 | e2e | passed | `e2e/fixtures.ts` applies it to every test; the two "AC-10.8 the shared fixture" tests in `e2e/skeleton.spec.ts` prove that it catches both kinds and fails the test |
 
 ### 11. Testing
 

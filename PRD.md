@@ -126,7 +126,7 @@ Deploy the Worker first, then Pages. This layout was run locally on 23 December 
 ```jsonc
 // apps/server/wrangler.jsonc
 {
-  "name": "juragan-server",
+  "name": "papan-juragan-server",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
   "workers_dev": false,
@@ -135,10 +135,10 @@ Deploy the Worker first, then Pages. This layout was run locally on 23 December 
 }
 // apps/web/wrangler.jsonc
 {
-  "name": "juragan",
+  "name": "papan-juragan",
   "pages_build_output_dir": "./dist",
   "compatibility_date": "2026-12-01",
-  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "GameRoom", "script_name": "juragan-server" }] }
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "GameRoom", "script_name": "papan-juragan-server" }] }
 }
 ```
 
