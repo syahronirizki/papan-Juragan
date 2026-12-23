@@ -136,7 +136,11 @@ export const edit = (room: Stub, change: (state: Room) => void): Promise<void> =
     storage.sql.exec('UPDATE room SET data = ?', JSON.stringify(state));
   });
 
-/** Lets the earliest deadline pass now. */
+/** Lets the earliest deadline pass now, by moving everything the room waits for closer. */
 export async function expire(room: Stub): Promise<void> {
+  await edit(room, ({ timers }) => {
+    const wait = Math.max(0, Math.min(...timers.map(({ at }) => at)) - Date.now());
+    for (const timer of timers) timer.at -= wait;
+  });
   if (!(await runDurableObjectAlarm(room))) throw new Error('no alarm was set');
 }

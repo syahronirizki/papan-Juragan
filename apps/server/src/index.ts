@@ -105,12 +105,16 @@ export class GameRoom extends DurableObject<Env> {
     return this.webSocketClose(ws);
   }
 
-  /** The only alarm, always set to the earliest deadline. That one has passed, whatever the clock says to the millisecond. */
+  /**
+   * The only alarm, always set to the earliest deadline. It may come a few milliseconds early. It may also come for a
+   * deadline that was moved while it was on its way: then nothing has passed, and it is only set again.
+   */
   override async alarm(): Promise<void> {
     const room = this.load();
     if (!room) return void (await this.ctx.storage.deleteAll());
     room.alarmAt = null; // used up
-    const w = work(room, Math.max(Date.now(), nextDeadline(room)));
+    const [now, deadline] = [Date.now(), nextDeadline(room)];
+    const w = work(room, deadline - now < 1000 ? Math.max(now, deadline) : now);
     updatePresence(w, this.openSeats());
     tick(w);
     w.changed = true; // the alarm has to be set again

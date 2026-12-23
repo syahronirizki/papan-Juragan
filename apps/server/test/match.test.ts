@@ -1,9 +1,9 @@
-import { evictDurableObject, runInDurableObject } from 'cloudflare:test';
+import { evictDurableObject, runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test';
 import { chooseMove, count, highlightsOf, newTally, waitingFor } from '@juragan/engine';
 import { CLOSE, randomBelow } from '@juragan/protocol';
-import { expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { connect, edit, expire, join, newRoom, read, startMatch } from './client.ts';
-import type { Player } from './client.ts';
+import type { Player, Stub } from './client.ts';
 
 /** Both people play the way a careful bot would. */
 async function playToEnd(players: Player[]): Promise<void> {
@@ -131,6 +131,30 @@ it('nothing runs while nobody is connected, and the match goes on when someone r
   const back = await join(room, 'Budi', budi.token);
   expect(back.view.phase).toBe('playing');
   expect(back.view.clock!.at - back.view.now).toBe(45_000);
+});
+
+// An alarm can already be on its way while something else is handled first and sets a new, later one.
+describe('an alarm that comes when its deadline has moved', () => {
+  const again = (room: Stub) => runInDurableObject(room, (_, { storage }) => storage.getAlarm());
+
+  it('does not delete a match that everyone just lost the connection to', async () => {
+    const { room, ani, budi } = await startMatch();
+    for (const { socket } of [ani, budi]) socket.close(1000);
+    await vi.waitFor(async () => expect((await read(room)).timers.map(({ kind }) => kind)).toEqual(['idle']));
+    await runDurableObjectAlarm(room);
+    expect(await again(room)).toBeGreaterThan(Date.now() + 110 * 60_000); // still closes after two hours
+    const back = await join(room, 'Budi', budi.token);
+    expect(back.view.match).toEqual(budi.view.match);
+  });
+
+  it('does not decide for a player who has just got a new decision', async () => {
+    const { room, turn } = await startMatch();
+    await turn.act({ type: 'roll' });
+    const { revision } = (await read(room)).match!;
+    await runDurableObjectAlarm(room);
+    expect((await read(room)).match!.revision).toBe(revision);
+    expect(await again(room)).toBe((await read(room)).timers.find(({ kind }) => kind === 'clock')!.at);
+  });
 });
 
 it('restores everything after eviction, with sockets kept or dropped', async () => {
