@@ -82,6 +82,16 @@ describe('a modified client', () => {
     expect(guess.log).toEqual([]);
   });
 
+  it('cannot take two seats by saying hello twice at once', async () => {
+    const room = await newRoom();
+    const greedy = await connect(room);
+    const hello = { t: 'hello', token: null, name: 'Ani', piece: 'becak' } as const;
+    greedy.send(hello);
+    greedy.send(hello);
+    expect(await greedy.closed).toBe(CLOSE.badMessage);
+    expect((await read(room)).seats).toHaveLength(1);
+  });
+
   it('is cut off above 20 messages per second', async () => {
     const room = await newRoom();
     const ani = await join(room, 'Ani');

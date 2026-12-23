@@ -73,6 +73,9 @@ export class GameRoom extends DurableObject<Env> {
     const fresh = hex(crypto.getRandomValues(new Uint8Array(16)));
     // Hashed before the room is read: this waits, and nothing may change between reading and storing.
     const [knownHash, freshHash] = [token && (await sha256(token)), await sha256(fresh)];
+    // Hashing let other messages in, so look again: a second hello must not take a second seat.
+    if (ws.readyState !== WebSocket.OPEN) return;
+    if (seatOf(ws) !== undefined) return ws.close(CLOSE.badMessage, 'bad message');
     const w = this.open();
     if (!w) return ws.close(CLOSE.roomNotFound, 'room not found');
     const isKnown = w.room.seats.some(({ tokenHash }) => tokenHash === knownHash && knownHash !== null);

@@ -11,7 +11,7 @@ A row is `passed` only when its Proof column names a test, a measured number or 
 | 00 Tooling | done | 2026-12-23 | No acceptance IDs in this phase. Tool choices are in `docs/TOOLING.md` |
 | 01 Walking skeleton, live on pages.dev | done | 2026-12-23 | Live at https://papan-juragan.pages.dev. Typecheck, 7 unit tests and the build pass; all 9 browser tests pass both locally and against the live site, with the socket on `wss://` at the same host and no Content Security Policy errors |
 | 02 Rules engine | done | 2026-12-23 | 91 rule, bot and random-play tests, 10,000 bot matches without an illegal move, stall or negative cash, 98.9% branch coverage. Figures under "Match statistics" |
-| 03 Room server | done | 2026-12-23 | 51 tests in the Workers runtime, 11 browser tests. 25 rooms with 100 players: 95% of actions answered within 45 ms locally, no errors. 1.93 rows written per action |
+| 03 Room server | done | 2026-12-23 | 52 tests in the Workers runtime, 11 browser tests. 25 rooms with 100 players: 95% of actions answered within 45 ms locally, no errors. 1.93 rows written per action |
 | 04 Board, light, camera, loading | not started | | |
 | 05 Playable match in 3D | not started | | |
 | 06 Interface and controls | not started | | |
