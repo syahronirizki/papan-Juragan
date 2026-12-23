@@ -24,7 +24,7 @@ A row is `passed` only when its Proof column names a test, a measured number or 
 
 | Item | Needed by |
 |---|---|
-| `context7` answers only after sign-in; choose sign-in or the plain address (`docs/TOOLING.md`, Open 1) | 01 |
+| Approve the `context7` server from `.mcp.json` when Claude Code asks, once | 01 |
 | Pages project name, which becomes the public address | 01 |
 | Decide on `typescript-lsp` once TypeScript 7.1.2 is installed | 01 |
 | Model name of the Android test phone, for `docs/PERF.md` | 09 |

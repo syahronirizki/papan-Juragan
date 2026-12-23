@@ -8,7 +8,7 @@ Inventory taken 2026-12-23 on Windows 11: Node 26.15.0, npm 11.21.3, Git 2.53.0,
 
 | Job | Phases | Tool | How to call it | Always-on / on call |
 |---|---|---|---|---|
-| Current library docs | all | `context7` plugin. **Needs sign-in, see Open** | MCP tools `resolve-library-id`, then the docs query. Until it works: official docs pages, and the type definitions in `node_modules` | ~0 plus tool schemas |
+| Current library docs | all | `context7` MCP server, from `.mcp.json` | `mcp__context7__resolve-library-id`, then `mcp__context7__query-docs`. Claude Code asks once to approve the server. Fallback: official docs pages, and the type definitions in `node_modules` | tool schemas only |
 | Workers, Durable Objects, wrangler | 01, 03, 10 | `cloudflare` plugin | Skills `cloudflare:wrangler`, `cloudflare:durable-objects`, `cloudflare:workers-best-practices` | ~1,363 / 2.9k, 1.6k, 1.5k |
 | Types and navigation | all | `npm run typecheck` and text search. **Agreed gap**, see Open | From phase 01 | 0 |
 | Test-first work | 02, 03 | `superpowers` plugin | Skill `superpowers:test-driven-development`; also `systematic-debugging` for bugs and `verification-before-completion` before marking a criterion done | ~706 / 2.4k, 2.3k, 0.8k |
@@ -47,7 +47,6 @@ Inventory taken 2026-12-23 on Windows 11: Node 26.15.0, npm 11.21.3, Git 2.53.0,
 
 | Plugin | What it does | Always-on | Decision |
 |---|---|---|---|
-| `context7` (project) | Library documentation | ~0 | Used, once signed in |
 | `cloudflare` 1.0.4 (project) | 22 skills for the Cloudflare platform | ~1,363 | Used: three skills. Its MCP server is not signed in and not needed; deploys go through wrangler |
 | `superpowers` 7.0.2 | Working methods | ~706 | Used: three skills |
 | `frontend-design` 1.1.1 | Visual design guidance | ~59 | Used |
@@ -71,7 +70,8 @@ Total always-on: about 34,400 tokens, or about 6,000 without `ecc`.
 |---|---|
 | Higgsfield | Used in 07 and optional assets, only after Roni agrees to the cost |
 | `chrome-devtools` (from `ecc`) | Used in 04 and 09 |
-| `context7`, `cloudflare` | See Plugins |
+| `context7` (project, `.mcp.json`) | Used in all phases. Points at `https://mcp.context7.com/mcp`, which needs no account. The official plugin was tried and removed on 2026-12-23: its address demands sign-in |
+| `cloudflare` | Not signed in and not needed, see Plugins |
 | `mcp-search` (from `claude-mem`) | Not used, same reason as the plugin |
 | Gmail, Google Calendar, Google Drive, Claude Docs, Claude artifacts | Not used: project documents live in this repo |
 
@@ -107,27 +107,20 @@ Total always-on: about 34,400 tokens, or about 6,000 without `ecc`.
 
 ## Open
 
-1. **`context7` sign-in.** The plugin's address answers "Authentication required", although its description says it works without an account. Tested 2026-12-23: the plain address `https://mcp.context7.com/mcp` does answer without one. Either sign in from `/mcp` in a terminal session, or replace the plugin:
-
-   ```
-   claude plugin uninstall context7@claude-plugins-official --scope project
-   claude mcp add --transport http --scope project context7 https://mcp.context7.com/mcp
-   ```
-
-2. **`typescript-lsp`.** Decide in phase 01, when the pinned TypeScript 7.1.2 is there to test it against. It also needs `typescript-language-server`, which is not installed.
+1. **`typescript-lsp`.** Decide in phase 01, when the pinned TypeScript 7.1.2 is there to test it against. It also needs `typescript-language-server`, which is not installed.
 
    ```
    claude plugin install typescript-lsp@claude-plugins-official --scope project
    ```
 
-3. **`ecc` in this project.** Turning it off saves about 28,400 tokens per session. It also removes the GateGuard hook and `chrome-devtools`, so it is Roni's to run, followed by the replacement:
+2. **`ecc` in this project.** Turning it off saves about 28,400 tokens per session. It also removes the GateGuard hook and `chrome-devtools`, so it is Roni's to run, followed by the replacement:
 
    ```
    claude plugin disable ecc@ecc --scope project
    claude plugin install chrome-devtools-mcp@claude-plugins-official --scope project
    ```
 
-4. **Trailer.** Decide after phase 10:
+3. **Trailer.** Decide after phase 10:
 
    ```
    claude plugin install hyperframes@claude-plugins-official --scope project
