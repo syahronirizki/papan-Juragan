@@ -1,26 +1,6 @@
-import { useEffect, useRef } from 'preact/hooks';
 import { t } from './i18n';
+import { debugScene, Table3D, Trouble } from './table';
 import { act, createRoom, joinRoom, lastRoll, mySeat, nickname, problem, room, roomCode, send, status } from './room';
-
-function Cube() {
-  const canvas = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
-    let release: (() => void) | undefined;
-    let gone = false;
-    // Loaded after the page works, so three.js never delays the menu.
-    import('./scene')
-      .then(({ mountCube }) => {
-        if (!gone && canvas.current) release = mountCube(canvas.current);
-      })
-      // No WebGL, or the file did not load: the page works without the cube. The fallback message is AC-9.3, phase 04.
-      .catch(() => undefined);
-    return () => {
-      gone = true;
-      release?.();
-    };
-  }, []);
-  return <canvas ref={canvas} class="cube" aria-hidden="true" />;
-}
 
 function Entrance() {
   const busy = status.value === 'connecting';
@@ -111,15 +91,20 @@ function Table() {
 
 export function App() {
   return (
-    <main>
-      <h1>Juragan</h1>
-      <Cube />
-      <section class="panel">
-        {status.value === 'open' ? <Table /> : <Entrance />}
-        <p class="notice" role="status">
-          {status.value === 'connecting' ? t('connecting') : problem.value && t(problem.value)}
-        </p>
-      </section>
-    </main>
+    <>
+      <Table3D />
+      <main>
+        <Trouble />
+        {!debugScene && (
+          <section class="panel">
+            <h1>Juragan</h1>
+            {status.value === 'open' ? <Table /> : <Entrance />}
+            <p class="notice" role="status">
+              {status.value === 'connecting' ? t('connecting') : problem.value && t(problem.value)}
+            </p>
+          </section>
+        )}
+      </main>
+    </>
   );
 }

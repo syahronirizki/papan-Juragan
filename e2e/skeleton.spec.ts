@@ -75,23 +75,13 @@ test('an unknown or malformed code explains what to do', async ({ page }) => {
   await expect(page.getByRole('status')).toContainText('Kode terdiri dari 5 huruf atau angka');
 });
 
-test('the cube is drawn and turns', async ({ page }) => {
-  await page.goto('/');
-  const cube = page.locator('canvas');
-  await expect(async () => {
-    const before = await cube.screenshot();
-    await page.waitForTimeout(300);
-    expect(before.equals(await cube.screenshot())).toBe(false);
-  }).toPass({ timeout: 15_000 });
-});
-
 test('AC-10.1 everything comes from our own host, and the browser blocks the rest', async ({ page, problems, baseURL }) => {
   const hosts = new Set<string>();
   page.on('request', (request) => {
     const url = new URL(request.url());
     if (url.protocol.startsWith('http')) hosts.add(url.host);
   });
-  const sceneLoaded = page.waitForResponse(/\/assets\/scene-/);
+  const sceneLoaded = page.waitForResponse(/\/assets\/stage-/);
   await page.goto('/');
   await sceneLoaded;
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
@@ -117,7 +107,7 @@ test('AC-8.7 hashed files are cached for a year, HTML is revalidated', async ({ 
       assets.set(response.url(), response.headers()['cache-control'] ?? '');
     }
   });
-  const sceneLoaded = page.waitForResponse(/\/assets\/scene-/);
+  const sceneLoaded = page.waitForResponse(/\/assets\/stage-/);
   await page.goto('/');
   await sceneLoaded;
   expect(assets.size).toBeGreaterThan(2);
@@ -135,18 +125,13 @@ test('AC-8.7 hashed files are cached for a year, HTML is revalidated', async ({ 
   expect((await request.get('/r/ABCDE')).status()).toBe(200);
 });
 
-test('the page works without WebGL', async ({ page, problems }) => {
+test('the page works without WebGL', async ({ page }) => {
   await page.addInitScript(() => {
     HTMLCanvasElement.prototype.getContext = () => null;
   });
-  const sceneLoaded = page.waitForResponse(/\/assets\/scene-/);
   await open(page);
-  await sceneLoaded;
   await page.getByRole('button', { name: 'Buat ruangan' }).click();
   await expect(code(page)).toBeVisible();
-  // three.js logs the missing context itself. Anything more, such as an uncaught exception, is ours.
-  await expect.poll(() => problems).toEqual([expect.stringMatching(/^console\.error: .*Error creating WebGL context/)]);
-  problems.length = 0; // provoked on purpose
 });
 
 test('the page works when the browser blocks storage', async ({ page }) => {

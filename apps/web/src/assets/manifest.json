@@ -1,0 +1,208 @@
+{
+  "angkot.glb": {
+    "bytes": 28080,
+    "stage": "tokens",
+    "size": [
+      0.21,
+      0.24,
+      0.37
+    ]
+  },
+  "atlas.ktx2.gz": {
+    "bytes": 997511,
+    "stage": "board"
+  },
+  "ayam.glb": {
+    "bytes": 36188,
+    "stage": "tokens",
+    "size": [
+      0.45,
+      0.37,
+      0.37
+    ]
+  },
+  "becak.glb": {
+    "bytes": 37692,
+    "stage": "tokens",
+    "size": [
+      0.27,
+      0.33,
+      0.44
+    ]
+  },
+  "board.glb": {
+    "bytes": 5716,
+    "stage": "board",
+    "size": [
+      10.3,
+      0.23,
+      10.3
+    ]
+  },
+  "coffee.glb": {
+    "bytes": 24768,
+    "stage": "surroundings",
+    "size": [
+      1.61,
+      1.12,
+      1.61
+    ]
+  },
+  "coin.glb": {
+    "bytes": 7604,
+    "stage": "tokens",
+    "size": [
+      0.15,
+      0.02,
+      0.15
+    ]
+  },
+  "die.glb": {
+    "bytes": 6100,
+    "stage": "tokens",
+    "size": [
+      0.3,
+      0.3,
+      0.3
+    ]
+  },
+  "dish.glb": {
+    "bytes": 15020,
+    "stage": "board",
+    "size": [
+      2.5,
+      0.16,
+      2.5
+    ]
+  },
+  "flag.glb": {
+    "bytes": 4880,
+    "stage": "board",
+    "size": [
+      0.16,
+      0.32,
+      0.03
+    ]
+  },
+  "gerobak.glb": {
+    "bytes": 28132,
+    "stage": "tokens",
+    "size": [
+      0.21,
+      0.35,
+      0.43
+    ]
+  },
+  "islands.glb": {
+    "bytes": 56044,
+    "stage": "board",
+    "size": [
+      6.67,
+      0.54,
+      4.15
+    ]
+  },
+  "jar.glb": {
+    "bytes": 87228,
+    "stage": "surroundings",
+    "size": [
+      1.32,
+      1.72,
+      1.32
+    ]
+  },
+  "kancil.glb": {
+    "bytes": 39572,
+    "stage": "tokens",
+    "size": [
+      0.14,
+      0.38,
+      0.37
+    ]
+  },
+  "lantern.glb": {
+    "bytes": 5896,
+    "stage": "surroundings",
+    "size": [
+      0.08,
+      0.1,
+      0.07
+    ]
+  },
+  "mal.glb": {
+    "bytes": 53912,
+    "stage": "buildings",
+    "size": [
+      0.68,
+      0.79,
+      0.5
+    ]
+  },
+  "market.glb": {
+    "bytes": 9300,
+    "stage": "surroundings",
+    "size": [
+      0.82,
+      0.62,
+      0.82
+    ]
+  },
+  "palm.glb": {
+    "bytes": 4760,
+    "stage": "board",
+    "size": [
+      0.23,
+      0.19,
+      0.2
+    ]
+  },
+  "pasar.glb": {
+    "bytes": 15640,
+    "stage": "buildings",
+    "size": [
+      0.68,
+      0.55,
+      0.48
+    ]
+  },
+  "pinisi.glb": {
+    "bytes": 18212,
+    "stage": "tokens",
+    "size": [
+      0.32,
+      0.43,
+      0.53
+    ]
+  },
+  "plate.glb": {
+    "bytes": 10004,
+    "stage": "board",
+    "size": [
+      0.95,
+      0.09,
+      0.95
+    ]
+  },
+  "ruko.glb": {
+    "bytes": 14724,
+    "stage": "buildings",
+    "size": [
+      0.52,
+      0.52,
+      0.3
+    ]
+  },
+  "warung.glb": {
+    "bytes": 14572,
+    "stage": "buildings",
+    "size": [
+      0.48,
+      0.28,
+      0.36
+    ]
+  },
+  "wood.webp": {
+    "bytes": 9304,
+    "stage": "board"
+  }
+}

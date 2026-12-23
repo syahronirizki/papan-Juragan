@@ -1,0 +1,531 @@
+// Every model of the game, as code. 1 unit is 1 tile, forward is +z, the origin is the middle of the ground plan.
+import {
+  BufferAttribute,
+  BufferGeometry,
+  CircleGeometry,
+  ConeGeometry,
+  ExtrudeGeometry,
+  LatheGeometry,
+  Shape,
+  SphereGeometry,
+  TorusGeometry,
+  Vector2,
+} from 'three';
+import { block, drum, flat, hip, loft, panel, Part, sheet, type Look, type Vec3 } from './shapes.ts';
+
+export type Stage = 'board' | 'buildings' | 'tokens' | 'surroundings';
+
+/** Angles per clip in radians: [seconds, x, y, z]. */
+type Turns = [number, number, number, number][];
+export interface Clip {
+  body: { move?: [number, number][]; stretch?: [number, number][]; turn?: Turns };
+  /** How the other parts turn: wheels, heads. */
+  rest?: Turns;
+}
+
+export interface Model {
+  stage: Stage;
+  maxTriangles: number;
+  parts: Record<string, Part>;
+  clips?: Record<'idle' | 'hop' | 'cheer' | 'slump', Clip>;
+  /** Dice turn around their middle, so theirs is not on the ground. */
+  centred?: true;
+}
+
+const ENAMEL: Look = { color: '#F3F7F5', rough: 0.32 };
+const COBALT: Look = { color: '#1D4E9E', rough: 0.32 };
+const SAMBAL: Look = { color: '#C4311F', rough: 0.4 };
+const PANDAN: Look = { color: '#2F7D4F', rough: 0.45 };
+const LAMP: Look = { color: '#F6B73C', rough: 0.45 };
+const INK: Look = { color: '#1B2350', rough: 0.5 };
+const WALL: Look = { color: '#F4EBD6' };
+const STONE: Look = { color: '#B9B2A3', rough: 0.85 };
+const TIMBER: Look = { color: '#7A4B2A', rough: 0.7 };
+const ROOF: Look = { color: '#A8482E', rough: 0.85 };
+const STEEL: Look = { color: '#8C949C', rough: 0.4 };
+const TYRE: Look = { color: '#23252B', rough: 0.9 };
+const ACCENT: Look = { color: '#ffffff', accent: 1, rough: 0.55 };
+const glass = (glow = 1): Look => ({ color: '#86A9BA', rough: 0.25, window: glow });
+
+/** Not every window is lit, and none twice as bright as the next: always the same for the same seat. */
+const lit = (seat: number): Look => glass([1, 0.75, 0.15, 0.9, 0.6, 1, 0.1, 0.85][(seat * 5 + (seat >> 2)) % 8]!);
+
+// ---------------------------------------------------------------- Board
+
+/** An enamel plate: a rolled edge around a flat face. The face is painted in the shader, from its uv. */
+function plate(): Part {
+  const part = new Part('enamel');
+  const steps = 5;
+  const outline = (inset: number, y: number): Vec3[] => {
+    const [half, r] = [0.475 - inset, Math.max(0.09 - inset, 0.02)];
+    const points: Vec3[] = [];
+    for (let corner = 0; corner < 4; corner++)
+      for (let i = 0; i <= steps; i++) {
+        const a = ((corner + i / steps) * Math.PI) / 2;
+        const [cx, cz] = [[1, 1], [-1, 1], [-1, -1], [1, -1]][corner]!;
+        points.push([cx! * (half - r) + Math.cos(a) * r, y, cz! * (half - r) + Math.sin(a) * r]);
+      }
+    return points;
+  };
+  const band = (profile: [number, number][], look: Look) => {
+    const rings = profile.map(([inset, y]) => outline(inset, y));
+    const n = rings[0]!.length;
+    const index: number[] = [];
+    for (let r = 0; r + 1 < rings.length; r++)
+      for (let i = 0; i < n; i++) {
+        const [a, b] = [r * n + i, r * n + ((i + 1) % n)];
+        index.push(a, a + n, b, b, a + n, b + n);
+      }
+    const shape = new BufferGeometry();
+    shape.setAttribute('position', new BufferAttribute(new Float32Array(rings.flat(2)), 3));
+    shape.setIndex(index);
+    shape.computeVertexNormals();
+    part.add(shape, look);
+  };
+  band([[0.03, 0], [0.004, 0.012], [0, 0.03], [0.004, 0.058]], ENAMEL);
+  band([[0.004, 0.058], [0.002, 0.071], [0.01, 0.083], [0.023, 0.086], [0.035, 0.08], [0.041, 0.07]], { ...ACCENT, rough: 0.32 });
+  const face = outline(0.041, 0.07);
+  const top = sheet(face); // both sides; the lower one is hidden and dropped here
+  const index = Array.from(top.index?.array ?? top.attributes.position!.array.keys());
+  const uv: number[] = [];
+  const position = top.attributes.position!;
+  for (let i = 0; i < position.count; i++) uv.push(position.getX(i) / 0.95 + 0.5, position.getZ(i) / 0.95 + 0.5);
+  top.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2));
+  top.setIndex(index.filter((_, i) => top.attributes.normal!.getY(index[i - (i % 3)]!) > 0));
+  part.add(top, { ...ENAMEL, window: 1 }); // window = 1 marks the face for the enamel shader
+  return part;
+}
+
+const LAND: [number, number][][] = [
+  [[95.3, 5.6], [98, 4.2], [100.5, 2], [103.5, -0.8], [106, -3], [105.8, -5.8], [104, -5.6], [101.5, -3], [99, 0.2], [97, 2.8]],
+  [[105.3, -6.6], [108.5, -6.4], [111, -6.2], [114.4, -7.6], [114.4, -8.8], [110, -8.2], [106.5, -7.6]],
+  [[109, 1.5], [111.5, 1], [114, 3], [117, 4.2], [118.8, 1], [116.5, -1.5], [116, -4], [113, -3.4], [110.2, -2.8], [109, -0.5]],
+  [[119.5, 0.6], [121, 1.4], [125, 1.6], [124.4, 0.4], [121.2, 0.2], [121.3, -1], [123.4, -0.9], [122, -2.2], [123, -4.6], [121.6, -4.6], [120.6, -3], [120.4, -5.6], [119.4, -5.4], [119, -2.8]],
+  [[130.8, -0.6], [134, -0.7], [134.8, -2.8], [138, -1.6], [141, -2.6], [141, -9], [138.2, -8.2], [137.6, -5], [133.2, -4], [132, -2.4]],
+  [[114.6, -8.2], [115.7, -8.4], [115.2, -9]],
+  [[116, -8.4], [119, -8.4], [118.8, -9.1], [116, -9.1]],
+  [[119.9, -8.5], [122.8, -8.3], [122.8, -9], [120, -9]],
+  [[123.6, -10.2], [125, -9], [127, -8.5], [125.2, -9.9]],
+  [[127.5, 1.8], [128.2, 0.8], [128.2, -0.7], [127.6, -0.2]],
+  [[128, -3.1], [130.6, -3.2], [130.4, -3.8], [128, -3.6]],
+];
+const PEAKS: Vec3[] = [
+  [98.5, 2.5, 1], [101, -1.2, 1.2], [103, -3.6, 1], [107.5, -7.2, 0.9], [110.5, -7.4, 1.1], [113, -8, 1],
+  [113.5, 0.5, 1.2], [115.5, 1.5, 1], [120, -2.6, 1], [136, -3.8, 1.5], [139, -4.6, 1.3], [115.2, -8.5, 0.7],
+];
+const east = (lon: number) => (lon - 118.2) * 0.142;
+const south = (lat: number) => -(lat + 2.3) * 0.25;
+
+function islands(): Part {
+  const part = new Part();
+  const slab = (points: [number, number][], grow: number, depth: number) => {
+    const shape = new Shape(points.map(([lon, lat]) => new Vector2(east(lon), -south(lat))));
+    const solid = new ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelSize: grow, bevelThickness: 0.03, bevelSegments: 1 });
+    return flat(solid.rotateX(-Math.PI / 2));
+  };
+  for (const points of LAND) {
+    part.add(slab(points, 0.1, 0.01), { color: '#E8D3A2', rough: 0.9 }, [0, 0.03, 0]);
+    part.add(slab(points, 0.015, 0.06), { color: '#5E9A55', rough: 0.9 }, [0, 0.065, 0]);
+  }
+  for (const [lon, lat, size] of PEAKS)
+    part.add(flat(new ConeGeometry(0.17 * size, 0.26 * size, 6, 1, true)), { color: '#4B7F4B', rough: 0.9 }, [east(lon), 0.15 + 0.13 * size, south(lat)]);
+  return part;
+}
+
+function palm(): Part {
+  const part = new Part();
+  part.add(drum(0.008, 0.014, 0.17, 5, true), { color: '#8A6238' }, [0, 0, 0], [0, 0, -0.12]);
+  for (let i = 0; i < 6; i++) {
+    const a = (i * Math.PI) / 3;
+    const [x, z] = [Math.cos(a), Math.sin(a)];
+    const leaf: Vec3[] = [
+      [0.02, 0.17, 0],
+      [0.02 + x * 0.05 - z * 0.022, 0.19, z * 0.05 + x * 0.022],
+      [0.02 + x * 0.115, 0.145, z * 0.115],
+      [0.02 + x * 0.05 + z * 0.022, 0.19, z * 0.05 - x * 0.022],
+    ];
+    part.add(sheet(leaf), { color: i % 2 ? '#3E7B3F' : '#4F9049', rough: 0.8 });
+  }
+  return part;
+}
+
+/** The enamel tray the dice land in. Its floor is at 0.03 and has a radius of 1.1. */
+function dish(): Record<string, Part> {
+  const turned = (points: [number, number][]) => new LatheGeometry(points.map(([x, y]) => new Vector2(x, y)), 48);
+  return {
+    rim: new Part('gloss').add(turned([[1.14, 0], [1.245, 0.125], [1.25, 0.145], [1.235, 0.155], [1.21, 0.14]]), ENAMEL),
+    // Dark and matt, so that white dice stand out on it in any light.
+    floor: new Part().add(turned([[1.21, 0.14], [1.14, 0.05], [1.08, 0.03], [0, 0.03]]), { ...COBALT, rough: 0.6 }),
+  };
+}
+
+function flag(): Part {
+  return new Part()
+    .add(drum(0.007, 0.007, 0.3, 6), TIMBER)
+    .add(new SphereGeometry(0.014, 8, 6), LAMP, [0, 0.305, 0])
+    .add(sheet([[0, 0.29, 0], [0.15, 0.245, 0.012], [0, 0.19, 0]]), ACCENT);
+}
+
+// ---------------------------------------------------------------- Buildings
+
+function warung(): Part {
+  // A counter, a shelf of snacks, and an awning bigger than the shop.
+  const part = new Part().add(block(0.44, 0.02, 0.32), STONE).add(block(0.4, 0.2, 0.02), TIMBER, [0, 0.02, -0.13]);
+  for (const x of [-0.19, 0.19]) {
+    part.add(block(0.02, 0.2, 0.24), TIMBER, [x, 0.02, -0.02]).add(block(0.014, 0.21, 0.014), TIMBER, [x, 0.02, 0.14]);
+  }
+  part.add(block(0.36, 0.085, 0.07), ACCENT, [0, 0.02, 0.07]).add(block(0.38, 0.012, 0.1), WALL, [0, 0.105, 0.075]);
+  part.add(panel(0.32, 0.075, 0.006), glass(), [0, 0.138, -0.12]);
+  [SAMBAL, LAMP, PANDAN, { color: '#E8743B' }, COBALT].forEach((look, i) => part.add(drum(0.014, 0.014, 0.034, 8), look, [-0.12 + i * 0.06, 0.117, 0.08]));
+  for (let i = 0; i < 8; i++) part.add(block(0.0605, 0.012, 0.36, 0.004), i % 2 ? WALL : ACCENT, [-0.212 + i * 0.0605, 0.222, 0.02], [0.24, 0, 0]);
+  return part;
+}
+
+function ruko(): Part {
+  // Three narrow shop-houses, each owner with their own paint.
+  const part = new Part();
+  ['#F4EBD6', '#8FC4B7', '#F2C57C'].forEach((color, i) => {
+    const x = -0.17 + i * 0.17;
+    const h = [0.4, 0.45, 0.38][i]!;
+    part.add(block(0.165, h, 0.27), { color }, [x, 0, -0.02]);
+    part.add(panel(0.13, 0.1), i === 1 ? glass() : STEEL, [x, 0.012, 0.115]);
+    part.add(block(0.165, 0.045, 0.03), i === 0 ? ACCENT : [COBALT, SAMBAL, PANDAN][i]!, [x, 0.125, 0.125]);
+    for (const [floor, y] of [0.2, 0.3].entries())
+      for (const [side, dx] of [-0.036, 0.036].entries()) part.add(panel(0.044, 0.064), lit(i * 4 + floor * 2 + side), [x + dx, y, 0.115]);
+    for (const z of [-0.09, 0.03]) if (i !== 1) part.add(panel(0.04, 0.06), lit(i * 3 + 20), [x + (i - 1) * 0.0825, 0.24, z], [0, ((i - 1) * Math.PI) / 2, 0]);
+    part.add(hip(0.18, 0.29, 0.07, 0.35), ROOF, [x, h, -0.02]);
+  });
+  return part;
+}
+
+function pasar(): Part {
+  // An open hall under a stacked limasan roof.
+  const part = new Part().add(block(0.6, 0.03, 0.4), STONE);
+  for (let i = 0; i < 6; i++) for (const z of [-0.17, 0.17]) part.add(block(0.022, 0.2, 0.022, 0.004), WALL, [-0.27 + i * 0.108, 0.03, z]);
+  const goods = [{ color: '#E8743B' }, PANDAN, SAMBAL, LAMP, { color: '#7A4FBF' }];
+  for (let i = 0; i < 5; i++) {
+    part.add(block(0.088, 0.055, 0.08), i % 2 ? TIMBER : ACCENT, [-0.216 + i * 0.108, 0.03, 0.12]);
+    part.add(block(0.076, 0.018, 0.066), goods[i]!, [-0.216 + i * 0.108, 0.085, 0.12]);
+  }
+  part.add(block(0.5, 0.15, 0.2), glass(0.8), [0, 0.03, -0.05]);
+  part.add(hip(0.68, 0.48, 0.12, 0.62), ROOF, [0, 0.23, 0]);
+  part.add(block(0.38, 0.055, 0.25), glass(), [0, 0.345, 0]);
+  part.add(hip(0.47, 0.34, 0.15, 0.3), ROOF, [0, 0.4, 0]);
+  return part.add(block(0.2, 0.055, 0.02), ACCENT, [0, 0.225, 0.235]);
+}
+
+function mal(): Part {
+  // A wide podium, a tower, and the tall sign that can be read across the board.
+  const facade: Look = { color: '#E9EDEE', rough: 0.4 };
+  const part = new Part()
+    .add(block(0.68, 0.24, 0.42, 0.02), facade)
+    .add(block(0.34, 0.5, 0.28, 0.02), { color: '#DCE4E8', rough: 0.35 }, [-0.12, 0.24, -0.04]);
+  for (let row = 0; row < 6; row++) {
+    const y = 0.275 + row * 0.074;
+    for (let col = 0; col < 5; col++) {
+      part.add(panel(0.046, 0.05, 0.005), lit(row * 5 + col), [-0.236 + col * 0.058, y, 0.1]);
+      part.add(panel(0.046, 0.05, 0.005), lit(row * 7 + col + 3), [-0.236 + col * 0.058, y, -0.18], [0, Math.PI, 0]);
+    }
+    for (let col = 0; col < 4; col++) {
+      part.add(panel(0.046, 0.05, 0.005), lit(row * 3 + col + 11), [0.05, y, -0.13 + col * 0.058], [0, Math.PI / 2, 0]);
+      part.add(panel(0.046, 0.05, 0.005), lit(row * 6 + col + 5), [-0.29, y, -0.13 + col * 0.058], [0, -Math.PI / 2, 0]);
+    }
+  }
+  for (const i of [0, 1, 2, 6, 7, 8]) part.add(panel(0.055, 0.12, 0.005), glass(), [-0.276 + i * 0.069, 0.06, 0.21]);
+  // The glass entrance: half a drum between white ribs.
+  part.add(drum(1, 1, 0.215, 16, true).scale(0.132, 1, 0.058), glass(), [0, 0, 0.205]);
+  for (let i = -2; i <= 2; i++) part.add(block(0.008, 0.216, 0.008, 0.002), facade, [Math.sin(i * 0.62) * 0.134, 0, 0.205 + Math.cos(i * 0.62) * 0.059]);
+  part.add(block(0.32, 0.022, 0.11), ACCENT, [0, 0.216, 0.235]).add(block(0.085, 0.6, 0.075), ACCENT, [0.24, 0.1, 0.1]);
+  for (let i = 0; i < 4; i++) part.add(panel(0.045, 0.07), glass(), [0.24, 0.3 + i * 0.095, 0.1375]);
+  return part.add(block(0.09, 0.045, 0.09), { color: '#9AA5AB' }, [-0.18, 0.74, -0.05]);
+}
+
+// ---------------------------------------------------------------- Around the board
+
+function market(): Part {
+  const part = new Part();
+  for (const [x, z] of [[-0.4, -0.4], [0.4, -0.4], [0.4, 0.4], [-0.4, 0.4]]) part.add(block(0.022, 0.62, 0.022, 0.004), TIMBER, [x!, 0, z!]);
+  for (const [x, look] of [[-0.19, SAMBAL], [0.19, COBALT]] as const) {
+    part.add(block(0.24, 0.1, 0.16), TIMBER, [x, 0, -0.2]).add(panel(0.2, 0.05), glass(0.7), [x, 0.03, -0.12]);
+    for (const dx of [-0.1, 0.1]) part.add(block(0.012, 0.2, 0.012, 0.003), TIMBER, [x + dx, 0, -0.13]);
+    part.add(hip(0.3, 0.24, 0.09, 0.1), look, [x, 0.2, -0.2]);
+  }
+  return part;
+}
+
+const lantern = () =>
+  new Part()
+    .add(new SphereGeometry(0.038, 10, 8).scale(1, 1.2, 1), { color: '#E9573A', rough: 0.6, lamp: 1 }, [0, 0.0456, 0])
+    .add(drum(0.014, 0.014, 0.012, 8), LAMP, [0, 0.086, 0]);
+
+function coffee(): Record<string, Part> {
+  const turned = (points: [number, number][]) => new LatheGeometry(points.map(([x, y]) => new Vector2(x, y)), 40);
+  return {
+    saucer: new Part('gloss')
+      .add(turned([[0.45, 0], [0.78, 0.12], [0.8, 0.15], [0.76, 0.15], [0.45, 0.05], [0, 0.05]]), ENAMEL)
+      .add(new TorusGeometry(0.785, 0.022, 8, 40).rotateX(Math.PI / 2), COBALT, [0, 0.14, 0])
+      .add(drum(0.326, 0.322, 0.1, 40), { color: '#D9B48A', rough: 0.4 }, [0, 0.07, 0])
+      .add(drum(0.392, 0.327, 0.72, 40), { color: '#2A1206', rough: 0.1 }, [0, 0.17, 0]),
+    glass: new Part('glass').add(drum(0.42, 0.335, 1.05, 40, true), { color: '#ffffff', rough: 0.04 }, [0, 0.07, 0]),
+  };
+}
+
+function jar(): Record<string, Part> {
+  const body = new Part('gloss').add(drum(0.65, 0.65, 0.12, 40), SAMBAL).add(drum(0.66, 0.66, 0.2, 40), SAMBAL, [0, 1.52, 0]);
+  // Kerupuk: a wavy ring with a wavy ring inside.
+  const cracker = (size: number) => {
+    const ring = new TorusGeometry(size, 0.045, 4, 13);
+    const position = ring.attributes.position!;
+    for (let i = 0; i < position.count; i++) position.setZ(i, position.getZ(i) + Math.sin(Math.atan2(position.getY(i), position.getX(i)) * 5) * 0.045);
+    ring.computeVertexNormals();
+    return ring;
+  };
+  for (let i = 0; i < 19; i++) {
+    const a = i * 2.4;
+    const look = { color: i % 4 ? '#F2DDB0' : '#EBC98C', rough: 0.9 };
+    const at: Vec3 = [Math.cos(a) * 0.34, 0.3 + (i / 19) * 1.02, Math.sin(a) * 0.34];
+    const turn: Vec3 = [i, i * 2, i * 3];
+    body.add(cracker(0.17), look, at, turn).add(cracker(0.08), look, at, turn);
+  }
+  return { body, glass: new Part('glass').add(drum(0.62, 0.62, 1.42, 40, true), { color: '#ffffff', rough: 0.04 }, [0, 0.11, 0]) };
+}
+
+const coin = () =>
+  new Part('gloss')
+    .add(drum(0.075, 0.075, 0.018, 20), { color: '#E0A02C', rough: 0.3 })
+    .add(new TorusGeometry(0.058, 0.006, 5, 20).rotateX(Math.PI / 2), { color: '#F6CF6B', rough: 0.3 }, [0, 0.018, 0]);
+
+/** Faces: 1 up, 6 down, 2 right, 5 left, 3 front, 4 back. As on dice sold here, 1 and 4 are red. */
+function die(): Part {
+  const part = new Part('gloss').add(block(0.3, 0.3, 0.3, 0.04), { color: '#FBFCFA', rough: 0.25 }, [0, -0.15, 0]);
+  const spots: Record<number, [number, number][]> = {
+    1: [[0, 0]],
+    2: [[-1, -1], [1, 1]],
+    3: [[-1, -1], [0, 0], [1, 1]],
+    4: [[-1, -1], [1, 1], [-1, 1], [1, -1]],
+    5: [[-1, -1], [1, 1], [-1, 1], [1, -1], [0, 0]],
+    6: [[-1, -1], [1, 1], [-1, 1], [1, -1], [-1, 0], [1, 0]],
+  };
+  const turns: Record<number, Vec3> = { 1: [-Math.PI / 2, 0, 0], 6: [Math.PI / 2, 0, 0], 2: [0, Math.PI / 2, 0], 5: [0, -Math.PI / 2, 0], 3: [0, 0, 0], 4: [0, Math.PI, 0] };
+  for (const [face, places] of Object.entries(spots))
+    for (const [x, y] of places)
+      part.add(new CircleGeometry(face === '1' ? 0.045 : 0.028, 12).translate(x * 0.072, y * 0.072, 0.1512), face === '1' || face === '4' ? SAMBAL : INK, [0, 0, 0], turns[Number(face)]);
+  return part;
+}
+
+// ---------------------------------------------------------------- Tokens
+
+function wheels(pivot: Vec3, r: number, tracks: number[], spokes = true): Part {
+  const part = new Part('paint', pivot);
+  for (const x of tracks) {
+    const at: Vec3 = [x, pivot[1], pivot[2]];
+    if (spokes) {
+      part.add(new TorusGeometry(r - 0.009, 0.009, 5, 16).rotateY(Math.PI / 2), TYRE, at);
+      for (let i = 0; i < 3; i++) part.add(block(0.006, (r - 0.01) * 2, 0.006, 0.001).translate(0, 0.01 - r, 0), STEEL, at, [(i * Math.PI) / 3, 0, 0]);
+    } else {
+      part.add(drum(r, r, 0.035, 14).translate(0, -0.0175, 0).rotateZ(Math.PI / 2), TYRE, at);
+      part.add(block(0.04, r, r, 0.004).translate(0, -r / 2, 0), STEEL, at);
+    }
+  }
+  return part;
+}
+
+function becak(): Record<string, Part> {
+  const body = new Part()
+    .add(block(0.2, 0.07, 0.13, 0.015), SAMBAL, [0, 0.07, 0.07])
+    .add(block(0.2, 0.13, 0.025, 0.01), SAMBAL, [0, 0.12, 0.005], [-0.12, 0, 0])
+    .add(block(0.17, 0.02, 0.1), LAMP, [0, 0.135, 0.07])
+    .add(block(0.21, 0.02, 0.06), COBALT, [0, 0.05, 0.15]);
+  for (const x of [-0.1, 0.1]) {
+    body.add(block(0.012, 0.21, 0.012, 0.003), STEEL, [x, 0.1, 0]).add(block(0.012, 0.19, 0.012, 0.003), STEEL, [x, 0.1, 0.13]);
+    body.add(block(0.014, 0.07, 0.14, 0.004), COBALT, [x, 0.09, 0.07]);
+  }
+  for (let i = 0; i < 5; i++) body.add(block(0.0465, 0.016, 0.19, 0.004), i % 2 ? ENAMEL : LAMP, [-0.093 + i * 0.0465, 0.3, 0.065], [0.1, 0, 0]);
+  body
+    .add(block(0.018, 0.018, 0.22, 0.004), COBALT, [0, 0.1, -0.1])
+    .add(block(0.014, 0.12, 0.014, 0.003), COBALT, [0, 0.1, -0.12])
+    .add(block(0.045, 0.02, 0.075), TIMBER, [0, 0.215, -0.125])
+    .add(block(0.13, 0.012, 0.012, 0.003), STEEL, [0, 0.21, -0.03]);
+  return { body, front: wheels([0, 0.07, 0.06], 0.07, [-0.125, 0.125]), rear: wheels([0, 0.07, -0.19], 0.07, [0]) };
+}
+
+function pinisi(): Record<string, Part> {
+  // Hull sections from stern to bow: [z, half width, deck, keel].
+  const hull = (grow: number, drop: number) =>
+    loft(
+      [[-0.21, 0.05, 0.15, 0.07], [-0.15, 0.075, 0.13, 0.035], [-0.02, 0.085, 0.115, 0.03], [0.1, 0.065, 0.125, 0.035], [0.19, 0.025, 0.155, 0.075], [0.23, 0.004, 0.18, 0.15]].map(
+        ([z, w, top, keel]) => [
+          [-(w! + grow), top! - drop, z!],
+          [-w! * 0.7, (top! + keel!) / 2 - drop, z!],
+          [0, keel!, z!],
+          [w! * 0.7, (top! + keel!) / 2 - drop, z!],
+          [w! + grow, top! - drop, z!],
+        ],
+      ),
+    );
+  const sail = (z: number, back: number, foot: number, head: number, look: Look) =>
+    body.add(sheet([[0, foot, z], [0.03, foot + 0.01, z - back], [0, head, z - 0.012]]), look);
+  const body = new Part()
+    .add(drum(0.15, 0.165, 0.035, 14), { color: '#2B8296', rough: 0.3 })
+    .add(hull(0, 0), ENAMEL)
+    .add(hull(0.004, 0.018), COBALT)
+    .add(block(0.09, 0.045, 0.08), TIMBER, [0, 0.12, -0.12])
+    .add(drum(0.006, 0.008, 0.3, 6), TIMBER, [0, 0.11, 0.07])
+    .add(drum(0.006, 0.008, 0.25, 6), TIMBER, [0, 0.11, -0.07])
+    .add(drum(0.003, 0.006, 0.13, 5), TIMBER, [0, 0.165, 0.2], [1.25, 0, 0]);
+  sail(0.066, 0.125, 0.17, 0.4, WALL);
+  sail(-0.074, 0.12, 0.18, 0.35, WALL);
+  body.add(sheet([[0, 0.205, 0.31], [0.02, 0.2, 0.1], [0, 0.38, 0.075]]), { color: '#EFE2C4' });
+  return { body: body.add(sheet([[0, 0.425, 0.07], [0, 0.405, 0.02], [0, 0.385, 0.07]]), SAMBAL) };
+}
+
+function angkot(): Record<string, Part> {
+  const paint: Look = { color: '#2E9E8F', rough: 0.35 };
+  const body = new Part()
+    .add(block(0.18, 0.1, 0.36, 0.02), paint, [0, 0.04, 0])
+    .add(block(0.17, 0.1, 0.28, 0.025), paint, [0, 0.13, -0.03])
+    .add(block(0.184, 0.018, 0.364, 0.005), LAMP, [0, 0.095, 0])
+    .add(block(0.13, 0.014, 0.2), ENAMEL, [0, 0.228, -0.04])
+    .add(block(0.186, 0.025, 0.02), STEEL, [0, 0.035, 0.18])
+    .add(panel(0.14, 0.065), glass(0.5), [0, 0.142, 0.108], [-0.1, 0, 0])
+    .add(panel(0.11, 0.05), glass(0.5), [0, 0.15, -0.168], [0, Math.PI, 0]);
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 3; i++) body.add(panel(0.07, 0.055), glass(0.5), [side * 0.083, 0.148, 0.055 - i * 0.082], [0, (side * Math.PI) / 2, 0]);
+    body.add(drum(0.016, 0.016, 0.01, 10).rotateX(Math.PI / 2), { color: '#FFF3D0', lamp: 0.6 }, [side * 0.06, 0.072, 0.178]);
+  }
+  return { body, front: wheels([0, 0.04, 0.11], 0.04, [-0.085, 0.085], false), rear: wheels([0, 0.04, -0.11], 0.04, [-0.085, 0.085], false) };
+}
+
+function gerobak(): Record<string, Part> {
+  const body = new Part()
+    .add(block(0.16, 0.1, 0.3, 0.012), PANDAN, [0, 0.08, 0])
+    .add(block(0.165, 0.03, 0.305, 0.005), ENAMEL, [0, 0.115, 0])
+    .add(block(0.15, 0.1, 0.13), glass(0.9), [0, 0.18, 0.075])
+    .add(block(0.21, 0.02, 0.36, 0.008), SAMBAL, [0, 0.31, 0])
+    .add(block(0.17, 0.025, 0.3, 0.008), ENAMEL, [0, 0.33, 0])
+    .add(drum(0.052, 0.048, 0.06, 14), STEEL, [0, 0.18, -0.07])
+    .add(new SphereGeometry(0.05, 12, 4, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.4, 1), STEEL, [0, 0.24, -0.07])
+    .add(block(0.016, 0.075, 0.016, 0.003), TIMBER, [0, 0, 0.13]);
+  for (const x of [-0.07, 0.07]) {
+    for (const z of [-0.14, 0.14]) body.add(block(0.012, 0.135, 0.012, 0.003), TIMBER, [x, 0.18, z]);
+    body.add(block(0.014, 0.014, 0.1, 0.004), TIMBER, [x, 0.15, -0.195]);
+  }
+  return { body, rear: wheels([0, 0.075, -0.03], 0.075, [-0.095, 0.095]) };
+}
+
+const ball = (x: number, y: number, z: number, detail = 12) => new SphereGeometry(1, detail, Math.ceil(detail * 0.66)).scale(x, y, z);
+
+function ayam(): Record<string, Part> {
+  const feather: Look = { color: '#C4501F', rough: 0.6 };
+  const gold: Look = { color: '#E8A03A', rough: 0.6 };
+  const shin: Look = { color: '#E8C04A', rough: 0.6 };
+  const body = new Part().add(ball(0.075, 0.075, 0.105), feather, [0, 0.16, 0], [-0.35, 0, 0]).add(ball(0.055, 0.06, 0.05), INK, [0, 0.15, 0.055]);
+  for (const side of [-1, 1]) {
+    body.add(ball(0.018, 0.048, 0.075, 10), gold, [side * 0.068, 0.17, -0.01], [-0.35, 0, 0]);
+    body.add(drum(0.008, 0.008, 0.1, 6), shin, [side * 0.035, 0, 0]).add(block(0.04, 0.01, 0.065, 0.003), shin, [side * 0.035, 0, 0.018]);
+  }
+  // The tail: tall sickle feathers, dark green like the real thing.
+  for (let i = 0; i < 5; i++) {
+    const lean = (i - 2) * 0.16;
+    const [y, z] = [0.19 + i * 0.012, -0.075];
+    const blade: Vec3[] = [[lean * 0.05, y, z], [lean * 0.35 - 0.012, y + 0.12, z - 0.06], [lean * 0.7, y + 0.1 - Math.abs(lean) * 0.1, z - 0.15], [lean * 0.35 + 0.012, y + 0.075, z - 0.055]];
+    body.add(sheet(blade), i % 2 ? PANDAN : { color: '#1F5B4A', rough: 0.5 });
+  }
+  const head = new Part('paint', [0, 0.2, 0.06])
+    .add(drum(0.032, 0.056, 0.115, 10), gold, [0, 0.185, 0.05], [0.18, 0, 0])
+    .add(ball(0.035, 0.035, 0.038), gold, [0, 0.31, 0.078])
+    .add(new ConeGeometry(0.014, 0.04, 6).rotateX(Math.PI / 2), shin, [0, 0.305, 0.128])
+    .add(ball(0.009, 0.022, 0.013, 8), SAMBAL, [0, 0.275, 0.112]);
+  for (let i = 0; i < 4; i++) head.add(ball(0.007, 0.02 - Math.abs(i - 1.5) * 0.003, 0.012, 8), SAMBAL, [0, 0.35 - Math.abs(i - 1.2) * 0.004, 0.105 - i * 0.02]);
+  for (const side of [-1, 1]) head.add(ball(0.006, 0.006, 0.006, 6), INK, [side * 0.031, 0.318, 0.092]);
+  return { body, head };
+}
+
+function kancil(): Record<string, Part> {
+  const fur: Look = { color: '#A8642F', rough: 0.8 };
+  const pale: Look = { color: '#F1E1C6', rough: 0.8 };
+  const body = new Part()
+    .add(ball(0.07, 0.068, 0.12), fur, [0, 0.18, -0.02])
+    .add(ball(0.055, 0.05, 0.095), pale, [0, 0.158, -0.01])
+    .add(ball(0.015, 0.025, 0.012, 8), pale, [0, 0.205, -0.14], [0.5, 0, 0]);
+  for (const x of [-0.035, 0.035])
+    for (const z of [-0.09, 0.06]) body.add(drum(0.016, 0.009, 0.15, 7), fur, [x, 0, z]).add(drum(0.01, 0.012, 0.02, 7), INK, [x, 0, z]);
+  const head = new Part('paint', [0, 0.21, 0.07])
+    .add(drum(0.026, 0.04, 0.11, 9), fur, [0, 0.19, 0.065], [0.45, 0, 0])
+    .add(ball(0.04, 0.038, 0.055), fur, [0, 0.31, 0.13])
+    .add(ball(0.022, 0.02, 0.035), pale, [0, 0.297, 0.175])
+    .add(ball(0.01, 0.008, 0.007, 8), INK, [0, 0.305, 0.208]);
+  for (const side of [-1, 1]) {
+    head.add(ball(0.018, 0.034, 0.008, 8), fur, [side * 0.042, 0.352, 0.105], [0, 0, -side * 0.6]);
+    head.add(ball(0.011, 0.022, 0.006, 8), { color: '#E6A98C' }, [side * 0.042, 0.351, 0.1105], [0, 0, -side * 0.6]);
+    head.add(ball(0.0115, 0.013, 0.012, 8), INK, [side * 0.034, 0.32, 0.15]);
+  }
+  return { body, head };
+}
+
+/** `sway`: boats and carts rock while waiting. `spin`: wheels roll in a hop; heads nod instead. */
+function clips({ sway = 0, spin = false }): NonNullable<Model['clips']> {
+  const nod = (angle: number, seconds: number): Turns => [[0, 0, 0, 0], [seconds / 2, angle, 0, 0], [seconds, 0, 0, 0]];
+  const lap = Math.PI * 2;
+  const roll: Turns = [[0, 0, 0, 0], [0.1, lap / 3, 0, 0], [0.2, (lap * 2) / 3, 0, 0], [0.3, lap, 0, 0]];
+  return {
+    idle: {
+      body: { stretch: [[0, 1], [1.2, 1.025], [2.4, 1]], turn: [[0, 0, 0, 0], [0.6, 0, 0, sway], [1.8, 0, 0, -sway], [2.4, 0, 0, 0]] },
+      rest: spin ? undefined : [[0, 0, 0, 0], [0.8, 0.08, 0.25, 0], [1.6, 0, -0.2, 0], [2.4, 0, 0, 0]],
+    },
+    hop: {
+      body: {
+        move: [[0, 0], [0.06, 0.09], [0.15, 0.17], [0.24, 0.09], [0.3, 0]],
+        stretch: [[0, 0.86], [0.06, 1.1], [0.15, 1], [0.24, 1.08], [0.3, 0.86]],
+        turn: [[0, 0, 0, 0], [0.08, -0.16, 0, 0], [0.22, 0.12, 0, 0], [0.3, 0, 0, 0]],
+      },
+      rest: spin ? roll : nod(0.3, 0.3),
+    },
+    cheer: {
+      body: {
+        move: [[0, 0], [0.2, 0.2], [0.4, 0], [0.6, 0.28], [0.95, 0], [1.4, 0]],
+        stretch: [[0, 0.88], [0.15, 1.1], [0.4, 0.86], [0.55, 1.12], [0.95, 0.84], [1.15, 1.04], [1.4, 1]],
+        turn: [[0, 0, 0, 0], [0.4, 0, 0, 0], [0.55, 0, lap / 4, 0], [0.68, 0, lap / 2, 0], [0.82, 0, (lap * 3) / 4, 0], [0.95, 0, lap, 0], [1.4, 0, lap, 0]],
+      },
+      rest: spin ? roll : nod(-0.35, 1.4),
+    },
+    slump: {
+      body: { stretch: [[0, 1], [0.35, 1.05], [0.9, 0.84], [1.2, 0.88]], turn: [[0, 0, 0, 0], [0.35, -0.08, 0, 0], [0.9, 0.1, 0, spin ? 0.16 : 0.05], [1.2, 0.08, 0, spin ? 0.13 : 0.04]] },
+      rest: spin ? undefined : [[0, 0, 0, 0], [0.4, -0.15, 0, 0], [1.2, 0.75, 0, 0]],
+    },
+  };
+}
+
+const token = (parts: Record<string, Part>, moves: Parameters<typeof clips>[0]): Model => ({ stage: 'tokens', maxTriangles: 1800, parts, clips: clips(moves) });
+
+export const MODELS: Record<string, Model> = {
+  plate: { stage: 'board', maxTriangles: 450, parts: { plate: plate() } },
+  board: {
+    stage: 'board',
+    maxTriangles: 100,
+    parts: {
+      tray: new Part().add(block(10.3, 0.16, 10.3, 0.05), { color: '#5A3420', rough: 0.5 }),
+      sea: new Part('water').add(block(7.85, 0.09, 7.85, 0.03), { color: '#2B8296', rough: 0.4 }, [0, 0.145, 0]),
+    },
+  },
+  islands: { stage: 'board', maxTriangles: 1500, parts: { islands: islands() } },
+  palm: { stage: 'board', maxTriangles: 60, parts: { palm: palm() } },
+  dish: { stage: 'board', maxTriangles: 800, parts: dish() },
+  flag: { stage: 'board', maxTriangles: 120, parts: { flag: flag() } },
+  warung: { stage: 'buildings', maxTriangles: 1500, parts: { warung: warung() } },
+  ruko: { stage: 'buildings', maxTriangles: 1500, parts: { ruko: ruko() } },
+  pasar: { stage: 'buildings', maxTriangles: 1500, parts: { pasar: pasar() } },
+  mal: { stage: 'buildings', maxTriangles: 1800, parts: { mal: mal() } },
+  die: { stage: 'tokens', maxTriangles: 320, parts: { die: die() }, centred: true },
+  coin: { stage: 'tokens', maxTriangles: 300, parts: { coin: coin() } },
+  becak: token(becak(), { sway: 0.015, spin: true }),
+  pinisi: token(pinisi(), { sway: 0.05, spin: true }),
+  angkot: token(angkot(), { sway: 0.012, spin: true }),
+  gerobak: token(gerobak(), { sway: 0.012, spin: true }),
+  ayam: token(ayam(), {}),
+  kancil: token(kancil(), {}),
+  market: { stage: 'surroundings', maxTriangles: 700, parts: { market: market() } },
+  lantern: { stage: 'surroundings', maxTriangles: 200, parts: { lantern: lantern() } },
+  coffee: { stage: 'surroundings', maxTriangles: 2000, parts: coffee() },
+  jar: { stage: 'surroundings', maxTriangles: 4500, parts: jar() },
+};

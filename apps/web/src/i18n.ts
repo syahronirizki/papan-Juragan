@@ -20,6 +20,15 @@ const id = {
   replaced: 'Kamu masuk dari tab atau perangkat lain. Lanjutkan di sana.',
   removed: 'Kamu sudah keluar dari ruangan ini.',
   createFailed: 'Ruangan belum bisa dibuat. Coba lagi sebentar.',
+  loadingBoard: 'Menata papan',
+  loadingBuildings: 'Membangun warung',
+  loadingTokens: 'Menyiapkan bidak',
+  loadingSurroundings: 'Menyeduh kopi',
+  missing: 'Sebagian gambar belum termuat, jadi ada bentuk sementara. Periksa sambungan internet, lalu coba lagi.',
+  failed: 'Papan 3D belum bisa dimuat. Periksa sambungan internet, lalu coba lagi.',
+  retry: 'Coba lagi',
+  noWebglTitle: 'Papan 3D tidak bisa tampil',
+  noWebglHelp: 'Juragan perlu WebGL 2. Perbarui browser ini, nyalakan akselerasi perangkat keras di pengaturannya, atau buka lewat Chrome, Edge, Firefox, atau Safari versi baru.',
 };
 
 export type TextKey = keyof typeof id;
@@ -44,6 +53,15 @@ const en: Record<TextKey, string> = {
   replaced: 'You joined from another tab or device. Continue there.',
   removed: 'You left this room.',
   createFailed: 'The room could not be created. Try again in a moment.',
+  loadingBoard: 'Setting out the board',
+  loadingBuildings: 'Building the warung',
+  loadingTokens: 'Getting the tokens ready',
+  loadingSurroundings: 'Brewing coffee',
+  missing: 'Some pictures did not load, so there are plain shapes in their place. Check the internet connection, then try again.',
+  failed: 'The 3D board could not be loaded. Check the internet connection, then try again.',
+  retry: 'Try again',
+  noWebglTitle: 'The 3D board cannot be shown',
+  noWebglHelp: 'Juragan needs WebGL 2. Update this browser, turn on hardware acceleration in its settings, or use a recent Chrome, Edge, Firefox or Safari.',
 };
 
 const dictionary = { id, en };

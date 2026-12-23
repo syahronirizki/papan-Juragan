@@ -9,7 +9,8 @@ export default defineConfig({
   fullyParallel: true,
   reporter: 'list',
   use: { baseURL, trace: 'retain-on-failure' },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  // The 3D table is drawn in every test. On Windows, use the graphics card for it: drawing on the processor starves the tests.
+  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], launchOptions: { args: process.platform === 'win32' ? ['--use-angle=d3d11'] : [] } } }],
   // No `url` here: Playwright would start as soon as it answers, which is before rooms work.
   webServer: running
     ? undefined

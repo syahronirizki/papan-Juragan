@@ -1,0 +1,357 @@
+// Everything on the table: board, buildings, surroundings and light. It owns what it creates and frees it in dispose().
+import {
+  BufferGeometry,
+  Color,
+  DirectionalLight,
+  DynamicDrawUsage,
+  Fog,
+  Group,
+  HemisphereLight,
+  InstancedBufferAttribute,
+  InstancedMesh,
+  Matrix4,
+  Mesh,
+  MeshBasicMaterial,
+  PlaneGeometry,
+  PMREMGenerator,
+  PointLight,
+  Quaternion,
+  Vector3,
+  type Material,
+  type Object3D,
+  type WebGLRenderTarget,
+} from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import board from '../../../../spec/board.json';
+import { partOf, type Asset } from './assets.ts';
+import { BUILDING_BACK, DISH, ICONS, ISLANDS, OBSTACLES, PLATE_TOP, REGIONS, spotOf, TABLE_Y, TILES, type Region } from './layout.ts';
+import { lightAt } from './light.ts';
+import { Materials, type MaterialKind } from './materials.ts';
+import type { Level } from './quality.ts';
+import type { Stage } from './stage.ts';
+
+const SIGN_COLORS: Record<string, string> = { transport: '#1D4E9E', card: '#2F7D4F', tax: '#C4311F', corner: '#1B2350' };
+const SIGNS: Record<string, (typeof ICONS)[number]> = {
+  kabar: 'kabar',
+  rezeki: 'rezeki',
+  pajak: 'pajak',
+  terminal: 'bus',
+  pelabuhan: 'kapal',
+  stasiun: 'kereta',
+  dermaga: 'feri',
+  gajian: 'gajian',
+  macet: 'macet',
+  bandara: 'bandara',
+};
+const BUILDINGS = ['warung', 'ruko', 'pasar', 'mal'] as const;
+const UP = new Vector3(0, 1, 0);
+
+export const tileColor = (index: number): string => {
+  const tile = board.tiles[index]!;
+  return 'region' in tile && tile.region ? board.regions[tile.region as Region].color : SIGN_COLORS[tile.type]!;
+};
+
+/** The same vertices with room for per-instance attributes, so that the shared asset stays as it was. */
+export function shallow(source: BufferGeometry): BufferGeometry {
+  const copy = new BufferGeometry().setIndex(source.index);
+  for (const [name, attribute] of Object.entries(source.attributes)) copy.setAttribute(name, attribute);
+  return copy;
+}
+
+export class World {
+  readonly group = new Group();
+  readonly materials: Materials;
+  readonly #stage: Stage;
+  readonly #files: ReadonlyMap<string, Asset>;
+  readonly #levels = new Uint8Array(TILES);
+  readonly #owners: (string | null)[] = Array.from({ length: TILES }, () => null);
+  readonly #buildings: InstancedMesh[];
+  readonly #flags: InstancedMesh;
+  readonly #blobs: InstancedMesh;
+  readonly #sun = new DirectionalLight();
+  readonly #sky = new HemisphereLight();
+  readonly #fog = new Fog(0, 1, 100);
+  readonly #back = new Color();
+  readonly #lanterns: PointLight[] = [];
+  readonly #room: WebGLRenderTarget;
+
+  constructor(stage: Stage, files: ReadonlyMap<string, Asset>) {
+    this.#stage = stage;
+    this.#files = files;
+    this.materials = new Materials(files.get('atlas.ktx2.gz')!.texture!, files.get('wood.webp')!.texture!);
+
+    // ---- Light
+    Object.assign(this.#sun.shadow.camera, { left: -8.2, right: 8.2, top: 8.2, bottom: -8.2, near: 1, far: 26 });
+    this.#sun.shadow.bias = -0.0004;
+    this.#sun.shadow.normalBias = 0.025;
+    this.group.add(this.#sun, this.#sun.target, this.#sky);
+    const generator = new PMREMGenerator(stage.renderer);
+    const room = new RoomEnvironment();
+    this.#room = generator.fromScene(room, 0.04);
+    room.dispose();
+    generator.dispose();
+    stage.scene.environment = this.#room.texture;
+    stage.scene.background = this.#back;
+    stage.scene.fog = this.#fog;
+
+    // ---- Table and board
+    const table = new Mesh(new PlaneGeometry(160, 160).rotateX(-Math.PI / 2));
+    const uv = table.geometry.attributes.uv!;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 20, uv.getY(i) * 20);
+    table.position.y = TABLE_Y;
+    this.#add(table, 'wood', { cast: false });
+    this.#put('board.glb', 'tray', 'paint', [0, TABLE_Y, 0]);
+    this.#put('board.glb', 'sea', 'water', [0, TABLE_Y, 0], { cast: false });
+    this.#put('islands.glb', 'islands', 'paint', [ISLANDS.x, ISLANDS.y, ISLANDS.z]);
+    this.#put('dish.glb', 'rim', 'gloss', [DISH.x, DISH.y, DISH.z]);
+    this.#put('dish.glb', 'floor', 'paint', [DISH.x, DISH.y, DISH.z], { cast: false });
+    this.#plates();
+    this.#palms();
+
+    // ---- Buildings and owner flags
+    const cities = board.tiles.filter(({ type }) => type === 'city').length;
+    this.#buildings = BUILDINGS.map((name) => this.#many(`${name}.glb`, 'paint', cities));
+    this.#flags = this.#many('flag.glb', 'paint', TILES);
+
+    // ---- Around the board
+    const [cup, jar] = OBSTACLES;
+    this.#put('coffee.glb', 'saucer', 'gloss', [cup.x, TABLE_Y, cup.z]);
+    this.#put('coffee.glb', 'glass', 'glass', [cup.x, TABLE_Y, cup.z], { cast: false });
+    this.#put('jar.glb', 'body', 'gloss', [jar.x, TABLE_Y, jar.z]);
+    this.#put('jar.glb', 'glass', 'glass', [jar.x, TABLE_Y, jar.z], { cast: false });
+    this.#market();
+
+    this.#blobs = this.#makeBlobs();
+    stage.scene.add(this.group);
+    this.setQuality(stage.level);
+    this.setTime(0);
+  }
+
+  /** How far the match is, from 0 to 1. */
+  setTime(progress: number): void {
+    const light = lightAt(progress);
+    this.#sun.color.copy(light.sunColor);
+    this.#sun.intensity = light.sun;
+    this.#sun.position.set(light.x, light.height, light.z).setLength(13);
+    this.#sky.color.copy(light.sky);
+    this.#sky.groundColor.copy(light.ground);
+    this.#sky.intensity = light.fill;
+    this.#back.copy(light.back);
+    this.#fog.color.copy(light.back);
+    this.#stage.scene.environmentIntensity = light.reflections;
+    this.#stage.renderer.toneMappingExposure = light.exposure;
+    this.materials.windows.set('#FFAE35').multiplyScalar(light.windows);
+    this.materials.lanterns.set('#FF5A14').multiplyScalar(0.05 + light.windows * 0.9);
+    for (const lamp of this.#lanterns) lamp.intensity = light.lanterns;
+    this.#stage.setGlow(Math.min(light.windows, 1));
+    this.#stage.touch();
+  }
+
+  /** The owner's colour, or null for the bank. */
+  setOwner(tile: number, color: string | null): void {
+    this.#owners[tile] = color;
+    let count = 0;
+    const tint = this.#flags.geometry.getAttribute('tint') as InstancedBufferAttribute;
+    this.#owners.forEach((owner, index) => {
+      if (!owner) return;
+      this.#flags.setMatrixAt(count, this.onTile(index, -0.385, PLATE_TOP, 0.385));
+      this.#paint(tint, count++, owner);
+    });
+    this.#show(this.#flags, count);
+  }
+
+  /** 0 for none, then warung, ruko, pasar, mal. */
+  setLevel(tile: number, level: number): void {
+    this.#levels[tile] = level;
+    this.#buildings.forEach((mesh, kind) => {
+      let count = 0;
+      const tint = mesh.geometry.getAttribute('tint') as InstancedBufferAttribute;
+      this.#levels.forEach((built, index) => {
+        if (built !== kind + 1) return;
+        mesh.setMatrixAt(count, this.onTile(index, 0, PLATE_TOP, BUILDING_BACK));
+        this.#paint(tint, count++, tileColor(index));
+      });
+      this.#show(mesh, count);
+    });
+    const { x, z } = this.#at.setFromMatrixPosition(this.onTile(tile, 0, 0, BUILDING_BACK));
+    this.setBlob(tile, x, PLATE_TOP + 0.004, z, level ? 0.46 : 0);
+  }
+
+  /** A soft shadow for level Rendah. Slots 0 to 35 belong to the tiles' buildings, the rest to whatever moves. */
+  setBlob(slot: number, x: number, y: number, z: number, radius: number): void {
+    this.#blobs.setMatrixAt(slot, this.#matrix.makeScale(radius * 2, 1, radius * 2).setPosition(x, y, z));
+    this.#blobs.instanceMatrix.needsUpdate = true;
+  }
+  static readonly FREE_BLOBS = TILES;
+
+  /** A place on a tile: x along its near edge, z towards the reader. Returns a shared matrix. */
+  onTile(index: number, x: number, y: number, z: number): Matrix4 {
+    const spot = spotOf(index);
+    this.#matrix.makeRotationFromQuaternion(this.#turn.setFromAxisAngle(UP, spot.turn));
+    const at = this.#at.set(x, y, z).applyQuaternion(this.#turn);
+    return this.#matrix.setPosition(spot.x + at.x, at.y, spot.z + at.z);
+  }
+  readonly #matrix = new Matrix4();
+  readonly #turn = new Quaternion();
+  readonly #at = new Vector3();
+  readonly #color = new Color();
+
+  /** Puts a loaded model into the world with the game's own materials. */
+  adopt(object: Object3D): void {
+    object.traverse((part) => {
+      if (!(part instanceof Mesh)) return;
+      const kind = (part.material as Material).name;
+      part.userData.kind = kind === 'gloss' || kind === 'glass' ? kind : 'paint';
+      part.castShadow = part.receiveShadow = true;
+      part.material = this.materials.get(part.userData.kind as MaterialKind, this.#stage.level.clearcoat);
+    });
+    this.group.add(object);
+  }
+
+  update(): void {
+    // The haze starts behind the board, however far away the camera is.
+    this.#fog.near = this.#stage.rig.distance + 6;
+    this.#fog.far = this.#stage.rig.distance + 26;
+  }
+
+  setQuality(level: Level): void {
+    this.group.traverse((object) => {
+      if (object instanceof Mesh && object.userData.kind) object.material = this.materials.get(object.userData.kind as MaterialKind, level.clearcoat);
+    });
+    this.#blobs.visible = level.shadow === 0;
+    this.#sun.castShadow = level.shadow > 0;
+    this.#sun.shadow.mapSize.setScalar(level.shadow || 512);
+    this.#sun.shadow.map?.dispose();
+    this.#sun.shadow.map = null;
+  }
+
+  /** Bytes on the graphics card for textures the game loads or draws once; frame buffers depend on the screen. */
+  textureBytes(): number {
+    let bytes = 0;
+    for (const { texture } of this.#files.values()) {
+      if (texture) bytes += (texture.image as ImageBitmap).width * (texture.image as ImageBitmap).height * 4 * (4 / 3); // with mipmaps
+    }
+    const { width, height } = this.#sun.shadow.mapSize;
+    return bytes + this.#room.width * this.#room.height * 8 + (this.#sun.castShadow ? width * height * 4 : 0);
+  }
+
+  dispose(): void {
+    const { scene } = this.#stage;
+    scene.remove(this.group);
+    scene.environment = scene.background = scene.fog = null;
+    this.group.traverse((object) => {
+      if (object instanceof Mesh) object.geometry.dispose();
+      if (object instanceof InstancedMesh) object.dispose();
+    });
+    (this.#blobs.material as Material).dispose();
+    this.materials.dispose();
+    this.#sun.dispose(); // with its shadow map
+    this.#room.dispose();
+  }
+
+  // ---------------------------------------------------------------- Building the scene
+
+  #add(mesh: Mesh, kind: MaterialKind, { cast = true } = {}): void {
+    mesh.userData.kind = kind;
+    mesh.castShadow = cast;
+    mesh.receiveShadow = kind !== 'glass';
+    this.group.add(mesh);
+  }
+
+  #put(file: string, part: string, kind: MaterialKind, [x, y, z]: [number, number, number], options?: { cast?: boolean }): void {
+    const mesh = new Mesh(partOf(this.#files.get(file)!, part));
+    mesh.position.set(x, y, z);
+    this.#add(mesh, kind, options);
+  }
+
+  #many(file: string, kind: MaterialKind, capacity: number, options?: { cast?: boolean }): InstancedMesh {
+    const geometry = shallow(partOf(this.#files.get(file)!));
+    geometry.setAttribute('tint', new InstancedBufferAttribute(new Float32Array(capacity * 3), 3));
+    const mesh = new InstancedMesh(geometry, undefined, capacity);
+    mesh.count = 0;
+    mesh.visible = false;
+    this.#add(mesh, kind, options);
+    return mesh;
+  }
+
+  #show(mesh: InstancedMesh, count: number): void {
+    mesh.count = count;
+    mesh.visible = count > 0;
+    mesh.instanceMatrix.needsUpdate = true;
+    (mesh.geometry.getAttribute('tint') as InstancedBufferAttribute).needsUpdate = true;
+    if (count > 0) mesh.computeBoundingSphere(); // or culling would hide what has just moved into view
+    this.#stage.touch();
+  }
+
+  #paint(attribute: InstancedBufferAttribute, index: number, color: string): void {
+    const { r, g, b } = this.#color.set(color);
+    attribute.setXYZ(index, r, g, b);
+  }
+
+  #plates(): void {
+    const plates = this.#many('plate.glb', 'enamel', TILES, { cast: false });
+    const mark = new InstancedBufferAttribute(new Float32Array(TILES * 3), 3);
+    plates.geometry.setAttribute('mark', mark);
+    const tint = plates.geometry.getAttribute('tint') as InstancedBufferAttribute;
+    board.tiles.forEach((tile, index) => {
+      const word = tile.type === 'tax' ? 'pajak' : tile.id.split('-')[0]!;
+      const sign = SIGNS[word];
+      const region = 'region' in tile && tile.region ? REGIONS.indexOf(tile.region as Region) : -1;
+      mark.setXYZ(index, index, region, sign ? ICONS.indexOf(sign) : -1);
+      this.#paint(tint, index, tileColor(index));
+      plates.setMatrixAt(index, this.onTile(index, 0, 0, 0));
+    });
+    this.#show(plates, TILES);
+  }
+
+  #palms(): void {
+    // On the beaches: longitude and latitude, as in the model of the islands.
+    const beaches = [[97.2, 4.6], [99.4, 0.7], [102, -3.2], [104.9, -5.3], [106.4, -6.7], [109.4, -6.6], [112.2, -6.9], [109.6, 0.9], [112.8, 1.9], [116.9, 3.4], [115.2, -3.2], [111.4, -2.6], [119.8, -4.9], [122.6, -4.2], [124.6, 1], [131.4, -0.8], [133, -3.4], [137, -2.2], [140.4, -7.6], [117.6, -8.7], [121.4, -8.7], [126, -9.2]];
+    const palms = this.#many('palm.glb', 'paint', beaches.length);
+    beaches.forEach(([lon, lat], i) => {
+      this.#matrix.makeRotationY(i * 2.4).scale(this.#at.setScalar(0.9 + (i % 4) * 0.12));
+      palms.setMatrixAt(i, this.#matrix.setPosition(ISLANDS.x + (lon! - 118.2) * 0.142, ISLANDS.y + 0.15, ISLANDS.z - (lat! + 2.3) * 0.25));
+    });
+    this.#show(palms, beaches.length);
+  }
+
+  /** The night market in the corner: stalls, strings of lanterns, and the only lamps in the scene. */
+  #market(): void {
+    const tile = board.tiles.findIndex(({ id }) => id === 'pasar-malam');
+    const stalls = new Mesh(partOf(this.#files.get('market.glb')!));
+    stalls.applyMatrix4(this.onTile(tile, 0, PLATE_TOP, 0));
+    this.#add(stalls, 'paint');
+    const corners = [[-0.4, -0.4], [0.4, -0.4], [0.4, 0.4], [-0.4, 0.4]] as const;
+    const each = 5;
+    const lanterns = this.#many('lantern.glb', 'paint', corners.length * each, { cast: false });
+    corners.forEach(([x, z], side) => {
+      const [nextX, nextZ] = corners[(side + 1) % corners.length]!;
+      for (let i = 0; i < each; i++) {
+        const along = i / each;
+        lanterns.setMatrixAt(side * each + i, this.onTile(tile, x + (nextX - x) * along, 0.6 - Math.sin(along * Math.PI) * 0.12, z + (nextZ - z) * along));
+      }
+    });
+    this.#show(lanterns, corners.length * each);
+    for (const [x, z] of [[-0.3, -0.3], [0.3, 0.3]] as const) {
+      const lamp = new PointLight('#FF9B45', 0, 3.4, 1.6);
+      lamp.position.setFromMatrixPosition(this.onTile(tile, x, 0.75, z));
+      this.#lanterns.push(lamp);
+      this.group.add(lamp);
+    }
+  }
+
+  #makeBlobs(): InstancedMesh {
+    const capacity = TILES + 12;
+    const material = new MeshBasicMaterial({ color: '#0d0a18', transparent: true, opacity: 0.42, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+    material.defines = { USE_UV: '' };
+    material.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.a *= 1.0 - smoothstep(0.1, 0.5, length(vUv - 0.5));');
+    };
+    const blobs = new InstancedMesh(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), material, capacity);
+    blobs.instanceMatrix.setUsage(DynamicDrawUsage);
+    blobs.frustumCulled = false; // a single small call that is nearly always in view
+    for (let i = 0; i < capacity; i++) blobs.setMatrixAt(i, this.#matrix.makeScale(0, 0, 0));
+    this.group.add(blobs);
+    return blobs;
+  }
+}

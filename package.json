@@ -18,13 +18,21 @@
     "deploy:server": "npm run deploy -w @juragan/server",
     "deploy:web": "npm run build && npm run deploy -w @juragan/web",
     "sim": "node tools/sim.ts",
-    "loadtest": "node tools/loadtest.ts"
+    "loadtest": "node tools/loadtest.ts",
+    "assets": "node tools/assets/build.ts",
+    "assets:check": "npm run assets:check -w @juragan/web"
   },
   "devDependencies": {
+    "@gltf-transform/core": "4.5.1",
+    "@gltf-transform/extensions": "4.5.1",
+    "@gltf-transform/functions": "4.5.1",
     "@juragan/engine": "0.0.0",
     "@juragan/protocol": "0.0.0",
     "@playwright/test": "1.66.1",
     "@types/node": "22.20.8",
+    "gltf-validator": "2.0.0-dev.3.10",
+    "ktx-parse": "1.1.0",
+    "meshoptimizer": "1.3.0",
     "typescript": "7.1.2",
     "wrangler": "4.177.0"
   }

@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Juragan style frame</title>
+    <link rel="stylesheet" href="/node_modules/@fontsource/bagel-fat-one/400.css" />
+    <link rel="stylesheet" href="/node_modules/@fontsource-variable/plus-jakarta-sans/index.css" />
+    <style>
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      body { width: 1600px; background: #f3f7f5; color: #1b2350; font: 500 19px/1.45 'Plus Jakarta Sans Variable', sans-serif; }
+      h1, h2 { font-family: 'Bagel Fat One'; font-weight: 400; }
+      canvas { display: block; width: 100%; }
+      .light { display: grid; grid-template-columns: repeat(3, 1fr); }
+      .light canvas { height: 640px; }
+      .light p { padding: 14px 24px 0; }
+      .light strong, .levels strong { display: block; font: 400 28px/1.15 'Bagel Fat One'; }
+      header { display: flex; align-items: baseline; gap: 28px; padding: 30px 24px 26px; }
+      h1 { font-size: 72px; line-height: 1; color: #1d4e9e; }
+      header p { max-width: 56ch; }
+      .things { display: grid; grid-template-columns: 560px 1fr; gap: 24px; padding: 40px 24px 0; }
+      .things canvas { height: 520px; border: 7px solid #1d4e9e; border-radius: 26px; }
+      figcaption { padding-top: 12px; }
+      .levels { display: grid; grid-template-columns: repeat(4, 1fr); text-align: center; padding: 12px 60px 0; }
+      footer { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 48px; padding: 44px 24px 48px; }
+      h2 { font-size: 28px; padding-bottom: 12px; }
+      ul { list-style: none; }
+      .colors li { display: flex; align-items: center; gap: 14px; padding: 3px 0; }
+      .colors i { width: 84px; height: 36px; border-radius: 9px; border: 2px solid #1b2350; }
+      #rims { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 20px; }
+      #rims canvas { height: 28px; border-radius: 6px; margin-bottom: 3px; }
+      .button { display: inline-block; margin: 14px 0 12px; padding: 13px 26px; border-radius: 14px; background: #1d4e9e; color: #fff; font-weight: 700; font-size: 22px; }
+      .money { font: 400 60px/1.1 'Bagel Fat One'; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Juragan</h1>
+      <p>The board is made of the white enamel plates every warung owns, on a warung table. The light shows how much of the match is left.</p>
+    </header>
+    <section class="light">
+      <div><canvas id="time-0"></canvas><p><strong>Afternoon</strong>Round 1. Warm, long shadows, everything readable.</p></div>
+      <div><canvas id="time-1"></canvas><p><strong>Dusk</strong>Halfway. The sun is low and the first windows light up.</p></div>
+      <div><canvas id="time-2"></canvas><p><strong>Night</strong>The last quarter. Windows and the Pasar Malam lanterns carry the scene.</p></div>
+    </section>
+    <section class="things">
+      <figure>
+        <canvas id="tile"></canvas>
+        <figcaption>One tile: an enamel plate. The rim shows the region by colour and by pattern.</figcaption>
+      </figure>
+      <figure>
+        <canvas id="buildings"></canvas>
+        <figcaption class="levels"><strong>Warung</strong><strong>Ruko</strong><strong>Pasar</strong><strong>Mal</strong></figcaption>
+      </figure>
+    </section>
+    <footer>
+      <section class="colors">
+        <h2>Colours</h2>
+        <ul>
+          <li><i style="background: #f3f7f5"></i>Enamel, for tiles and panels</li>
+          <li><i style="background: #1d4e9e"></i>Cobalt rim, for main buttons</li>
+          <li><i style="background: #2f7d4f"></i>Pandan, for gains</li>
+          <li><i style="background: #c4311f"></i>Sambal, for losses</li>
+          <li><i style="background: #f6b73c"></i>Lamp, for whose turn it is</li>
+          <li><i style="background: #1b2350"></i>Night, for text and the sky</li>
+        </ul>
+      </section>
+      <section>
+        <h2>Region rims</h2>
+        <ul id="rims"></ul>
+      </section>
+      <section>
+        <h2>Lettering</h2>
+        <p class="money">Rp1.240 jt</p>
+        <p>Bagel Fat One for names and money, like hand-painted stall signs. Plus Jakarta Sans for everything else.</p>
+        <span class="button">Beli Rp140 jt</span>
+      </section>
+    </footer>
+    <script type="module" src="/docs/style-frame/frame.bundle.js"></script>
+  </body>
+</html>

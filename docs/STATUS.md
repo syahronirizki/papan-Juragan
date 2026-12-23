@@ -12,7 +12,7 @@ A row is `passed` only when its Proof column names a test, a measured number or 
 | 01 Walking skeleton, live on pages.dev | done | 2026-12-23 | Live at https://papan-juragan.pages.dev. Typecheck, 7 unit tests and the build pass; all 9 browser tests pass both locally and against the live site, with the socket on `wss://` at the same host and no Content Security Policy errors |
 | 02 Rules engine | done | 2026-12-23 | 91 rule, bot and random-play tests, 10,000 bot matches without an illegal move, stall or negative cash, 98.9% branch coverage. Figures under "Match statistics" |
 | 03 Room server | done | 2026-12-23 | 52 tests in the Workers runtime, 11 browser tests. 25 rooms with 100 players: 95% of actions answered within 45 ms locally, no errors. 1.93 rows written per action |
-| 04 Board, light, camera, loading | not started | | |
+| 04 Board, light, camera, loading | done | 2026-12-23 | 114 unit and asset tests, 19 browser tests for the scene. All three levels are inside their budgets: 74, 58 and 33 draw calls. Screenshots and critique under "How the board looks". Frames per second on the laptop are still to be measured, see `docs/PERF.md` |
 | 05 Playable match in 3D | not started | | |
 | 06 Interface and controls | not started | | |
 | 07 Audio and polish | not started | | |
@@ -28,7 +28,33 @@ A row is `passed` only when its Proof column names a test, a measured number or 
 | A script outside a browser can fake `Origin` and create rooms until the free daily quota is used up. Unused rooms delete themselves after 10 minutes. A limit per address needs a Cloudflare setting | 10 |
 | `/security-review` needs a git remote, which this repository does not have. Phase 03 was reviewed by hand with the same checklist instead | 09 |
 | Players who trade a lot make matches harsher: with bots offering a trade every third turn, 4-player Normal ended with a bankruptcy in 98% of matches instead of 56%. The numbers in `board.json` are unchanged; decide after real matches | 06 |
+| Frames per second on the laptop: open the three addresses in `docs/PERF.md` and fill in the table. Also look for flickering shadows (AC-1.4) | 09 |
+| Tall buildings on the side and far rows hide part of the city name behind them. The panel for a tile, phase 05, shows the name and all prices | 05 |
 | Model name of the Android test phone, for `docs/PERF.md` | 09 |
+
+## How the board looks
+
+Reviewed against PRD section 4 on 2026-12-23, with `docs/screenshots/phase-04` (table, tile, dice, night). Roni approved the direction from `docs/style-frame/style-frame.png`.
+
+What was wrong in the first round, and is fixed:
+
+- City names were pale, because the enamel reflected the sky and the sun over the ink. Printed ink now reflects far less than the enamel around it, from every side and at every level.
+- Bloom made the daylight milky. It now follows the lamps: off by day, on at night.
+- White dice were hard to see in a white tray. The floor of the tray is now matt cobalt.
+- The sun turned the sea white from the far side. The water is rougher and shines less.
+- The tail of a "g" ran on as a thin line under some names.
+
+What works: the plates read as enamel, every region has its own rim pattern besides its colour, and the time of day can be told at a glance. At night only windows, lanterns and the moon light the scene.
+
+What is still weak: names on the far row are small and upside down, and tall buildings cover part of the names on the side rows. A tile can be read by coming closer, and phase 05 adds a panel for it.
+
+## Technical notes
+
+- The lettering is a KTX2 file with plain pixels, packed with gzip, not block-compressed. Block compression damages the distances the lettering is made of, and its decoder needs `eval`, which our Content Security Policy forbids. It costs 1 MB to download and 5 MB of texture memory, both inside the budget.
+- Tools that PRD 5.3 does not list, pinned to exact versions: `@gltf-transform/core`, `extensions` and `functions` 4.5.1, `meshoptimizer` 1.3.0, `gltf-validator` 2.0.0-dev.3.10, `ktx-parse` 1.1.0. They build and check the assets and are not part of the page.
+- `disposeTree()` from the acceptance list is `World.dispose()` plus the reference-counted asset cache.
+- When the browser loses the graphics context and gets it back, the board is built again (`e2e/scene.spec.ts`, "after the graphics card lost everything, the board comes back as it was"). AC-9.8 and AC-11.7 also want a running match to survive it, which is phase 09.
+- On Windows the browser tests draw on the graphics card. They still never report frames per second.
 
 ## Rule clarifications
 
@@ -74,16 +100,16 @@ Cases the PRD leaves open. Each takes the simplest reading and has a test in `pa
 
 | ID | Criterion | Phase | Proof type | Status | Proof |
 |---|---|---|---|---|---|
-| AC-1.1 | Render with Three.js WebGLRenderer | 04 | review | open | |
-| AC-1.2 | No missing textures, broken materials or artifacts | 04 | e2e, review | open | |
-| AC-1.3 | Ambient, directional and point lighting | 04 | review | open | |
-| AC-1.4 | Shadows without flicker or acne | 04 | device, review | open | |
-| AC-1.5 | PBR materials where appropriate | 04 | review | open | |
-| AC-1.6 | Correct perspective, FOV and clipping planes | 04 | review | open | |
-| AC-1.7 | Consistent position, rotation and scale | 04 | unit | open | |
+| AC-1.1 | Render with Three.js WebGLRenderer | 04 | review | passed | `docs/screenshots/phase-04/table.png`; the only renderer is in `apps/web/src/scene/stage.ts` |
+| AC-1.2 | No missing textures, broken materials or artifacts | 04 | e2e, review | passed | `e2e/scene.spec.ts`, "AC-1.2 AC-8.3 the gallery shows every asset without a missing file or a shader error" |
+| AC-1.3 | Ambient, directional and point lighting | 04 | review | passed | `docs/screenshots/phase-04/table.png`, `docs/screenshots/phase-04/night.png`: hemisphere light, sun or moon with shadows, two lamps at Pasar Malam |
+| AC-1.4 | Shadows without flicker or acne | 04 | device, review | open | Review passed: `docs/screenshots/phase-04/tile.png`, `docs/screenshots/phase-04/table.png` show no acne. The shadow frame does not move with the camera, so it needs no texel snapping. Still to be seen on a real device |
+| AC-1.5 | PBR materials where appropriate | 04 | review | passed | `docs/screenshots/phase-04/tile.png`, `docs/screenshots/phase-04/dice.png`: Standard for wood and buildings, Physical with clearcoat for enamel and dice |
+| AC-1.6 | Correct perspective, FOV and clipping planes | 04 | review | passed | `apps/web/test/scene.test.ts`, "fits the whole board in view on a phone and on a wide screen (AC-1.6)"; near 0.1, far 160 for a table of 160 |
+| AC-1.7 | Consistent position, rotation and scale | 04 | unit | passed | `npm run assets:check`, "AC-1.7 stands on the ground in tile units, with nothing scaled or turned" |
 | AC-1.8 | Consistent look across resolutions | 09 | e2e | open | |
 | AC-1.9 | Post-processing without significant slowdown | 09 | device | open | |
-| AC-1.10 | No z-fighting, clipping or stretched textures | 04 | review | open | |
+| AC-1.10 | No z-fighting, clipping or stretched textures | 04 | review | passed | `docs/screenshots/phase-04/table.png`, `docs/screenshots/phase-04/tile.png`; closest and farthest zoom looked at on 2026-12-23, nothing flickers |
 
 ### 2. Performance
 
@@ -91,13 +117,13 @@ Cases the PRD leaves open. Each takes the simplest reading and has a test in `pa
 |---|---|---|---|---|---|
 | AC-2.1 | Stable 60 FPS on desktop | 09 | device | open | |
 | AC-2.2 | 30–60 FPS on mobile | 09 | device | open | |
-| AC-2.3 | Delta time, not per-frame movement | 04 | unit | open | |
-| AC-2.4 | No unnecessary draw calls | 04 | e2e | open | |
-| AC-2.5 | InstancedMesh for repeated objects | 04 | review | open | |
-| AC-2.6 | Frustum culling | 04 | unit | open | |
-| AC-2.7 | Optimised geometry and textures | 04 | unit | open | |
-| AC-2.8 | Texture size fits viewing distance | 04 | unit | open | |
-| AC-2.9 | Dispose unused resources | 04 | e2e | open | |
+| AC-2.3 | Delta time, not per-frame movement | 04 | unit | passed | `apps/web/test/scene.test.ts`, "moves the same way at 30, 60 and 144 frames per second (AC-2.3)" |
+| AC-2.4 | No unnecessary draw calls | 04 | e2e | passed | `e2e/scene.spec.ts`, "AC-2.4 AC-9.5 the stress scene fits the budget of level …"; numbers in `docs/PERF.md` |
+| AC-2.5 | InstancedMesh for repeated objects | 04 | review | passed | `apps/web/src/scene/world.ts`: tiles, buildings, flags, palms, lanterns and soft shadows are instanced; 74 draw calls with 16 buildings. Coins follow in phase 05 |
+| AC-2.6 | Frustum culling | 04 | unit | passed | `e2e/scene.spec.ts`, "AC-2.6 whatever is instanced has a bounding sphere around all its copies". In the browser instead of a unit test, because it needs the real scene |
+| AC-2.7 | Optimised geometry and textures | 04 | unit | passed | `npm run assets:check`, "AC-2.7 stays inside its triangle budget" |
+| AC-2.8 | Texture size fits viewing distance | 04 | unit | passed | `npm run assets:check`, "AC-2.8 AC-8.6 the lettering is 1024 pixels of KTX2" |
+| AC-2.9 | Dispose unused resources | 04 | e2e | passed | `e2e/scene.spec.ts`, "AC-2.9 AC-8.8 opening and closing 20 times leaves nothing behind": 30 geometries and 4 textures each time it opens, 0 and 1 each time it closes |
 | AC-2.10 | No progressive leaks | 09 | e2e | open | |
 | AC-2.11 | Stable in intensive scenes | 09 | device | open | |
 | AC-2.12 | Initial load 5 s or less | 09 | e2e | open | |
@@ -134,13 +160,13 @@ Cases the PRD leaves open. Each takes the simplest reading and has a test in `pa
 
 | ID | Criterion | Phase | Proof type | Status | Proof |
 |---|---|---|---|---|---|
-| AC-5.1 | Smooth camera | 04 | review | open | |
-| AC-5.2 | Interpolated transitions | 04 | unit | open | |
+| AC-5.1 | Smooth camera | 04 | review | passed | `apps/web/test/scene.test.ts`, "follows a moving target equally fast at any frame rate, without overshoot (AC-5.1)" |
+| AC-5.2 | Interpolated transitions | 04 | unit | passed | `apps/web/test/scene.test.ts`, "eases to the next view and arrives exactly (AC-5.2)" and "gives way to any input at once" |
 | AC-5.3 | Smooth player animation changes | 05 | review | open | |
 | AC-5.4 | AnimationMixer uses delta time | 05 | unit | open | |
 | AC-5.5 | No wrong overlaps | 05 | unit | open | |
 | AC-5.6 | Facing matches movement | 05 | unit | open | |
-| AC-5.7 | Camera stays out of geometry | 04 | unit | open | |
+| AC-5.7 | Camera stays out of geometry | 04 | unit | passed | `apps/web/test/scene.test.ts`, "stays above the table and out of buildings and jars, whatever the player does (AC-5.7)" |
 | AC-5.8 | Animation in sync with game state | 05 | e2e | open | |
 
 ### 6. Interface
@@ -152,7 +178,7 @@ Cases the PRD leaves open. Each takes the simplest reading and has a test in `pa
 | AC-6.3 | Health, stamina, score, timer, objectives | 06 | e2e | open | |
 | AC-6.4 | Pause suspends gameplay | 06 | e2e | open | |
 | AC-6.5 | Correct results screens | 06 | e2e | open | |
-| AC-6.6 | Meaningful loading progress | 04 | e2e | open | |
+| AC-6.6 | Meaningful loading progress | 04 | e2e | passed | `e2e/scene.spec.ts`, "AC-6.6 AC-8.1 the menu works while the board loads, and the progress is honest" |
 | AC-6.7 | Settings | 06 | e2e | open | |
 | AC-6.8 | Readable, not obstructing | 06 | e2e | open | |
 | AC-6.9 | UI does not trigger gameplay | 06 | e2e | open | |
@@ -172,24 +198,24 @@ Cases the PRD leaves open. Each takes the simplest reading and has a test in `pa
 
 | ID | Criterion | Phase | Proof type | Status | Proof |
 |---|---|---|---|---|---|
-| AC-8.1 | Loading does not block the app | 04 | e2e | open | |
-| AC-8.2 | GLTF/GLB loads correctly | 04 | unit | open | |
-| AC-8.3 | Material and texture references resolve | 04 | e2e | open | |
-| AC-8.4 | Progress reflects real status | 04 | unit | open | |
-| AC-8.5 | Failed requests handled | 04 | e2e | open | |
-| AC-8.6 | Compression where useful | 04 | unit | open | |
+| AC-8.1 | Loading does not block the app | 04 | e2e | passed | `e2e/scene.spec.ts`, "AC-6.6 AC-8.1 the menu works while the board loads, and the progress is honest" |
+| AC-8.2 | GLTF/GLB loads correctly | 04 | unit | passed | `npm run assets:check`, "AC-8.2 passes the glTF validator" |
+| AC-8.3 | Material and texture references resolve | 04 | e2e | passed | `e2e/scene.spec.ts`, "AC-1.2 AC-8.3 the gallery shows every asset without a missing file or a shader error" |
+| AC-8.4 | Progress reflects real status | 04 | unit | passed | `apps/web/test/scene.test.ts`, "reports progress by bytes and never says 100% early (AC-8.4)" |
+| AC-8.5 | Failed requests handled | 04 | e2e | passed | `e2e/scene.spec.ts`, "AC-8.5 a file that will not load is tried three times, replaced by a plain shape, and can be asked for again" |
+| AC-8.6 | Compression where useful | 04 | unit | passed | `npm run assets:check`, "AC-8.6 …". The KTX2 file holds plain pixels and is packed with gzip, see "Technical notes" |
 | AC-8.7 | Caching | 01, 09 | e2e | open | First half passes locally and on the live site: `e2e/skeleton.spec.ts`, "AC-8.7 hashed files are cached for a year, HTML is revalidated". The size of a second visit is phase 09 |
-| AC-8.8 | Release unused assets | 04, 08 | e2e | open | |
+| AC-8.8 | Release unused assets | 04, 08 | e2e | open | `e2e/scene.spec.ts`, "AC-2.9 AC-8.8 opening and closing 20 times leaves nothing behind". The Plaza half is phase 08 |
 
 ### 9. Compatibility
 
 | ID | Criterion | Phase | Proof type | Status | Proof |
 |---|---|---|---|---|---|
 | AC-9.1 | Chrome, Firefox, Edge, Safari | 09 | e2e, device | open | |
-| AC-9.2 | Detect WebGL | 04 | e2e | open | |
-| AC-9.3 | Fallback message | 04 | e2e | open | |
-| AC-9.4 | Resize updates renderer and camera | 04 | e2e | open | |
-| AC-9.5 | Pixel ratio managed | 04 | unit | open | |
+| AC-9.2 | Detect WebGL | 04 | e2e | passed | `e2e/scene.spec.ts`, "AC-9.2 AC-9.3 without WebGL 2 the page explains what to do and downloads no scene" |
+| AC-9.3 | Fallback message | 04 | e2e | passed | `e2e/scene.spec.ts`, "AC-9.2 AC-9.3 without WebGL 2 the page explains what to do and downloads no scene" |
+| AC-9.4 | Resize updates renderer and camera | 04 | e2e | passed | `e2e/scene.spec.ts`, "AC-9.4 a new window size reaches the renderer and the camera" |
+| AC-9.5 | Pixel ratio managed | 04 | unit | passed | `apps/web/test/scene.test.ts`, "steps down only after three slow seconds, first the pixels, then the level (AC-9.5)"; `e2e/scene.spec.ts`, "AC-9.5 a window moved to a sharper screen is drawn sharper" |
 | AC-9.6 | Fullscreen | 06 | e2e | open | |
 | AC-9.7 | Orientation changes | 06 | e2e | open | |
 | AC-9.8 | Context loss and restore | 09 | e2e | open | |

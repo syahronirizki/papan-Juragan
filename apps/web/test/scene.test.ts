@@ -1,0 +1,322 @@
+import { PerspectiveCamera } from 'three';
+import { gzipSync } from 'node:zlib';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { AssetCache, download, Progress, unzip, withRetries } from '../src/scene/assets.ts';
+import { CameraRig, fovFor, tableView, tileView } from '../src/scene/camera.ts';
+import { EDGE, OBSTACLES, spotOf, TILES } from '../src/scene/layout.ts';
+import { lightAt } from '../src/scene/light.ts';
+import { FrameWatch, Judge, LEVELS, pickLevel, slower, type LevelName } from '../src/scene/quality.ts';
+
+const rig = (reduced = false) => {
+  const camera = new PerspectiveCamera(40, 1.6, 0.1, 100);
+  return { camera, rig: new CameraRig(camera, () => reduced) };
+};
+const run = (target: CameraRig, seconds: number, hz: number) => {
+  for (let i = 0; i < Math.round(seconds * hz); i++) target.update(1 / hz);
+};
+
+describe('layout', () => {
+  it('puts 36 tiles around the edge, one unit apart, in playing order', () => {
+    for (let i = 0; i < TILES; i++) {
+      const [a, b] = [spotOf(i), spotOf((i + 1) % TILES)];
+      expect(Math.max(Math.abs(a.x), Math.abs(a.z))).toBe(EDGE);
+      expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeCloseTo(1);
+    }
+  });
+});
+
+describe('camera', () => {
+  it('moves the same way at 30, 60 and 144 frames per second (AC-2.3)', () => {
+    const at = [30, 60, 144].map((hz) => {
+      const { camera, rig: r } = rig();
+      r.go(tableView(1.6), 0);
+      r.go(tileView(7), 1);
+      run(r, 0.5, hz);
+      return camera.position.clone();
+    });
+    expect(at[0]!.distanceTo(at[1]!)).toBeLessThan(0.02);
+    expect(at[2]!.distanceTo(at[1]!)).toBeLessThan(0.02);
+  });
+
+  it('follows a moving target equally fast at any frame rate, without overshoot (AC-5.1)', () => {
+    const ends = [30, 144].map((hz) => {
+      const { rig: r } = rig();
+      const target = { x: -4, y: 0, z: 0 };
+      r.go(tableView(1.6), 0);
+      r.follow(target);
+      let last = r.target.x;
+      for (let i = 0; i < hz * 1.5; i++) {
+        r.update(1 / hz);
+        expect(r.target.x).toBeLessThanOrEqual(last + 1e-9);
+        last = r.target.x;
+      }
+      return last;
+    });
+    expect(ends[0]).toBeCloseTo(ends[1]!, 2);
+    expect(ends[0]).toBeCloseTo(-4, 1);
+  });
+
+  it('eases to the next view and arrives exactly (AC-5.2)', () => {
+    const { camera, rig: r } = rig();
+    const { camera: goal, rig: other } = rig();
+    r.go(tableView(1.6), 0);
+    const start = camera.position.clone();
+    r.go(tileView(20), 0.8);
+    r.update(0.01);
+    expect(camera.position.distanceTo(start)).toBeLessThan(0.05); // no jump at the start
+    run(r, 1, 60);
+    other.go(tileView(20), 0);
+    expect(camera.position.distanceTo(goal.position)).toBeLessThan(1e-6);
+    expect(r.moving).toBe(false);
+  });
+
+  it('gives way to any input at once (AC-5.2)', () => {
+    const { camera, rig: r } = rig();
+    r.go(tableView(1.6), 0);
+    r.go(tileView(20), 1);
+    run(r, 0.3, 60);
+    r.orbit(0.1, 0);
+    expect(r.moving).toBe(false);
+    r.update(1 / 60);
+    const here = camera.position.clone();
+    run(r, 1, 60);
+    expect(camera.position.distanceTo(here)).toBeLessThan(1e-6);
+  });
+
+  it('cuts instead of flying when the player asked for less motion', () => {
+    const { camera, rig: r } = rig(true);
+    r.go(tableView(1.6), 1);
+    const { camera: goal, rig: other } = rig();
+    other.go(tableView(1.6), 0);
+    expect(camera.position.distanceTo(goal.position)).toBeLessThan(1e-6);
+    r.follow({ x: -4, y: 0, z: 0 });
+    r.update(1 / 60);
+    expect(r.target.x).toBe(tableView(1.6).x);
+  });
+
+  it('stays above the table and out of buildings and jars, whatever the player does (AC-5.7)', () => {
+    const { camera, rig: r } = rig();
+    let seed = 7;
+    const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+    for (let i = 0; i < 4000; i++) {
+      if (i % 40 === 0) r.go(tileView(Math.floor(random() * TILES)), 0);
+      r.orbit((random() - 0.5) * 2, (random() - 0.5) * 2);
+      r.zoom(0.6 + random() * 0.8);
+      r.update(1 / 60);
+      const { x, y, z } = camera.position;
+      expect(y).toBeGreaterThan(0.94); // the mall is 0.86 high on its plate
+      for (const thing of OBSTACLES)
+        expect(Math.hypot(x - thing.x, z - thing.z) > thing.radius + 0.2 || y > thing.top).toBe(true);
+    }
+  });
+
+  it('fits the whole board in view on a phone and on a wide screen (AC-1.6)', () => {
+    for (const aspect of [360 / 800, 768 / 1024, 16 / 9, 21 / 9]) {
+      const camera = new PerspectiveCamera(fovFor(aspect), aspect, 0.1, 100);
+      new CameraRig(camera, () => false).go(tableView(aspect), 0);
+      camera.updateMatrixWorld();
+      expect(camera.fov).toBeGreaterThanOrEqual(35);
+      expect(camera.fov).toBeLessThanOrEqual(50);
+      for (const index of [0, 9, 18, 27]) {
+        const { x, z } = spotOf(index);
+        const corner = camera.position.clone().set(x * 1.1, 0, z * 1.1).project(camera);
+        expect(Math.max(Math.abs(corner.x), Math.abs(corner.y))).toBeLessThanOrEqual(1);
+      }
+    }
+    expect(tileView(0).distance).toBeLessThan(tableView(1).distance);
+  });
+});
+
+describe('light', () => {
+  it('runs from afternoon to night without a jump', () => {
+    const steps = Array.from({ length: 201 }, (_, i) => ({ ...lightAt(i / 200) }));
+    for (let i = 1; i < steps.length; i++) {
+      expect(Math.abs(steps[i]!.sun - steps[i - 1]!.sun)).toBeLessThan(0.2);
+      expect(Math.abs(steps[i]!.windows - steps[i - 1]!.windows)).toBeLessThan(0.2);
+      expect(steps[i]!.height).toBeGreaterThan(2);
+    }
+    expect(steps[0]!.windows).toBe(0);
+    expect(steps[0]!.lanterns).toBe(0);
+    expect(steps[100]!.windows).toBeGreaterThan(0.5); // dusk: the first windows
+    expect(steps[150]!.lanterns).toBeGreaterThan(steps[100]!.lanterns);
+    expect(lightAt(-1).sun).toBe(steps[0]!.sun);
+    expect(lightAt(2).sun).toBe(steps[200]!.sun);
+  });
+});
+
+describe('quality', () => {
+  it('picks a level from the benchmark', () => {
+    expect(pickLevel(16.8)).toBe('tinggi');
+    expect(pickLevel(30)).toBe('sedang');
+    expect(pickLevel(60)).toBe('rendah');
+  });
+
+  it('steps down only after three slow seconds, first the pixels, then the level (AC-9.5)', () => {
+    const watch = new FrameWatch();
+    const feed = (ms: number, seconds: number) => {
+      let slow = false;
+      for (let t = 0; t < seconds * 1000; t += ms) slow = watch.add(ms, 20) || slow;
+      return slow;
+    };
+    expect(feed(16.7, 10)).toBe(false);
+    expect(feed(30, 1.5)).toBe(false);
+    expect(feed(16.7, 4)).toBe(false); // one busy moment is not a slow computer
+    expect(feed(30, 7)).toBe(true);
+
+    const seen: string[] = [];
+    let now: { level: LevelName; scale: number } | null = { level: 'tinggi', scale: 1 };
+    while (now) {
+      seen.push(`${now.level} ${now.scale}`);
+      now = slower(now);
+    }
+    expect(seen).toEqual(['tinggi 1', 'tinggi 0.75', 'sedang 1', 'sedang 0.75', 'rendah 1', 'rendah 0.75']);
+    expect([LEVELS.tinggi.pixelRatio, LEVELS.sedang.pixelRatio, LEVELS.rendah.pixelRatio]).toEqual([2, 1.5, 1]);
+  });
+
+  /** A computer whose display ticks every `pace` ms and which needs `work` ms to draw at Tinggi. Returns where it ends up. */
+  const settle = (pace: number, work: number, { hiddenFor = 0, seconds = 40 } = {}) => {
+    const judge = new Judge();
+    const cost = { tinggi: 1, sedang: 0.6, rendah: 0.2 };
+    let now: { level: LevelName; scale: number } = { level: 'tinggi', scale: 1 };
+    judge.start();
+    if (hiddenFor) judge.add(hiddenFor);
+    for (let t = 0; t < seconds * 1000; ) {
+      const busy = judge.drawing ? work * cost[now.level] * now.scale ** 2 : 0;
+      const ms = Math.max(1, Math.ceil(busy / pace - 1e-9)) * pace;
+      now = judge.add(ms) ?? now;
+      t += ms;
+    }
+    return `${now.level} ${now.scale}`;
+  };
+
+  it('gives a fast computer everything and a slow one less', () => {
+    expect(settle(16.67, 8)).toBe('tinggi 1');
+    expect(settle(16.67, 25)).toBe('sedang 1');
+    expect(settle(16.67, 60)).toBe('rendah 1');
+  });
+
+  it('does not count the time in a background tab as a slow frame', () => {
+    expect(settle(16.67, 8, { hiddenFor: 10_000 })).toBe('tinggi 1');
+  });
+
+  it('does not take a display that shows fewer pictures for a slow computer', () => {
+    expect(settle(33.34, 8)).toBe('tinggi 1'); // battery saver
+    expect(settle(20.83, 8)).toBe('tinggi 1'); // 48 Hz
+    expect(settle(33.34, 120)).toBe('rendah 1'); // battery saver, and slow as well
+  });
+
+  it('ignores the gap after a hidden tab', () => {
+    const watch = new FrameWatch();
+    for (let i = 0; i < 400; i++) expect(watch.add(i % 50 === 0 ? 60_000 : 16.7, 20)).toBe(false);
+  });
+});
+
+describe('assets', () => {
+  it('counts references and frees an asset with the last one (AC-8.8)', async () => {
+    const freed: string[] = [];
+    const load = vi.fn(async (name: string) => name);
+    const cache = new AssetCache(load, (name) => freed.push(name));
+    expect(await Promise.all([cache.acquire('mal'), cache.acquire('mal')])).toEqual(['mal', 'mal']);
+    expect(load).toHaveBeenCalledTimes(1);
+    cache.release('mal');
+    expect(freed).toEqual([]);
+    cache.release('mal');
+    await Promise.resolve();
+    expect(freed).toEqual(['mal']);
+    await cache.acquire('mal');
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  it('frees an asset that arrives after everyone left', async () => {
+    const freed: string[] = [];
+    let arrive = (_: string) => {};
+    const cache = new AssetCache(() => new Promise<string>((resolve) => (arrive = resolve)), (name) => freed.push(name));
+    const waiting = cache.acquire('jar');
+    cache.release('jar');
+    arrive('jar');
+    await waiting;
+    await Promise.resolve();
+    expect(freed).toEqual(['jar']);
+  });
+
+  it('tries three times with growing pauses, then gives up (AC-8.5)', async () => {
+    const pauses: number[] = [];
+    const wait = async (ms: number) => void pauses.push(ms);
+    const flaky = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue('here');
+    expect(await withRetries(flaky, wait)).toBe('here');
+    const dead = vi.fn().mockRejectedValue(new Error('offline'));
+    await expect(withRetries(dead, wait)).rejects.toThrow('offline');
+    expect(dead).toHaveBeenCalledTimes(3);
+    expect(pauses).toHaveLength(3);
+    expect(pauses[2]).toBeGreaterThan(pauses[1]!);
+  });
+
+  describe('downloads', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    });
+    /** A server that sends one piece and then nothing, until the browser gives up. */
+    const stall = () =>
+      vi.stubGlobal('fetch', async (_: string, { signal }: RequestInit) => {
+        const body = new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(new Uint8Array(10));
+            signal!.addEventListener('abort', () => controller.error(signal!.reason));
+          },
+        });
+        return new Response(body);
+      });
+
+    it('gives up on a connection that hangs, so that it can be tried again (AC-8.5)', async () => {
+      vi.useFakeTimers();
+      stall();
+      const seen: number[] = [];
+      const result = download('mal.glb', (bytes) => seen.push(bytes)).catch((error: Error) => error.message);
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(seen).toEqual([10]);
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(await result).toContain('mal.glb');
+    });
+
+    it('waits patiently as long as any file is still arriving', async () => {
+      vi.useFakeTimers();
+      stall();
+      let failed = false;
+      download('mal.glb', () => {}).catch(() => (failed = true));
+      for (let i = 0; i < 12; i++) {
+        await vi.advanceTimersByTimeAsync(5_000);
+        void download('jar.glb', () => {}).catch(() => {});
+      }
+      expect(failed).toBe(false);
+    });
+
+    it('unpacks gzip, whether or not the server already had the browser do it', async () => {
+      const plain = new Uint8Array([0xab, 0x4b, 0x54, 0x58, 1, 2, 3]);
+      for (const data of [plain, new Uint8Array(gzipSync(plain))]) expect(new Uint8Array(await unzip(data.buffer))).toEqual(plain);
+    });
+  });
+
+  it('reports progress by bytes and never says 100% early (AC-8.4)', () => {
+    const progress = new Progress([
+      { name: 'a', bytes: 900, stage: 'board' },
+      { name: 'b', bytes: 100, stage: 'tokens' },
+    ]);
+    const seen: number[] = [progress.percent];
+    progress.received('a', 450);
+    seen.push(progress.percent);
+    expect(progress.stage).toBe('board');
+    progress.received('a', 5000); // more than announced
+    progress.received('b', 100);
+    seen.push(progress.percent);
+    expect(progress.percent).toBeLessThan(100); // downloaded, but not ready
+    progress.done('a');
+    expect(progress.stage).toBe('tokens');
+    expect(progress.percent).toBeLessThan(100);
+    progress.received('a', 0); // a retry starts over, the bar does not
+    expect(progress.percent).toBeGreaterThanOrEqual(seen[2]!);
+    progress.done('b');
+    expect(progress.percent).toBe(100);
+    expect(seen).toEqual([...seen].sort((x, y) => x - y));
+  });
+});
