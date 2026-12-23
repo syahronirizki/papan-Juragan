@@ -1,2 +1,5 @@
-// The rules engine is built in phase 02. Keep this package pure: no DOM, network, Date or Math.random.
-export {};
+export * from './board.ts';
+export * from './bots.ts';
+export * from './reduce.ts';
+export * from './rules.ts';
+export type * from './types.ts';

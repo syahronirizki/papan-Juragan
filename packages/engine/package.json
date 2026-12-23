@@ -5,6 +5,12 @@
   "type": "module",
   "exports": "./src/index.ts",
   "scripts": {
-    "typecheck": "tsc -p ."
+    "typecheck": "tsc -p .",
+    "test": "vitest run",
+    "coverage": "vitest run --project rules --coverage"
+  },
+  "devDependencies": {
+    "@vitest/coverage-v8": "5.1.2",
+    "vitest": "5.1.2"
   }
 }

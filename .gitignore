@@ -6,3 +6,4 @@ dist/
 test-results/
 worker-configuration.d.ts
 .claude/settings.local.json
+coverage/

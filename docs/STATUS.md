@@ -10,7 +10,7 @@ A row is `passed` only when its Proof column names a test, a measured number or 
 |---|---|---|---|
 | 00 Tooling | done | 2026-12-23 | No acceptance IDs in this phase. Tool choices are in `docs/TOOLING.md` |
 | 01 Walking skeleton, live on pages.dev | done | 2026-12-23 | Live at https://papan-juragan.pages.dev. Typecheck, 7 unit tests and the build pass; all 9 browser tests pass both locally and against the live site, with the socket on `wss://` at the same host and no Content Security Policy errors |
-| 02 Rules engine | not started | | |
+| 02 Rules engine | done | 2026-12-23 | 91 rule, bot and random-play tests, 10,000 bot matches without an illegal move, stall or negative cash, 98.9% branch coverage. Figures under "Match statistics" |
 | 03 Room server | not started | | |
 | 04 Board, light, camera, loading | not started | | |
 | 05 Playable match in 3D | not started | | |
@@ -25,7 +25,35 @@ A row is `passed` only when its Proof column names a test, a measured number or 
 | Item | Needed by |
 |---|---|
 | Live rooms have no `Origin` check and no message limit until AC-10.5 and the limits in phase 03, so a script could use up the free daily quota | 03 |
+| Players who trade a lot make matches harsher: with bots offering a trade every third turn, 4-player Normal ended with a bankruptcy in 98% of matches instead of 56%. The numbers in `board.json` are unchanged; decide after real matches | 06 |
 | Model name of the Android test phone, for `docs/PERF.md` | 09 |
+
+## Rule clarifications
+
+Cases the PRD leaves open. Each takes the simplest reading and has a test in `packages/engine/test`.
+
+- Building, selling, mortgaging, redeeming and trading are allowed at any point of your own turn when no decision is open, so also before rolling. While deciding on a purchase you may sell and mortgage to afford it.
+- Leaving Macet with the fee or a Jalan Tikus card before rolling makes it a normal roll, so doubles then do give another roll.
+- A booked flight can be given up by rolling instead. That is also what happens when the clock runs out.
+- A drawn card goes to the bottom of its deck. A Jalan Tikus card stays out until it is used, or its holder goes bankrupt.
+- A card that pays several players pays them one by one in seat order. The first who cannot be paid in full receives everything that is left.
+- Before a bankruptcy everything that can be sold or mortgaged is, so a creditor receives cash and mortgaged tiles. Jalan Tikus cards go back to their decks. Cash left from a debt to the bank goes into the pot.
+- A player with nothing to sell goes bankrupt at once, without the 60 seconds.
+- Passing in an auction is final. Players who cannot afford the next step are dropped. Bids are whole numbers.
+- Both sides of a trade must give something, and not cash for cash. A mortgaged tile changes hands with its mortgage and without a fee.
+- The free upgrade cannot be declined. When the clock runs out the most valuable one is chosen.
+- Half amounts round against the player: sales down, redeeming up.
+- Bankrupt players rank below everyone still in the match, the last to go first.
+
+## Match statistics
+
+`npm run sim 2000`, 18,000 bot matches with trading, against the bankruptcy column of the PRD (allowed difference: 10 points).
+
+| Mode | Players | Turns | Matches with a bankruptcy | PRD | Wins by seat, % |
+|---|---|---|---|---|---|
+| Cepat | 2 / 3 / 4 | 42 / 49 / 56 | 6 / 13 / 19% | 7 / 14 / 20% | 4p: 26, 26, 24, 24 |
+| Normal | 2 / 3 / 4 | 66 / 79 / 88 | 21 / 51 / 63% | 26 / 49 / 56% | 4p: 25, 25, 25, 26 |
+| Tuntas | 2 / 3 / 4 | 102 / 118 / 137 | 77 / 100 / 100% | 83 / 97 / 96% | 4p: 25, 25, 24, 26 |
 
 ## Proof
 
@@ -71,9 +99,9 @@ A row is `passed` only when its Proof column names a test, a measured number or 
 | AC-3.3 | Gravity, jumping, acceleration | 05, 08 | unit | open | |
 | AC-3.4 | Nothing passes through solids | 05, 08 | unit | open | |
 | AC-3.5 | Physics independent of frame rate | 05, 08 | unit | open | |
-| AC-3.6 | Win and lose conditions | 02 | unit | open | |
-| AC-3.7 | NPC behaviour follows its logic | 02 | unit | open | |
-| AC-3.8 | Collectibles and rewards | 02, 08 | unit | open | |
+| AC-3.6 | Win and lose conditions | 02 | unit | passed | `packages/engine/test/money.test.ts`, "the end of a match" and "debt" |
+| AC-3.7 | NPC behaviour follows its logic | 02 | unit | passed | `packages/engine/test/matches.test.ts`, 10,000 matches, and `bots.test.ts` |
+| AC-3.8 | Collectibles and rewards | 02, 08 | unit | open | Salary, pot and cards pass: `packages/engine/test/turn.test.ts`, "rolling and moving", "tiles" and "cards". Coins in the Plaza are phase 08 |
 | AC-3.9 | Menu, gameplay, pause, game over transitions | 03, 06 | unit, e2e | open | |
 
 ### 4. Controls
