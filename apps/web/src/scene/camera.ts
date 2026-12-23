@@ -69,6 +69,11 @@ export class CameraRig {
     this.#calm = calm;
   }
 
+  /** The player asked for less motion, so there are no close-ups either. */
+  get calm(): boolean {
+    return this.#calm();
+  }
+
   /** What the camera looks at right now. */
   get target(): Readonly<Point> {
     return this.#now;

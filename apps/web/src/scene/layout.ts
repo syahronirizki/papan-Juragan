@@ -35,6 +35,28 @@ export function spotOf(index: number): Spot {
   }
 }
 
+/** A point on a tile: `across` along its near edge, `near` towards the reader. */
+export function pointOn(index: number, across: number, near: number): { x: number; z: number } {
+  const { x, z, turn } = spotOf(index);
+  const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
+  return { x: x + across * cos + near * sin, z: z - across * sin + near * cos };
+}
+
+/** The tile at a point on the table, or null beside the ring. */
+export function tileAt(x: number, z: number): number | null {
+  for (let index = 0; index < TILES; index++) {
+    const spot = spotOf(index);
+    if (Math.abs(x - spot.x) <= 0.5 && Math.abs(z - spot.z) <= 0.5) return index;
+  }
+  return null;
+}
+
+/** The way to the next tile, as a rotation around y for a model that looks along +z. */
+export function facingOf(index: number): number {
+  const [from, to] = [spotOf(index), spotOf((index + 1) % TILES)];
+  return Math.atan2(to.x - from.x, to.z - from.z);
+}
+
 /** Things tall enough to get in the camera's way: x, z, radius, top. */
 export const OBSTACLES = [
   { x: -6.5, z: -6.3, radius: 0.82, top: 0.96 },

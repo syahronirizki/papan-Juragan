@@ -2,6 +2,7 @@
 import { signal } from '@preact/signals';
 import { useEffect, useRef } from 'preact/hooks';
 import { t, type TextKey } from './i18n';
+import { attach, room, shown } from './room';
 import type { StageName } from './scene/assets';
 import type { LevelName } from './scene/quality';
 
@@ -55,10 +56,12 @@ function mount(canvas: HTMLCanvasElement): () => void {
       loading.value = { percent: 0, stage: 'board' };
       const complete = await table.open();
       if (gone || complete === null) return;
+      attach(table.match);
       loading.value = null;
       if (!complete) trouble.value = 'missing';
     };
     const reopen = () => {
+      attach(null);
       table.close();
       open().catch(fail);
     };
@@ -67,10 +70,11 @@ function mount(canvas: HTMLCanvasElement): () => void {
     canvas.addEventListener('webglcontextrestored', reopen);
     free = () => {
       canvas.removeEventListener('webglcontextrestored', reopen);
+      attach(null);
       table.close();
       stage.dispose();
     };
-    if (debug) Object.assign(window, { __juragan: { stage, table, open, metrics: () => ({ ...stage.measure(), ...table.report() }) } });
+    if (debug) Object.assign(window, { __juragan: { stage, table, open, room, shown, metrics: () => ({ ...stage.measure(), ...table.report() }) } });
     await open();
     if (!gone) stage.benchmark();
   };
@@ -124,7 +128,7 @@ export function Table3D() {
   useEffect(() => mount(canvas.current!), []);
   return (
     <>
-      <canvas ref={canvas} class={`scene ${loading.value || trouble.value === 'noWebgl' || trouble.value === 'failed' ? '' : 'ready'}`} aria-hidden="true" />
+      <canvas ref={canvas} class={`scene ${shown.value ? 'beside' : ''} ${loading.value || trouble.value === 'noWebgl' || trouble.value === 'failed' ? '' : 'ready'}`} aria-hidden="true" />
       {loading.value && (
         <div class="loading">
           <label for="loading">

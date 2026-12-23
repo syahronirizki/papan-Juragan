@@ -38,6 +38,7 @@ Compressed sizes on 2026-12-23. The limits are 1.5 MB before the menu works and 
 |---|---|---|
 | Before the menu works | Page, script, styles, fonts | about 0.1 MB |
 | Before the board shows | three.js, effects, loaders, 24 models and textures | about 1.8 MB |
+| Before the first roll | The same and the physics engine (1.65 MB, in the background) | 3.56 MB in total |
 
 ## Quality levels
 

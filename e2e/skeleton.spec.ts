@@ -31,8 +31,10 @@ test('two browsers in one room see the same server roll', async ({ newPlayer, ba
   await budi.getByRole('button', { name: 'Siap' }).click();
   await expect(ani.getByText('Budi ✓')).toBeVisible();
   await ani.getByRole('button', { name: 'Mulai main' }).click();
-  for (const page of [ani, budi]) await expect(rollButton(page)).toBeVisible();
-  const roller = (await rollButton(ani).isEnabled()) ? ani : budi; // the server decides who starts
+  // The server decides who starts, and only that player gets the button.
+  const rollers = async () => (await Promise.all([ani, budi].map(async (page) => ((await rollButton(page).isVisible()) ? [page] : [])))).flat();
+  await expect.poll(async () => (await rollers()).length, { timeout: 20_000 }).toBe(1);
+  const [roller] = (await rollers()) as [Page];
   await rollButton(roller).click();
   for (const page of [ani, budi]) await expect(dice(page)).toHaveText(/^[1-6] \+ [1-6]$/);
   expect(await dice(budi).innerText()).toBe(await dice(ani).innerText());
@@ -152,7 +154,7 @@ test('a server message the page cannot read ends the connection instead of hangi
   await open(page);
   await page.getByLabel('Kode ruangan').fill('22222');
   await page.getByRole('button', { name: 'Masuk' }).click();
-  await expect(page.getByRole('status')).toContainText('Sambungan terputus');
+  await expect(page.getByRole('status')).toContainText('Muat ulang halaman');
   await expect(page.getByRole('button', { name: 'Masuk' })).toBeEnabled();
 });
 

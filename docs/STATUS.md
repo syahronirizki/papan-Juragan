@@ -13,7 +13,7 @@ A row is `passed` only when its Proof column names a test, a measured number or 
 | 02 Rules engine | done | 2026-12-23 | 91 rule, bot and random-play tests, 10,000 bot matches without an illegal move, stall or negative cash, 98.9% branch coverage. Figures under "Match statistics" |
 | 03 Room server | done | 2026-12-23 | 52 tests in the Workers runtime, 11 browser tests. 25 rooms with 100 players: 95% of actions answered within 45 ms locally, no errors. 1.93 rows written per action |
 | 04 Board, light, camera, loading | done | 2026-12-23 | 114 unit and asset tests, 19 browser tests for the scene. All three levels are inside their budgets: 74, 58 and 33 draw calls. Screenshots and critique under "How the board looks". Frames per second on the laptop are still to be measured, see `docs/PERF.md` |
-| 05 Playable match in 3D | not started | | |
+| 05 Playable match in 3D | done | 2026-12-23 | 143 unit and asset tests for the page, 40 browser tests. Two browsers play a full Cepat match, and the board equals the server's state after every turn. Recorded 4-player matches with all 26 kinds of events need no correction either. The controls are plain placeholders until phase 06. Not deployed |
 | 06 Interface and controls | not started | | |
 | 07 Audio and polish | not started | | |
 | 08 Plaza | not started | | |
@@ -29,7 +29,9 @@ A row is `passed` only when its Proof column names a test, a measured number or 
 | `/security-review` needs a git remote, which this repository does not have. Phase 03 was reviewed by hand with the same checklist instead | 09 |
 | Players who trade a lot make matches harsher: with bots offering a trade every third turn, 4-player Normal ended with a bankruptcy in 98% of matches instead of 56%. The numbers in `board.json` are unchanged; decide after real matches | 06 |
 | Frames per second on the laptop: open the three addresses in `docs/PERF.md` and fill in the table. Also look for flickering shadows (AC-1.4) | 09 |
-| Tall buildings on the side and far rows hide part of the city name behind them. The panel for a tile, phase 05, shows the name and all prices | 05 |
+| Play a match and judge the pace and the camera: `docs/screenshots/phase-05` shows one turn, frame by frame | 06 |
+| In a close-up the names on the side rows are sideways, because the camera does not turn with the token. The panel shows the name and all prices | 06 |
+| The panel for a tile opens with the mouse or a finger only, not with the keyboard | 06 |
 | Model name of the Android test phone, for `docs/PERF.md` | 09 |
 
 ## How the board looks
@@ -55,6 +57,17 @@ What is still weak: names on the far row are small and upside down, and tall bui
 - `disposeTree()` from the acceptance list is `World.dispose()` plus the reference-counted asset cache.
 - When the browser loses the graphics context and gets it back, the board is built again (`e2e/scene.spec.ts`, "after the graphics card lost everything, the board comes back as it was"). AC-9.8 and AC-11.7 also want a running match to survive it, which is phase 09.
 - On Windows the browser tests draw on the graphics card. They still never report frames per second.
+
+- The board shows a state of its own (`shown`) that trails the server (`room`) while events play. Buttons follow what is shown. After every message the scene is compared with the state; a difference is put right and counted in `MatchView.corrections`, which the tests keep at 0.
+- After a reconnect that skipped something, the last roll and card are left out, because the server does not tell them again.
+- An action that got no answer is sent again with the same ID. It is dropped when the match has moved on in the meantime.
+- Rapier runs in a worker that prepares one throw ahead, about 3.5 ms each. Without it the dice follow a script. It is in no other file, so the menu does not wait for it.
+
+## The pace of a turn
+
+Filmed at normal speed on 2026-12-23, see `turn.png` and `phone.png` in `docs/screenshots/phase-05`; `events.png` shows single events. Roll 1.2 to 1.8 s, a walk of 3 to 10 tiles 0.8 to 2 s, purchase 0.75 s, payment 0.4 to 0.6 s, card 0.95 s, turn change 0.5 s. When the board falls behind it plays faster, and beyond 12 waiting events it jumps to the newest state.
+
+Changed after the first film: the camera is at the token before it walks, and looks at the board beside it instead of at the bare table.
 
 ## Rule clarifications
 
@@ -119,7 +132,7 @@ Cases the PRD leaves open. Each takes the simplest reading and has a test in `pa
 | AC-2.2 | 30–60 FPS on mobile | 09 | device | open | |
 | AC-2.3 | Delta time, not per-frame movement | 04 | unit | passed | `apps/web/test/scene.test.ts`, "moves the same way at 30, 60 and 144 frames per second (AC-2.3)" |
 | AC-2.4 | No unnecessary draw calls | 04 | e2e | passed | `e2e/scene.spec.ts`, "AC-2.4 AC-9.5 the stress scene fits the budget of level …"; numbers in `docs/PERF.md` |
-| AC-2.5 | InstancedMesh for repeated objects | 04 | review | passed | `apps/web/src/scene/world.ts`: tiles, buildings, flags, palms, lanterns and soft shadows are instanced; 74 draw calls with 16 buildings. Coins follow in phase 05 |
+| AC-2.5 | InstancedMesh for repeated objects | 04 | review | passed | `apps/web/src/scene/world.ts`: tiles, buildings, flags, palms, lanterns, coins and soft shadows are instanced; 74 draw calls with 16 buildings |
 | AC-2.6 | Frustum culling | 04 | unit | passed | `e2e/scene.spec.ts`, "AC-2.6 whatever is instanced has a bounding sphere around all its copies". In the browser instead of a unit test, because it needs the real scene |
 | AC-2.7 | Optimised geometry and textures | 04 | unit | passed | `npm run assets:check`, "AC-2.7 stays inside its triangle budget" |
 | AC-2.8 | Texture size fits viewing distance | 04 | unit | passed | `npm run assets:check`, "AC-2.8 AC-8.6 the lettering is 1024 pixels of KTX2" |
@@ -133,11 +146,11 @@ Cases the PRD leaves open. Each takes the simplest reading and has a test in `pa
 
 | ID | Criterion | Phase | Proof type | Status | Proof |
 |---|---|---|---|---|---|
-| AC-3.1 | Movement responds to input | 05, 08 | e2e | open | |
-| AC-3.2 | Collision between players, objects, boundaries | 05, 08 | unit | open | |
-| AC-3.3 | Gravity, jumping, acceleration | 05, 08 | unit | open | |
-| AC-3.4 | Nothing passes through solids | 05, 08 | unit | open | |
-| AC-3.5 | Physics independent of frame rate | 05, 08 | unit | open | |
+| AC-3.1 | Movement responds to input | 05, 08 | e2e | open | Board half passes: `e2e/match.spec.ts`, "AC-5.8 AC-3.1 two browsers play a full Cepat match, and the board always shows what the server says". The Plaza half is phase 08 |
+| AC-3.2 | Collision between players, objects, boundaries | 05, 08 | unit | open | Dice half passes: `apps/web/test/dice.test.ts`, "never pass through each other (AC-3.2)" and the 1,000 throws. The Plaza half is phase 08 |
+| AC-3.3 | Gravity, jumping, acceleration | 05, 08 | unit | open | Dice half passes: `apps/web/test/dice.test.ts`, "fall with the same gravity until they touch something (AC-3.3)". The Plaza half is phase 08 |
+| AC-3.4 | Nothing passes through solids | 05, 08 | unit | open | Dice half passes: `apps/web/test/dice.test.ts`, "show the server's number in 1,000 throws, level, inside the tray, at 30, 60 and 144 Hz". The Plaza half is phase 08 |
+| AC-3.5 | Physics independent of frame rate | 05, 08 | unit | open | Dice half passes: the same 1,000 throws; the simulation always steps by 1/60 s. The Plaza half is phase 08 |
 | AC-3.6 | Win and lose conditions | 02 | unit | passed | `packages/engine/test/money.test.ts`, "the end of a match" and "debt" |
 | AC-3.7 | NPC behaviour follows its logic | 02 | unit | passed | `packages/engine/test/matches.test.ts`, 10,000 matches, and `bots.test.ts` |
 | AC-3.8 | Collectibles and rewards | 02, 08 | unit | open | Salary, pot and cards pass: `packages/engine/test/turn.test.ts`, "rolling and moving", "tiles" and "cards". Coins in the Plaza are phase 08 |
@@ -162,12 +175,12 @@ Cases the PRD leaves open. Each takes the simplest reading and has a test in `pa
 |---|---|---|---|---|---|
 | AC-5.1 | Smooth camera | 04 | review | passed | `apps/web/test/scene.test.ts`, "follows a moving target equally fast at any frame rate, without overshoot (AC-5.1)" |
 | AC-5.2 | Interpolated transitions | 04 | unit | passed | `apps/web/test/scene.test.ts`, "eases to the next view and arrives exactly (AC-5.2)" and "gives way to any input at once" |
-| AC-5.3 | Smooth player animation changes | 05 | review | open | |
-| AC-5.4 | AnimationMixer uses delta time | 05 | unit | open | |
-| AC-5.5 | No wrong overlaps | 05 | unit | open | |
-| AC-5.6 | Facing matches movement | 05 | unit | open | |
+| AC-5.3 | Smooth player animation changes | 05 | review | passed | `apps/web/test/tokens.test.ts`, "do one thing at a time, and fade from one to the next in 0.15 s (AC-5.3, AC-5.5)"; one turn reviewed in `docs/screenshots/phase-05/turn.png` |
+| AC-5.4 | AnimationMixer uses delta time | 05 | unit | passed | `apps/web/test/tokens.test.ts`, "walk along the ring and stand on the right tile, however often a frame comes (AC-5.4)" |
+| AC-5.5 | No wrong overlaps | 05 | unit | passed | `apps/web/test/queue.test.ts`, "plays one event at a time, in order, and then says which state was reached (AC-5.5)"; `apps/web/test/tokens.test.ts`, "do one thing at a time …" |
+| AC-5.6 | Facing matches movement | 05 | unit | passed | `apps/web/test/tokens.test.ts`, "look where they are going: along the edge, around corners, and backwards too (AC-5.6)" |
 | AC-5.7 | Camera stays out of geometry | 04 | unit | passed | `apps/web/test/scene.test.ts`, "stays above the table and out of buildings and jars, whatever the player does (AC-5.7)" |
-| AC-5.8 | Animation in sync with game state | 05 | e2e | open | |
+| AC-5.8 | Animation in sync with game state | 05 | e2e | passed | `e2e/match.spec.ts`, "AC-5.8 AC-3.1 two browsers play a full Cepat match …" and "AC-5.8 every kind of event leaves the board as the server says, without a correction" |
 
 ### 6. Interface
 
@@ -229,8 +242,8 @@ Cases the PRD leaves open. Each takes the simplest reading and has a test in `pa
 | AC-10.3 | Server-side validation | 03 | unit | passed | `apps/server/test/tampering.test.ts`, "cannot move for someone else, out of order, or with an old revision" |
 | AC-10.4 | Client state is not authoritative | 03 | unit | passed | `apps/server/test/tampering.test.ts`, "cannot send dice, cash or anything else outside the protocol" |
 | AC-10.5 | WSS/HTTPS only | 03 | unit | passed | `apps/server/test/tampering.test.ts` and `e2e/skeleton.spec.ts`, "other websites" |
-| AC-10.6 | Network failure does not crash rendering | 05 | e2e | open | |
-| AC-10.7 | Tab suspension and resumption | 05 | e2e | open | |
+| AC-10.6 | Network failure does not crash rendering | 05 | e2e | passed | `e2e/match.spec.ts`, "AC-10.6 losing the network in the middle of a hop: the scene goes on, the move is sent again, the state is right"; `apps/web/test/connection.test.ts` |
+| AC-10.7 | Tab suspension and resumption | 05 | e2e | passed | `e2e/match.spec.ts`, "AC-10.7 a tab hidden for 60 s comes back to the present, without playing what it missed" |
 | AC-10.8 | No critical errors or unhandled exceptions | 01 | e2e | passed | `e2e/fixtures.ts` applies it to every test; the two "AC-10.8 the shared fixture" tests in `e2e/skeleton.spec.ts` prove that it catches both kinds and fails the test |
 
 ### 11. Testing

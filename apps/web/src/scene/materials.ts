@@ -1,5 +1,5 @@
 // The few materials every model shares. Colour, roughness and glow come from the vertices, so one material draws them all.
-import { Color, MeshPhysicalMaterial, MeshStandardMaterial, type MeshPhysicalMaterialParameters, type Texture, type WebGLProgramParametersWithUniforms } from 'three';
+import { BufferAttribute, Color, MeshPhysicalMaterial, MeshStandardMaterial, type BufferGeometry, type MeshPhysicalMaterialParameters, type Texture, type WebGLProgramParametersWithUniforms } from 'three';
 import { ATLAS } from './layout.ts';
 
 export const KINDS = ['paint', 'gloss', 'glass', 'water', 'enamel', 'wood'] as const;
@@ -13,6 +13,22 @@ const LOOKS: Record<MaterialKind, MeshPhysicalMaterialParameters> = {
   glass: { vertexColors: true, transparent: true, opacity: 0.2, depthWrite: false, side: 2, clearcoat: 1 },
   wood: { roughness: 0.6 },
 };
+
+/** Gives a plain shape what these materials read from the vertices: one colour, and how rough it is. */
+export function dyed<T extends BufferGeometry>(geometry: T, color: string, rough = 0.4): T {
+  const { r, g, b } = new Color(color);
+  const fill = (name: string, values: number[]) => {
+    // Dyed again: the same buffer, or the old one would stay on the graphics card.
+    if (!geometry.hasAttribute(name)) geometry.setAttribute(name, new BufferAttribute(new Float32Array(geometry.attributes.position!.count * values.length), values.length));
+    const attribute = geometry.getAttribute(name) as BufferAttribute;
+    for (let i = 0; i < attribute.array.length; i++) attribute.array[i] = values[i % values.length]!;
+    attribute.needsUpdate = true;
+  };
+  fill('color', [r, g, b]);
+  fill('tint', [r, g, b]);
+  fill('_surface', [rough, 0, 0, 0]);
+  return geometry;
+}
 
 const n = (value: number) => value.toFixed(6);
 

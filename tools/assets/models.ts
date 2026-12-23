@@ -93,6 +93,10 @@ function plate(): Part {
   top.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2));
   top.setIndex(index.filter((_, i) => top.attributes.normal!.getY(index[i - (i % 3)]!) > 0));
   part.add(top, { ...ENAMEL, window: 1 }); // window = 1 marks the face for the enamel shader
+  const back = sheet(outline(0.03, 0)); // seen while a plate turns over
+  const sides = Array.from(back.index?.array ?? back.attributes.position!.array.keys());
+  back.setIndex(sides.filter((_, i) => back.attributes.normal!.getY(sides[i - (i % 3)]!) < 0));
+  part.add(back, ENAMEL);
   return part;
 }
 

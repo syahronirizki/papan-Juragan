@@ -1,21 +1,8 @@
 // The 3D table in a real browser. Software rendering is slow, so nothing here measures frames per second.
 import type { Page } from '@playwright/test';
 import { InstancedMesh as Instanced } from 'three';
-import type { Table } from '../apps/web/src/scene/open';
-import type { Metrics, Stage } from '../apps/web/src/scene/stage';
+import './debug';
 import { expect, test } from './fixtures';
-
-interface Debug {
-  stage: Stage;
-  table: Table;
-  open(): Promise<void>;
-  metrics(): Metrics & { textureMB: number; assets: number };
-}
-declare global {
-  interface Window {
-    __juragan: Debug;
-  }
-}
 
 const shown = (page: Page) => page.locator('canvas.ready').waitFor({ timeout: 45_000 });
 test.setTimeout(75_000);

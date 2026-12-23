@@ -30,6 +30,8 @@ export class Stage {
   /** Called every frame with the seconds since the last one. While there is none, nothing is drawn either. */
   onFrame: ((delta: number) => void) | null = null;
   onLevel: ((level: Level) => void) | null = null;
+  /** A click or tap that was not a drag. From -1 to 1, as three's Raycaster wants it. */
+  onTap: ((x: number, y: number) => void) | null = null;
 
   readonly #canvas: HTMLCanvasElement;
   readonly #calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -39,6 +41,7 @@ export class Stage {
   readonly #judge: Judge | null;
   readonly #times = new Float32Array(240);
   readonly #pointers = new Map<number, { x: number; y: number }>();
+  #tap: { x: number; y: number } | null = null;
   #timesAt = 0;
   #composer: EffectComposer | null = null;
   #bloom: BloomEffect | null = null;
@@ -76,6 +79,11 @@ export class Stage {
   /** Something that casts a shadow has moved: draw the shadows again in this frame. */
   touch(): void {
     this.renderer.shadowMap.needsUpdate = true;
+  }
+
+  /** The camera shows the whole table, or is on its way there. */
+  get atTable(): boolean {
+    return this.#tableOrder === this.rig.orders;
   }
 
   showTable(seconds: number): void {
@@ -184,7 +192,7 @@ export class Stage {
     this.camera.aspect = width / height;
     this.camera.fov = fovFor(this.camera.aspect);
     this.camera.updateProjectionMatrix();
-    if (this.#tableOrder === this.rig.orders) this.showTable(this.rig.moving ? 0.5 : 0);
+    if (this.atTable) this.showTable(this.rig.moving ? 0.5 : 0);
     if (this.onFrame) this.#render(0); // resizing clears the canvas; do not show it empty
   }
 
@@ -195,6 +203,7 @@ export class Stage {
     canvas.addEventListener('pointerdown', (event) => {
       if (event.button !== 0) return;
       this.#pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      this.#tap = this.#pointers.size === 1 ? { x: event.clientX, y: event.clientY } : null;
       canvas.setPointerCapture(event.pointerId);
     }, options);
     canvas.addEventListener('pointermove', (event) => {
@@ -204,12 +213,20 @@ export class Stage {
         this.#pointers.delete(event.pointerId); // let go somewhere we could not see
         return;
       }
+      // A finger is never quite still, so a few pixels are not a drag yet.
+      if (this.#tap && Math.hypot(event.clientX - this.#tap.x, event.clientY - this.#tap.y) < 6) return;
+      this.#tap = null;
       const before = this.#spread();
       const [dx, dy] = [event.clientX - pointer.x, event.clientY - pointer.y];
       pointer.x = event.clientX;
       pointer.y = event.clientY;
       if (this.#pointers.size === 1) this.rig.orbit(-dx * 0.006, -dy * 0.005);
       else if (before > 0) this.rig.zoom(MathUtils.clamp(before / this.#spread(), 0.5, 2));
+    }, options);
+    canvas.addEventListener('pointerup', () => {
+      const { left, top, width, height } = canvas.getBoundingClientRect();
+      if (this.#tap) this.onTap?.(((this.#tap.x - left) / width) * 2 - 1, 1 - ((this.#tap.y - top) / height) * 2);
+      this.#tap = null;
     }, options);
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) canvas.addEventListener(type, (event) => this.#pointers.delete(event.pointerId), options);
     canvas.addEventListener('wheel', (event) => {

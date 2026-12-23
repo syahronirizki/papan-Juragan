@@ -1,6 +1,7 @@
 import { t } from './i18n';
 import { debugScene, Table3D, Trouble } from './table';
-import { act, createRoom, joinRoom, lastRoll, mySeat, nickname, problem, room, roomCode, send, status } from './room';
+import { Match } from './match';
+import { createRoom, joinRoom, mySeat, nickname, problem, room, roomCode, send, shown, status } from './room';
 
 function Entrance() {
   const busy = status.value === 'connecting';
@@ -44,22 +45,27 @@ function Entrance() {
 }
 
 function Table() {
-  const { phase, host, seats, match } = room.value!;
-  const last = lastRoll.value;
+  const { phase, host, seats } = room.value!;
   const me = seats.find(({ id }) => id === mySeat.value);
-  const myTurn = match?.players[match.turn]?.id === mySeat.value;
+  const code = (
+    <p class="room">
+      {t('room')} <strong data-testid="room-code">{roomCode}</strong>
+    </p>
+  );
   return (
     <>
-      <p class="room">
-        {t('room')} <strong data-testid="room-code">{roomCode}</strong>
-      </p>
-      <ul>
-        {seats.map(({ id, name, ready }) => (
-          <li key={id}>
-            {name} {phase === 'lobby' && (ready || id === host) && '✓'}
-          </li>
-        ))}
-      </ul>
+      {!shown.value && code}
+      {shown.value ? (
+        <Match state={shown.value} />
+      ) : (
+        <ul>
+          {seats.map(({ id, name, ready }) => (
+            <li key={id}>
+              {name} {phase === 'lobby' && (ready || id === host) && '✓'}
+            </li>
+          ))}
+        </ul>
+      )}
       {phase === 'lobby' && host === mySeat.value && (
         <>
           <button type="button" onClick={() => send({ t: 'addBot' })}>
@@ -75,16 +81,7 @@ function Table() {
           {t('ready')}
         </button>
       )}
-      {match && (
-        <>
-          <p class="dice" data-testid="dice" aria-live="polite">
-            {last && `${last[0]} + ${last[1]}`}
-          </p>
-          <button type="button" class="primary" disabled={!myTurn || match.step.type !== 'roll'} onClick={() => act({ type: 'roll' })}>
-            {t('roll')}
-          </button>
-        </>
-      )}
+      {shown.value && code}
     </>
   );
 }
@@ -93,14 +90,14 @@ export function App() {
   return (
     <>
       <Table3D />
-      <main>
+      <main class={shown.value ? 'beside' : ''}>
         <Trouble />
         {!debugScene && (
           <section class="panel">
-            <h1>Juragan</h1>
-            {status.value === 'open' ? <Table /> : <Entrance />}
+            {!shown.value && <h1>Juragan</h1>}
+            {room.value ? <Table /> : <Entrance />}
             <p class="notice" role="status">
-              {status.value === 'connecting' ? t('connecting') : problem.value && t(problem.value)}
+              {status.value === 'connecting' ? t('connecting') : status.value === 'lost' ? t('reconnecting') : problem.value && t(problem.value)}
             </p>
           </section>
         )}

@@ -11,8 +11,10 @@
     "assets:check": "vitest run test/assets.test.ts"
   },
   "dependencies": {
+    "@dimforge/rapier3d-compat": "0.21.0",
     "@fontsource-variable/plus-jakarta-sans": "5.3.1",
     "@fontsource/bagel-fat-one": "5.3.1",
+    "@juragan/engine": "0.0.0",
     "@juragan/protocol": "0.0.0",
     "@preact/signals": "2.12.0",
     "postprocessing": "6.39.6",

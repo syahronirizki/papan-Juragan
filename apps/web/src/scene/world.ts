@@ -65,6 +65,8 @@ export class World {
   readonly #files: ReadonlyMap<string, Asset>;
   readonly #levels = new Uint8Array(TILES);
   readonly #owners: (string | null)[] = Array.from({ length: TILES }, () => null);
+  readonly #mortgaged = new Uint8Array(TILES);
+  readonly #plates: InstancedMesh;
   readonly #buildings: InstancedMesh[];
   readonly #flags: InstancedMesh;
   readonly #blobs: InstancedMesh;
@@ -105,13 +107,13 @@ export class World {
     this.#put('islands.glb', 'islands', 'paint', [ISLANDS.x, ISLANDS.y, ISLANDS.z]);
     this.#put('dish.glb', 'rim', 'gloss', [DISH.x, DISH.y, DISH.z]);
     this.#put('dish.glb', 'floor', 'paint', [DISH.x, DISH.y, DISH.z], { cast: false });
-    this.#plates();
+    this.#plates = this.#makePlates();
     this.#palms();
 
     // ---- Buildings and owner flags
     const cities = board.tiles.filter(({ type }) => type === 'city').length;
-    this.#buildings = BUILDINGS.map((name) => this.#many(`${name}.glb`, 'paint', cities));
-    this.#flags = this.#many('flag.glb', 'paint', TILES);
+    this.#buildings = BUILDINGS.map((name) => this.many(`${name}.glb`, 'paint', cities));
+    this.#flags = this.many('flag.glb', 'paint', TILES);
 
     // ---- Around the board
     const [cup, jar] = OBSTACLES;
@@ -154,7 +156,7 @@ export class World {
     const tint = this.#flags.geometry.getAttribute('tint') as InstancedBufferAttribute;
     this.#owners.forEach((owner, index) => {
       if (!owner) return;
-      this.#flags.setMatrixAt(count, this.onTile(index, -0.385, PLATE_TOP, 0.385));
+      this.#flags.setMatrixAt(count, this.#flagAt(index));
       this.#paint(tint, count++, owner);
     });
     this.#show(this.#flags, count);
@@ -177,6 +179,52 @@ export class World {
     this.setBlob(tile, x, PLATE_TOP + 0.004, z, level ? 0.46 : 0);
   }
 
+  ownerOf(tile: number): string | null {
+    return this.#owners[tile]!;
+  }
+  levelOf(tile: number): number {
+    return this.#levels[tile]!;
+  }
+  isMortgaged(tile: number): boolean {
+    return this.#mortgaged[tile] === 1;
+  }
+
+  /** A mortgaged tile loses the colour of its rim. */
+  setMortgaged(tile: number, mortgaged: boolean): void {
+    this.#mortgaged[tile] = mortgaged ? 1 : 0;
+    const tint = this.#plates.geometry.getAttribute('tint') as InstancedBufferAttribute;
+    this.#paint(tint, tile, mortgaged ? '#8A8F9C' : tileColor(tile));
+    tint.needsUpdate = true;
+  }
+
+  /** The size of a tile's flag or building while it comes or goes. Any change of owner or level makes it 1 again. */
+  setSize(what: 'flag' | 'building', tile: number, size: number): void {
+    const mesh = what === 'flag' ? this.#flags : this.#buildings[this.#levels[tile]! - 1];
+    if (!mesh || (what === 'flag' && !this.#owners[tile])) return;
+    let slot = 0;
+    for (let index = 0; index < tile; index++) if (what === 'flag' ? this.#owners[index] : this.#levels[index] === this.#levels[tile]) slot++;
+    const at = what === 'flag' ? this.#flagAt(tile) : this.onTile(tile, 0, PLATE_TOP, BUILDING_BACK);
+    mesh.setMatrixAt(slot, at.scale(this.#at.setScalar(Math.max(size, 0.001))));
+    mesh.instanceMatrix.needsUpdate = true;
+    this.#stage.touch();
+  }
+
+  /** Turns a plate over, away from the reader. At 0 and after a full turn it lies flat. */
+  flip(tile: number, angle: number): void {
+    this.#plates.setMatrixAt(tile, this.onTile(tile, 0, Math.abs(Math.sin(angle)) * 0.5, 0).multiply(this.#tilt.makeRotationX(angle)));
+    this.#plates.instanceMatrix.needsUpdate = true;
+  }
+
+  /** What a click on a tile can hit. */
+  get tiles(): readonly InstancedMesh[] {
+    return (this.#clickable ??= [this.#plates, ...this.#buildings]);
+  }
+  #clickable: InstancedMesh[] | null = null;
+
+  #flagAt(tile: number): Matrix4 {
+    return this.onTile(tile, -0.385, PLATE_TOP, 0.385);
+  }
+
   /** A soft shadow for level Rendah. Slots 0 to 35 belong to the tiles' buildings, the rest to whatever moves. */
   setBlob(slot: number, x: number, y: number, z: number, radius: number): void {
     this.#blobs.setMatrixAt(slot, this.#matrix.makeScale(radius * 2, 1, radius * 2).setPosition(x, y, z));
@@ -192,6 +240,7 @@ export class World {
     return this.#matrix.setPosition(spot.x + at.x, at.y, spot.z + at.z);
   }
   readonly #matrix = new Matrix4();
+  readonly #tilt = new Matrix4();
   readonly #turn = new Quaternion();
   readonly #at = new Vector3();
   readonly #color = new Color();
@@ -253,6 +302,7 @@ export class World {
 
   #add(mesh: Mesh, kind: MaterialKind, { cast = true } = {}): void {
     mesh.userData.kind = kind;
+    mesh.material = this.materials.get(kind, this.#stage.level.clearcoat);
     mesh.castShadow = cast;
     mesh.receiveShadow = kind !== 'glass';
     this.group.add(mesh);
@@ -264,10 +314,12 @@ export class World {
     this.#add(mesh, kind, options);
   }
 
-  #many(file: string, kind: MaterialKind, capacity: number, options?: { cast?: boolean }): InstancedMesh {
+  /** Many copies of one model in one draw call, none of them shown yet. */
+  many(file: string, kind: MaterialKind, capacity: number, options?: { cast?: boolean }): InstancedMesh {
     const geometry = shallow(partOf(this.#files.get(file)!));
     geometry.setAttribute('tint', new InstancedBufferAttribute(new Float32Array(capacity * 3), 3));
     const mesh = new InstancedMesh(geometry, undefined, capacity);
+    mesh.name = file.split('.')[0]!;
     mesh.count = 0;
     mesh.visible = false;
     this.#add(mesh, kind, options);
@@ -288,8 +340,8 @@ export class World {
     attribute.setXYZ(index, r, g, b);
   }
 
-  #plates(): void {
-    const plates = this.#many('plate.glb', 'enamel', TILES, { cast: false });
+  #makePlates(): InstancedMesh {
+    const plates = this.many('plate.glb', 'enamel', TILES, { cast: false });
     const mark = new InstancedBufferAttribute(new Float32Array(TILES * 3), 3);
     plates.geometry.setAttribute('mark', mark);
     const tint = plates.geometry.getAttribute('tint') as InstancedBufferAttribute;
@@ -302,12 +354,13 @@ export class World {
       plates.setMatrixAt(index, this.onTile(index, 0, 0, 0));
     });
     this.#show(plates, TILES);
+    return plates;
   }
 
   #palms(): void {
     // On the beaches: longitude and latitude, as in the model of the islands.
     const beaches = [[97.2, 4.6], [99.4, 0.7], [102, -3.2], [104.9, -5.3], [106.4, -6.7], [109.4, -6.6], [112.2, -6.9], [109.6, 0.9], [112.8, 1.9], [116.9, 3.4], [115.2, -3.2], [111.4, -2.6], [119.8, -4.9], [122.6, -4.2], [124.6, 1], [131.4, -0.8], [133, -3.4], [137, -2.2], [140.4, -7.6], [117.6, -8.7], [121.4, -8.7], [126, -9.2]];
-    const palms = this.#many('palm.glb', 'paint', beaches.length);
+    const palms = this.many('palm.glb', 'paint', beaches.length);
     beaches.forEach(([lon, lat], i) => {
       this.#matrix.makeRotationY(i * 2.4).scale(this.#at.setScalar(0.9 + (i % 4) * 0.12));
       palms.setMatrixAt(i, this.#matrix.setPosition(ISLANDS.x + (lon! - 118.2) * 0.142, ISLANDS.y + 0.15, ISLANDS.z - (lat! + 2.3) * 0.25));
@@ -323,7 +376,7 @@ export class World {
     this.#add(stalls, 'paint');
     const corners = [[-0.4, -0.4], [0.4, -0.4], [0.4, 0.4], [-0.4, 0.4]] as const;
     const each = 5;
-    const lanterns = this.#many('lantern.glb', 'paint', corners.length * each, { cast: false });
+    const lanterns = this.many('lantern.glb', 'paint', corners.length * each, { cast: false });
     corners.forEach(([x, z], side) => {
       const [nextX, nextZ] = corners[(side + 1) % corners.length]!;
       for (let i = 0; i < each; i++) {
