@@ -1,0 +1,84 @@
+{
+ "$comment": "Source of truth for the board. Money is in juta rupiah: 60 is shown as 'Rp60 jt'. Tiles run clockwise from Gajian. rent[0] is bare land, rent[1..4] are building levels.",
+ "rules": {
+  "startCash": 1200,
+  "startDeeds": 2,
+  "startDeedMaxPrice": 280,
+  "seatBonus": 20,
+  "salary": 150,
+  "transportRent": [30, 70, 130, 220],
+  "buildNeedsInRegion": 2,
+  "maxLevel": 4,
+  "levelNames": ["Tanah kosong", "Warung", "Ruko", "Pasar", "Mal"],
+  "fullRegionBareMultiplier": 2,
+  "fullRegionBuiltBonus": 1.25,
+  "jamTurns": 2,
+  "jamFee": 50,
+  "flightCost": 50,
+  "doublesToJam": 3,
+  "mortgageRate": 0.5,
+  "unmortgageRate": 0.55,
+  "sellBuildingRate": 0.5,
+  "auctionStart": 10,
+  "auctionStep": 10
+ },
+ "modes": {
+  "cepat": {
+   "rounds": { "2": 18, "3": 14, "4": 12 }
+  },
+  "normal": {
+   "rounds": { "2": 30, "3": 24, "4": 20 }
+  },
+  "tuntas": {
+   "rounds": { "2": 60, "3": 60, "4": 60 }
+  }
+ },
+ "regions": {
+  "nusa": { "name": "Nusa Tenggara", "color": "#E8743B" },
+  "timur": { "name": "Maluku & Papua", "color": "#2E9E8F" },
+  "kalimantan": { "name": "Kalimantan", "color": "#4C8C2B" },
+  "sulawesi": { "name": "Sulawesi", "color": "#C2427A" },
+  "sumatra": { "name": "Sumatra", "color": "#D9A21B" },
+  "jawa": { "name": "Jawa", "color": "#7A4FBF" },
+  "bali": { "name": "Bali", "color": "#E0527A" },
+  "jakarta": { "name": "Jakarta Raya", "color": "#1F6FB8" }
+ },
+ "tiles": [
+  { "index": 0, "id": "gajian", "type": "corner", "kind": "payday", "name": "Gajian" },
+  { "index": 1, "id": "kupang", "type": "city", "region": "nusa", "name": "Kupang", "price": 60, "build": 30, "rent": [5, 30, 75, 140, 190] },
+  { "index": 2, "id": "kabar-2", "type": "card", "deck": "kabar", "name": "Kabar" },
+  { "index": 3, "id": "labuan-bajo", "type": "city", "region": "nusa", "name": "Labuan Bajo", "price": 80, "build": 40, "rent": [10, 40, 100, 185, 255] },
+  { "index": 4, "id": "terminal-bus-mengwi", "type": "transport", "name": "Terminal Bus Mengwi", "price": 180 },
+  { "index": 5, "id": "ambon", "type": "city", "region": "timur", "name": "Ambon", "price": 100, "build": 50, "rent": [10, 50, 125, 230, 320] },
+  { "index": 6, "id": "pajak-parkir", "type": "tax", "name": "Pajak Parkir", "amount": 50 },
+  { "index": 7, "id": "sorong", "type": "city", "region": "timur", "name": "Sorong", "price": 110, "build": 55, "rent": [10, 55, 140, 255, 350] },
+  { "index": 8, "id": "jayapura", "type": "city", "region": "timur", "name": "Jayapura", "price": 120, "build": 60, "rent": [15, 60, 150, 275, 385] },
+  { "index": 9, "id": "macet", "type": "corner", "kind": "jam", "name": "Macet" },
+  { "index": 10, "id": "pontianak", "type": "city", "region": "kalimantan", "name": "Pontianak", "price": 140, "build": 70, "rent": [15, 70, 175, 320, 450] },
+  { "index": 11, "id": "banjarmasin", "type": "city", "region": "kalimantan", "name": "Banjarmasin", "price": 150, "build": 75, "rent": [15, 75, 190, 345, 480] },
+  { "index": 12, "id": "pelabuhan-bitung", "type": "transport", "name": "Pelabuhan Bitung", "price": 180 },
+  { "index": 13, "id": "balikpapan", "type": "city", "region": "kalimantan", "name": "Balikpapan", "price": 160, "build": 80, "rent": [20, 80, 200, 370, 510] },
+  { "index": 14, "id": "rezeki-14", "type": "card", "deck": "rezeki", "name": "Rezeki" },
+  { "index": 15, "id": "kendari", "type": "city", "region": "sulawesi", "name": "Kendari", "price": 180, "build": 90, "rent": [20, 90, 225, 415, 575] },
+  { "index": 16, "id": "manado", "type": "city", "region": "sulawesi", "name": "Manado", "price": 190, "build": 95, "rent": [20, 95, 240, 435, 610] },
+  { "index": 17, "id": "makassar", "type": "city", "region": "sulawesi", "name": "Makassar", "price": 200, "build": 100, "rent": [20, 100, 250, 460, 640] },
+  { "index": 18, "id": "pasar-malam", "type": "corner", "kind": "market", "name": "Pasar Malam" },
+  { "index": 19, "id": "padang", "type": "city", "region": "sumatra", "name": "Padang", "price": 220, "build": 110, "rent": [25, 110, 275, 505, 705] },
+  { "index": 20, "id": "palembang", "type": "city", "region": "sumatra", "name": "Palembang", "price": 230, "build": 115, "rent": [25, 115, 290, 530, 735] },
+  { "index": 21, "id": "kabar-21", "type": "card", "deck": "kabar", "name": "Kabar" },
+  { "index": 22, "id": "medan", "type": "city", "region": "sumatra", "name": "Medan", "price": 240, "build": 120, "rent": [25, 120, 300, 550, 770] },
+  { "index": 23, "id": "stasiun-tugu", "type": "transport", "name": "Stasiun Tugu", "price": 180 },
+  { "index": 24, "id": "semarang", "type": "city", "region": "jawa", "name": "Semarang", "price": 260, "build": 130, "rent": [30, 130, 325, 600, 830] },
+  { "index": 25, "id": "yogyakarta", "type": "city", "region": "jawa", "name": "Yogyakarta", "price": 270, "build": 135, "rent": [30, 135, 340, 620, 865] },
+  { "index": 26, "id": "surabaya", "type": "city", "region": "jawa", "name": "Surabaya", "price": 280, "build": 140, "rent": [30, 140, 350, 645, 895] },
+  { "index": 27, "id": "bandara", "type": "corner", "kind": "airport", "name": "Bandara" },
+  { "index": 28, "id": "ubud", "type": "city", "region": "bali", "name": "Ubud", "price": 300, "build": 150, "rent": [35, 150, 375, 690, 960] },
+  { "index": 29, "id": "denpasar", "type": "city", "region": "bali", "name": "Denpasar", "price": 330, "build": 165, "rent": [35, 165, 410, 760, 1055] },
+  { "index": 30, "id": "dermaga-merak", "type": "transport", "name": "Dermaga Merak", "price": 180 },
+  { "index": 31, "id": "rezeki-31", "type": "card", "deck": "rezeki", "name": "Rezeki" },
+  { "index": 32, "id": "bogor", "type": "city", "region": "jakarta", "name": "Bogor", "price": 340, "build": 170, "rent": [35, 170, 425, 780, 1090] },
+  { "index": 33, "id": "pajak-barang-mewah", "type": "tax", "name": "Pajak Barang Mewah", "amount": 120 },
+  { "index": 34, "id": "tangerang", "type": "city", "region": "jakarta", "name": "Tangerang", "price": 360, "build": 180, "rent": [40, 180, 450, 830, 1150] },
+  { "index": 35, "id": "jakarta", "type": "city", "region": "jakarta", "name": "Jakarta", "price": 400, "build": 200, "rent": [45, 200, 500, 920, 1280] }
+ ]
+}

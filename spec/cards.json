@@ -1,0 +1,267 @@
+{
+ "$comment": "24 original cards. text.id is Bahasa Indonesia, text.en is English. effect is the only part the engine reads.",
+ "kabar": [
+  {
+   "id": "k01",
+   "text": {
+    "id": "Jalan tol baru dibuka. Maju ke Bandara.",
+    "en": "A new toll road opens. Advance to the Airport."
+   },
+   "effect": {
+    "type": "moveTo",
+    "tile": "bandara"
+   }
+  },
+  {
+   "id": "k02",
+   "text": {
+    "id": "Hujan deras, semua jalan banjir. Mundur 3 petak.",
+    "en": "Heavy rain floods the road. Go back 3 tiles."
+   },
+   "effect": {
+    "type": "moveBy",
+    "steps": -3
+   }
+  },
+  {
+   "id": "k03",
+   "text": {
+    "id": "Lampu merah rusak di simpang lima. Kamu terjebak Macet.",
+    "en": "Broken traffic lights. You are stuck in the Jam."
+   },
+   "effect": {
+    "type": "jam"
+   }
+  },
+  {
+   "id": "k04",
+   "text": {
+    "id": "Sopir ojek tahu jalan tikus. Simpan kartu ini untuk lolos dari Macet.",
+    "en": "A bike driver knows a shortcut. Keep this card to leave the Jam free."
+   },
+   "effect": {
+    "type": "jamPass"
+   }
+  },
+  {
+   "id": "k05",
+   "text": {
+    "id": "Video daganganmu viral. Terima 100.",
+    "en": "Your stall goes viral. Collect 100."
+   },
+   "effect": {
+    "type": "cash",
+    "amount": 100
+   }
+  },
+  {
+   "id": "k06",
+   "text": {
+    "id": "Harga cabai naik lagi. Bayar 40.",
+    "en": "Chilli prices jump again. Pay 40."
+   },
+   "effect": {
+    "type": "cash",
+    "amount": -40
+   }
+  },
+  {
+   "id": "k07",
+   "text": {
+    "id": "Ada undangan rapat di Surabaya. Berangkat sekarang.",
+    "en": "You are called to a meeting in Surabaya. Go now."
+   },
+   "effect": {
+    "type": "moveTo",
+    "tile": "surabaya"
+   }
+  },
+  {
+   "id": "k08",
+   "text": {
+    "id": "Musim layangan, listrik padam. Bayar 15 untuk tiap bangunanmu.",
+    "en": "Kite season cuts the power. Pay 15 per building level you own."
+   },
+   "effect": {
+    "type": "perBuilding",
+    "amount": 15
+   }
+  },
+  {
+   "id": "k09",
+   "text": {
+    "id": "Naik angkutan terdekat. Beli kalau kosong, bayar kalau ada pemiliknya.",
+    "en": "Take the nearest transport. Buy it if free, pay if owned."
+   },
+   "effect": {
+    "type": "nearest",
+    "tileType": "transport"
+   }
+  },
+  {
+   "id": "k10",
+   "text": {
+    "id": "Festival budaya di Ubud. Maju ke Ubud.",
+    "en": "Culture festival in Ubud. Advance to Ubud."
+   },
+   "effect": {
+    "type": "moveTo",
+    "tile": "ubud"
+   }
+  },
+  {
+   "id": "k11",
+   "text": {
+    "id": "Kontrakan bocor. Bayar 60.",
+    "en": "The rented roof leaks. Pay 60."
+   },
+   "effect": {
+    "type": "cash",
+    "amount": -60
+   }
+  },
+  {
+   "id": "k12",
+   "text": {
+    "id": "Pembeli grosir datang borong. Terima 60.",
+    "en": "A wholesaler buys everything. Collect 60."
+   },
+   "effect": {
+    "type": "cash",
+    "amount": 60
+   }
+  }
+ ],
+ "rezeki": [
+  {
+   "id": "r01",
+   "text": {
+    "id": "THR cair! Terima 120.",
+    "en": "Holiday bonus is paid. Collect 120."
+   },
+   "effect": {
+    "type": "cash",
+    "amount": 120
+   }
+  },
+  {
+   "id": "r02",
+   "text": {
+    "id": "Kamu menang arisan. Terima 25 dari tiap pemain.",
+    "en": "You win the savings circle. Collect 25 from each player."
+   },
+   "effect": {
+    "type": "cashEach",
+    "amount": 25
+   }
+  },
+  {
+   "id": "r03",
+   "text": {
+    "id": "Giliranmu mentraktir. Bayar 20 ke tiap pemain.",
+    "en": "Your turn to buy dinner. Pay 20 to each player."
+   },
+   "effect": {
+    "type": "cashEach",
+    "amount": -20
+   }
+  },
+  {
+   "id": "r04",
+   "text": {
+    "id": "Tukang langganan sedang longgar. Naikkan satu bangunanmu gratis.",
+    "en": "Your builder has a free day. Upgrade one property for free."
+   },
+   "effect": {
+    "type": "freeBuild"
+   }
+  },
+  {
+   "id": "r05",
+   "text": {
+    "id": "Uang kembalian kebanyakan, kamu kembalikan. Dapat 30 sebagai terima kasih.",
+    "en": "You return extra change and get 30 as thanks."
+   },
+   "effect": {
+    "type": "cash",
+    "amount": 30
+   }
+  },
+  {
+   "id": "r06",
+   "text": {
+    "id": "Motor mogok, masuk bengkel. Bayar 50.",
+    "en": "Your motorbike breaks down. Pay 50."
+   },
+   "effect": {
+    "type": "cash",
+    "amount": -50
+   }
+  },
+  {
+   "id": "r07",
+   "text": {
+    "id": "Gajian datang lebih cepat. Maju ke Gajian.",
+    "en": "Payday comes early. Advance to Payday."
+   },
+   "effect": {
+    "type": "moveTo",
+    "tile": "gajian"
+   }
+  },
+  {
+   "id": "r08",
+   "text": {
+    "id": "Kenalan lama membukakan jalan. Simpan kartu ini untuk lolos dari Macet.",
+    "en": "An old friend clears the way. Keep this card to leave the Jam free."
+   },
+   "effect": {
+    "type": "jamPass"
+   }
+  },
+  {
+   "id": "r09",
+   "text": {
+    "id": "Panen raya. Terima 80.",
+    "en": "A bumper harvest. Collect 80."
+   },
+   "effect": {
+    "type": "cash",
+    "amount": 80
+   }
+  },
+  {
+   "id": "r10",
+   "text": {
+    "id": "Kondangan tiga kali minggu ini. Bayar 45.",
+    "en": "Three weddings this week. Pay 45."
+   },
+   "effect": {
+    "type": "cash",
+    "amount": -45
+   }
+  },
+  {
+   "id": "r11",
+   "text": {
+    "id": "Pasar Malam buka lebih awal. Maju ke Pasar Malam.",
+    "en": "The Night Market opens early. Advance to the Night Market."
+   },
+   "effect": {
+    "type": "moveTo",
+    "tile": "pasar-malam"
+   }
+  },
+  {
+   "id": "r12",
+   "text": {
+    "id": "Cek harga pasar dulu, maju 2 petak.",
+    "en": "Scout the market. Move forward 2 tiles."
+   },
+   "effect": {
+    "type": "moveBy",
+    "steps": 2
+   }
+  }
+ ]
+}

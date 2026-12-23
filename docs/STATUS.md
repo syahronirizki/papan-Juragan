@@ -1,0 +1,199 @@
+# Status
+
+What is finished and what is open. The criteria themselves are in `spec/acceptance.md`.
+
+A row is `passed` only when its Proof column names a test, a measured number or a screenshot. `deferred` needs Roni's agreement. Dates are YYYY-MM-DD.
+
+## Phases
+
+| Phase | State | Date | Notes |
+|---|---|---|---|
+| 00 Tooling | done | 2026-12-23 | No acceptance IDs in this phase. Tool choices are in `docs/TOOLING.md` |
+| 01 Walking skeleton, live on pages.dev | not started | | |
+| 02 Rules engine | not started | | |
+| 03 Room server | not started | | |
+| 04 Board, light, camera, loading | not started | | |
+| 05 Playable match in 3D | not started | | |
+| 06 Interface and controls | not started | | |
+| 07 Audio and polish | not started | | |
+| 08 Plaza | not started | | |
+| 09 Hardening | not started | | |
+| 10 Release | not started | | |
+
+## Open items
+
+| Item | Needed by |
+|---|---|
+| `context7` answers only after sign-in; choose sign-in or the plain address (`docs/TOOLING.md`, Open 1) | 01 |
+| Pages project name, which becomes the public address | 01 |
+| Decide on `typescript-lsp` once TypeScript 7.1.2 is installed | 01 |
+| Model name of the Android test phone, for `docs/PERF.md` | 09 |
+
+## Proof
+
+### 1. 3D rendering and visual quality
+
+| ID | Criterion | Phase | Proof type | Status | Proof |
+|---|---|---|---|---|---|
+| AC-1.1 | Render with Three.js WebGLRenderer | 04 | review | open | |
+| AC-1.2 | No missing textures, broken materials or artifacts | 04 | e2e, review | open | |
+| AC-1.3 | Ambient, directional and point lighting | 04 | review | open | |
+| AC-1.4 | Shadows without flicker or acne | 04 | device, review | open | |
+| AC-1.5 | PBR materials where appropriate | 04 | review | open | |
+| AC-1.6 | Correct perspective, FOV and clipping planes | 04 | review | open | |
+| AC-1.7 | Consistent position, rotation and scale | 04 | unit | open | |
+| AC-1.8 | Consistent look across resolutions | 09 | e2e | open | |
+| AC-1.9 | Post-processing without significant slowdown | 09 | device | open | |
+| AC-1.10 | No z-fighting, clipping or stretched textures | 04 | review | open | |
+
+### 2. Performance
+
+| ID | Criterion | Phase | Proof type | Status | Proof |
+|---|---|---|---|---|---|
+| AC-2.1 | Stable 60 FPS on desktop | 09 | device | open | |
+| AC-2.2 | 30–60 FPS on mobile | 09 | device | open | |
+| AC-2.3 | Delta time, not per-frame movement | 04 | unit | open | |
+| AC-2.4 | No unnecessary draw calls | 04 | e2e | open | |
+| AC-2.5 | InstancedMesh for repeated objects | 04 | review | open | |
+| AC-2.6 | Frustum culling | 04 | unit | open | |
+| AC-2.7 | Optimised geometry and textures | 04 | unit | open | |
+| AC-2.8 | Texture size fits viewing distance | 04 | unit | open | |
+| AC-2.9 | Dispose unused resources | 04 | e2e | open | |
+| AC-2.10 | No progressive leaks | 09 | e2e | open | |
+| AC-2.11 | Stable in intensive scenes | 09 | device | open | |
+| AC-2.12 | Initial load 5 s or less | 09 | e2e | open | |
+| AC-2.13 | No sustained severe drops | 09 | device | open | |
+
+### 3. Mechanics and physics
+
+| ID | Criterion | Phase | Proof type | Status | Proof |
+|---|---|---|---|---|---|
+| AC-3.1 | Movement responds to input | 05, 08 | e2e | open | |
+| AC-3.2 | Collision between players, objects, boundaries | 05, 08 | unit | open | |
+| AC-3.3 | Gravity, jumping, acceleration | 05, 08 | unit | open | |
+| AC-3.4 | Nothing passes through solids | 05, 08 | unit | open | |
+| AC-3.5 | Physics independent of frame rate | 05, 08 | unit | open | |
+| AC-3.6 | Win and lose conditions | 02 | unit | open | |
+| AC-3.7 | NPC behaviour follows its logic | 02 | unit | open | |
+| AC-3.8 | Collectibles and rewards | 02, 08 | unit | open | |
+| AC-3.9 | Menu, gameplay, pause, game over transitions | 03, 06 | unit, e2e | open | |
+
+### 4. Controls
+
+| ID | Criterion | Phase | Proof type | Status | Proof |
+|---|---|---|---|---|---|
+| AC-4.1 | Keyboard | 06 | e2e | open | |
+| AC-4.2 | Mouse camera and interaction | 06 | e2e | open | |
+| AC-4.3 | Touch | 06, 08 | e2e, device | open | |
+| AC-4.4 | No stuck input after focus loss | 06 | e2e | open | |
+| AC-4.5 | Shortcuts do not fight the browser | 06 | e2e | open | |
+| AC-4.6 | Responsive under heavy rendering | 09 | device | open | |
+| AC-4.7 | Configurable | 06 | e2e | open | |
+| AC-4.8 | Clear instructions | 06 | review | open | |
+
+### 5. Camera and animation
+
+| ID | Criterion | Phase | Proof type | Status | Proof |
+|---|---|---|---|---|---|
+| AC-5.1 | Smooth camera | 04 | review | open | |
+| AC-5.2 | Interpolated transitions | 04 | unit | open | |
+| AC-5.3 | Smooth player animation changes | 05 | review | open | |
+| AC-5.4 | AnimationMixer uses delta time | 05 | unit | open | |
+| AC-5.5 | No wrong overlaps | 05 | unit | open | |
+| AC-5.6 | Facing matches movement | 05 | unit | open | |
+| AC-5.7 | Camera stays out of geometry | 04 | unit | open | |
+| AC-5.8 | Animation in sync with game state | 05 | e2e | open | |
+
+### 6. Interface
+
+| ID | Criterion | Phase | Proof type | Status | Proof |
+|---|---|---|---|---|---|
+| AC-6.1 | Main menu | 06 | e2e | open | |
+| AC-6.2 | HUD shows what matters | 06 | e2e | open | |
+| AC-6.3 | Health, stamina, score, timer, objectives | 06 | e2e | open | |
+| AC-6.4 | Pause suspends gameplay | 06 | e2e | open | |
+| AC-6.5 | Correct results screens | 06 | e2e | open | |
+| AC-6.6 | Meaningful loading progress | 04 | e2e | open | |
+| AC-6.7 | Settings | 06 | e2e | open | |
+| AC-6.8 | Readable, not obstructing | 06 | e2e | open | |
+| AC-6.9 | UI does not trigger gameplay | 06 | e2e | open | |
+
+### 7. Audio
+
+| ID | Criterion | Phase | Proof type | Status | Proof |
+|---|---|---|---|---|---|
+| AC-7.1 | Music follows state | 07 | review | open | |
+| AC-7.2 | Effects at the right events | 07 | unit | open | |
+| AC-7.3 | Volume configurable | 07 | e2e | open | |
+| AC-7.4 | Autoplay rules respected | 07 | e2e | open | |
+| AC-7.5 | Suspends with the game | 07 | e2e | open | |
+| AC-7.6 | No uncontrolled overlap | 07 | unit | open | |
+
+### 8. Loading and assets
+
+| ID | Criterion | Phase | Proof type | Status | Proof |
+|---|---|---|---|---|---|
+| AC-8.1 | Loading does not block the app | 04 | e2e | open | |
+| AC-8.2 | GLTF/GLB loads correctly | 04 | unit | open | |
+| AC-8.3 | Material and texture references resolve | 04 | e2e | open | |
+| AC-8.4 | Progress reflects real status | 04 | unit | open | |
+| AC-8.5 | Failed requests handled | 04 | e2e | open | |
+| AC-8.6 | Compression where useful | 04 | unit | open | |
+| AC-8.7 | Caching | 01, 09 | e2e | open | |
+| AC-8.8 | Release unused assets | 04, 08 | e2e | open | |
+
+### 9. Compatibility
+
+| ID | Criterion | Phase | Proof type | Status | Proof |
+|---|---|---|---|---|---|
+| AC-9.1 | Chrome, Firefox, Edge, Safari | 09 | e2e, device | open | |
+| AC-9.2 | Detect WebGL | 04 | e2e | open | |
+| AC-9.3 | Fallback message | 04 | e2e | open | |
+| AC-9.4 | Resize updates renderer and camera | 04 | e2e | open | |
+| AC-9.5 | Pixel ratio managed | 04 | unit | open | |
+| AC-9.6 | Fullscreen | 06 | e2e | open | |
+| AC-9.7 | Orientation changes | 06 | e2e | open | |
+| AC-9.8 | Context loss and restore | 09 | e2e | open | |
+
+### 10. Security and stability
+
+| ID | Criterion | Phase | Proof type | Status | Proof |
+|---|---|---|---|---|---|
+| AC-10.1 | Assets from trusted sources | 01 | e2e | open | |
+| AC-10.2 | User input validated | 03 | unit | open | |
+| AC-10.3 | Server-side validation | 03 | unit | open | |
+| AC-10.4 | Client state is not authoritative | 03 | unit | open | |
+| AC-10.5 | WSS/HTTPS only | 03 | unit | open | |
+| AC-10.6 | Network failure does not crash rendering | 05 | e2e | open | |
+| AC-10.7 | Tab suspension and resumption | 05 | e2e | open | |
+| AC-10.8 | No critical errors or unhandled exceptions | 01 | e2e | open | |
+
+### 11. Testing
+
+| ID | Criterion | Phase | Proof type | Status | Proof |
+|---|---|---|---|---|---|
+| AC-11.1 | From first load to completion | 06 | e2e | open | |
+| AC-11.2 | All movement and interaction | 06 | e2e | open | |
+| AC-11.3 | Collision edge cases | 08 | unit | open | |
+| AC-11.4 | High object counts | 09 | device | open | |
+| AC-11.5 | 30-minute sessions | 09 | e2e | open | |
+| AC-11.6 | Resize and orientation | 09 | e2e | open | |
+| AC-11.7 | Context loss | 09 | e2e | open | |
+| AC-11.8 | Asset failures and network interruptions | 09 | e2e | open | |
+| AC-11.9 | Keyboard, mouse, touch | 09 | e2e | open | |
+| AC-11.10 | No critical bugs before release | 10 | review | open | |
+
+### 12. Definition of done
+
+| ID | Criterion | Phase | Proof type | Status | Proof |
+|---|---|---|---|---|---|
+| AC-12.1 | Core mechanics work | 10 | see spec | open | |
+| AC-12.2 | Visual standard met | 10 | see spec | open | |
+| AC-12.3 | Performance targets met | 10 | see spec | open | |
+| AC-12.4 | No progressive leaks | 10 | see spec | open | |
+| AC-12.5 | Controls work | 10 | see spec | open | |
+| AC-12.6 | Physics and collisions pass QA | 10 | see spec | open | |
+| AC-12.7 | Responsive behaviour | 10 | see spec | open | |
+| AC-12.8 | Browser compatibility | 10 | see spec | open | |
+| AC-12.9 | No critical or high bugs | 10 | see spec | open | |
+| AC-12.10 | Loading, pause, restart, victory, game over | 10 | see spec | open | |
