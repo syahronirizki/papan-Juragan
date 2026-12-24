@@ -21,6 +21,7 @@ No criterion of `spec/acceptance.md` may get worse. No new packages without aski
 | 1.0.1 | The camera turns to the side of your token. A build plugin with known weaknesses is gone | live since 2026-12-24 |
 | 1.0.2 | Nobody misses their turn: the screen stays on, the tab says when it is your turn, and there is a list of what happened | live since 2026-12-24 |
 | 1.0.3 | Everybody can see how they stand: net worth and tiles of every player, who leads, and when the last round begins | live since 2026-12-24 |
+| 1.0.4 | Better on a phone: everything fits when it lies down, a back swipe does not end the match, and amounts go quickly by thumb | proposed on 2026-12-25 |
 
 ### 1.0.1
 
@@ -83,6 +84,33 @@ Net worth comes from the function of the rules package that also makes the final
 
 **Done when** browser tests prove all three, in both languages and at the seven screen sizes for the new page; what it shows on the last turn equals the final ranking in whole matches; no panel covers the token (AC-6.8) and no tap on a player reaches the board (AC-6.9); and Roni has played a match with it.
 
+### 1.0.4
+
+Roni asked for a patch for people who play on a phone. Measured on 2026-12-25 on simulated phones, all 27 screens in Indonesian:
+
+| Phone | Visible beside the browser's bars | Screens with something wrong | Text with the highest bid in an auction |
+|---|---|---|---|
+| Four phones held upright | 360×732 to 390×844 | 0 | whole |
+| iPhone with a notch, lying down | 844×342 | 15 | 21 of 39 pixels |
+| iPhone SE, lying down | 667×325 | 1 | 4 of 39 |
+| Pixel 9, lying down | 756×308 | 2 | nothing |
+| Pixel 5, lying down | 802×293 | 4 | nothing |
+
+The tests so far begin at a height of 360. The sizes of the Pixels come from Playwright's list of devices, those of the iPhones were worked out from the screen, the bars and the notch.
+
+1. **Everything fits when the phone lies down.** Today "Bangun" and "Tukar" have their main button partly below the edge on the Pixels, an auction does not say who leads or with how much, and on an iPhone the panel lies over the buttons at the top.
+   - The test that goes through all screens gets these four sizes, with the notch, in both languages.
+   - Upright and on a computer nothing changes.
+2. **A back swipe does not end the match.** Today one swipe back leaves the game at once, also with a page open, and the board is turned by swiping too. Whoever then opens the game without the link of the room sees the plain menu. After 60 seconds a bot has the seat.
+   - Back closes what is open. In a match with nothing open it shows the menu of the match, where leaving is a choice. The same in the lobby and on the Plaza.
+   - The menu offers "Kembali ke ruangan ABCDE" as its first button for as long as this browser has a seat in that room.
+3. **Amounts go quickly by thumb.** One tap on + adds 10. In 1,688 auctions between bots the median final price was 250, which is 24 taps from the lowest bid, and a trade starts at 0. The other way is the keyboard, which covers most of a phone that lies down.
+   - Holding + or − goes on by itself, and faster after a moment. A single tap stays 10. On a keyboard the arrow keys work as before.
+
+The rules, the numbers and the server stay as they are.
+
+**Done when** the test of all screens passes at the new sizes in both languages; an auction shows the highest bid at each of them; browser tests prove what back does with a page open, in a match, in the lobby and on the Plaza, and that the menu leads back to the seat; holding is proved for bids and trades and never goes beyond the limits; and Roni has played on his iPhone lying down, with one swipe back in the middle. An Android phone has never been tried by a person: if a friend has one, one match on it.
+
 ## Later, or not at all
 
 | Item | Why it waits |
@@ -92,4 +120,7 @@ Net worth comes from the function of the rules package that also makes the final
 | Your own token stands on the name of its tile | The panel says the name. Moving the token would hide the price or a building instead |
 | Bots play faster | The wait is mostly watching what they do. Decide when somebody finds it long |
 | A tab that stays open during a release | Looked at on 2026-12-24: all 37 files of 1.0.1 still answered after the release of 1.0.2, also the four that 1.0.2 no longer has. Cloudflare keeps them for up to a week, without a promise. If one is missing, the page says so and offers to try again |
+| The phone buzzes when it is your turn | Looked at on 2026-12-25: works in Chrome on Android, not in Safari on the iPhone. Worth doing once somebody with an Android phone can say how it feels |
+| Tiles are small under a finger | With the whole board in view on a phone, half of the tiles are 26 pixels or smaller, the narrowest 16. Two fingers bring them closer, and the page of a player has them as large rows since 1.0.3. Arrows to the next tile on the deed would help further |
+| The phone gets warm | The board is drawn 60 times a second, also while nothing moves. How much battery that takes is not known: note the charge of a phone before and after a match |
 | "Buat ruangan" is slow at times | Not seen again since the fix. Look again if it returns |
