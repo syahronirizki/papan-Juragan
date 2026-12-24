@@ -45,7 +45,7 @@ Compressed sizes on 2026-12-23. The limits are 1.5 MB before the menu works and 
 
 ## The Plaza over a slow line
 
-Four browsers on one computer walk at the same time, each with 150 ms added in both directions (`e2e/plaza.spec.ts`, "four players see each other move without jumps or stalls …"). On 2026-12-24 no token moved more than 0.03 units farther between two pictures than its speed allows, and none stood still for longer than 118 ms, turning round included.
+Four browsers on one computer walk at the same time, each with 150 ms added in both directions (`e2e/plaza.spec.ts`, "four players see each other move without jumps or stalls …"). On 2026-12-24 no token moved more than 0.03 units farther between two pictures than twice the walking speed allows, which is how fast a late token may catch up, and none stood still for longer than 118 ms, turning round included.
 
 ## Quality levels
 
