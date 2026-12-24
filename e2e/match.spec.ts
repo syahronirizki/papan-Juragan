@@ -84,7 +84,8 @@ test('AC-5.8 every kind of event leaves the board as the server says, without a 
   await serve(page);
   for (const { start, batches } of matches) {
     await open(page, 'Roni', { speed: 40, path: '/r/ABCDE' });
-    await page.getByRole('button', { name: 'Masuk', exact: true }).click();
+    // From the second match on this player has been here before, and is let in without asking.
+    if (!(await page.locator('[data-key=main][aria-disabled]').isVisible())) await page.getByRole('button', { name: 'Masuk', exact: true }).click();
     const welcome: ServerMessage = { t: 'welcome', seat: ME, token: '0'.repeat(32), snapshot: snapshotOf(start) };
     const wrong = await page.evaluate(
       async ({ welcome, batches }) => {
