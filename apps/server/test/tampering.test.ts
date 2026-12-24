@@ -21,6 +21,10 @@ describe('a modified client', () => {
       { ...action, move: { type: 'offerTrade', to: 1, give: { cash: -500, tiles: [], passes: 0 }, get: { cash: 0, tiles: [], passes: 0 } } },
       { ...action, move: { type: 'offerTrade', to: 1, give: { cash: 0 }, get: null } },
       { t: 'snapshot', snapshot: { phase: 'results' } },
+      { t: 'plazaMove', at: { x: 0, y: 0, z: null, turn: 0 }, crates: [] },
+      { t: 'plazaMove', at: null, crates: [{ i: 5, x: 0, y: 0, z: 0, turn: [0, 0, 0, 1] }] },
+      // Not a direction: others would divide by its length.
+      { t: 'plazaMove', at: null, crates: [{ i: 0, x: 0, y: 0, z: 0, turn: [0, 0, 0, 0] }] },
       { t: 'hello', token: turn.token, name: 'Ani', piece: 'becak', host: true },
       [],
       null,

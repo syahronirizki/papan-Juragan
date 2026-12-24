@@ -38,8 +38,10 @@ export const poseSchema = z.strictObject({ ...place, turn: coordinate });
 export type Pose = z.infer<typeof poseSchema>;
 
 const part = z.number().min(-1.01).max(1.01);
+/** A quaternion. Others divide by its length, so it has to have one. */
+const turnSchema = z.tuple([part, part, part, part]).refine((parts) => Math.abs(Math.hypot(...parts) - 1) < 0.02);
 /** A crate that was pushed: the middle of it, and how it is turned. */
-export const crateSchema = z.strictObject({ i: z.int().min(0).max(PLAZA.crates - 1), ...place, turn: z.tuple([part, part, part, part]) });
+export const crateSchema = z.strictObject({ i: z.int().min(0).max(PLAZA.crates - 1), ...place, turn: turnSchema });
 export type Crate = z.infer<typeof crateSchema>;
 
 /** Where a crate is, and whose word that is. */
