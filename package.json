@@ -23,6 +23,7 @@
     "assets:check": "npm run assets:check -w @juragan/web"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@gltf-transform/core": "4.5.1",
     "@gltf-transform/extensions": "4.5.1",
     "@gltf-transform/functions": "4.5.1",
