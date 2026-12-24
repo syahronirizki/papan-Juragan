@@ -23,7 +23,16 @@ export const ACTIONS = Object.keys(DEFAULT_KEYS) as Action[];
 
 const share = (usual: number) => z.number().min(0).max(1).catch(usual);
 const key = (usual: string) => z.string().min(1).max(20).catch(usual);
-const keys = z.object(Object.fromEntries(ACTIONS.map((action) => [action, key(DEFAULT_KEYS[action])])) as Record<Action, ReturnType<typeof key>>);
+/** An action that is new since the player chose keys may find its own one taken. Then it gets one that nobody uses. */
+function untangle(keys: Keys): Keys {
+  for (const action of ACTIONS)
+    if (keys[action] === DEFAULT_KEYS[action] && ACTIONS.some((other) => other !== action && keys[other] === keys[action])) {
+      const taken = Object.values(keys);
+      keys = { ...keys, [action]: Object.values(DEFAULT_KEYS).find((key) => !taken.includes(key))! };
+    }
+  return keys;
+}
+const keys = z.object(Object.fromEntries(ACTIONS.map((action) => [action, key(DEFAULT_KEYS[action])])) as Record<Action, ReturnType<typeof key>>).transform(untangle);
 
 const schema = z.object({
   language: z.enum(['id', 'en']).catch('id'),

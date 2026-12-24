@@ -24,6 +24,13 @@ describe('AC-6.7 stored settings', () => {
 });
 
 describe('AC-4.7 choosing keys', () => {
+  it('gives an action that is new a free key when somebody uses its own for something else', () => {
+    const { keys } = parseSettings(JSON.stringify({ keys: { ...DEFAULT_KEYS, build: 'e', map: 'u', emote: undefined, mute: undefined } }));
+    expect(keys).toMatchObject({ build: 'e', map: 'u' }); // what was chosen stays
+    expect(new Set(Object.values(keys)).size).toBe(Object.keys(DEFAULT_KEYS).length);
+    expect([keys.emote, keys.mute].sort()).toEqual([DEFAULT_KEYS.build, DEFAULT_KEYS.map].sort());
+  });
+
   it('gives an action a new key', () => {
     expect(bind(DEFAULT_KEYS, 'build', 'x')).toEqual({ ...DEFAULT_KEYS, build: 'x' });
   });
