@@ -11,16 +11,24 @@ export interface Visit {
   since: number;
 }
 
+/** A crate that was pushed: until when it is somebody's, and where and when they last stood beside it. */
+interface Pushed extends CrateNews {
+  when: number;
+  left: { x: number; z: number; when: number };
+}
+
 /** What everyone on the square shares. */
 export interface Square {
   /** Only those that were pushed; the others are where they always start. */
-  crates: (CrateNews & { when: number })[];
+  crates: Pushed[];
   /** Which of the places have a coin. */
   coins: number[];
 }
 
 /** A slow line can hold messages back this long, in seconds, before the token counts as too fast. */
 const PATIENCE = 2;
+/** So many milliseconds after its player has run off a crate can still fall and roll. */
+const SETTLE = 2000;
 /** For rounding, and for a push from somebody else. */
 const LEEWAY = 1.15;
 
@@ -56,7 +64,7 @@ export function takeCoin({ coins }: Square, { x, y, z }: Pose, randomBelow: (lim
 
 /**
  * Keeps the crates that a token here can have pushed, and says where the others really are. Without a place nothing
- * counts. A crate that its player has let go of may still fall, so it only has to be near where it was. Each crate follows one player at a time: when two push the same
+ * counts. A crate that its player has let go of may still fall, so for a moment it only has to be near where that was. Each crate follows one player at a time: when two push the same
  * one, both work out for themselves where it goes, and it cannot be in two places.
  */
 export function push(square: Square, crates: readonly Crate[], token: Pose | null, by: string, now: number): { pushed: CrateNews[]; refused: CrateNews[] } {
@@ -65,8 +73,11 @@ export function push(square: Square, crates: readonly Crate[], token: Pose | nul
     const known = square.crates.find(({ i }) => i === crate.i);
     const isTheirs = known && known.by !== by && now - known.when < PLAZA.hold;
     const isNear = (place: { x: number; z: number }) => Math.hypot(crate.x - place.x, crate.z - place.z) <= PLAZA.arm;
-    if (token && !isTheirs && inPlaza(crate) && (isNear(token) || (known?.by === by && isNear(known)))) {
-      square.crates = [...square.crates.filter(({ i }) => i !== crate.i), { ...crate, by, when: now }];
+    const isBeside = token !== null && isNear(token);
+    const falls = token && known?.by === by && now - known.left.when < SETTLE && isNear(known.left) ? known : null;
+    if (!isTheirs && inPlaza(crate) && (isBeside || falls)) {
+      const { when, left } = isBeside || !falls ? { when: now, left: { x: crate.x, z: crate.z, when: now } } : falls;
+      square.crates = [...square.crates.filter(({ i }) => i !== crate.i), { ...crate, by, when, left }];
       pushed.push({ ...crate, by });
     } else refused.push(known ? newsOf(known) : atFirst(crate.i));
   }
@@ -78,4 +89,4 @@ function atFirst(i: number): CrateNews {
   return { i, x, y, z, turn: [0, 0, 0, 1], by: '' };
 }
 
-export const newsOf = ({ when: _, ...crate }: Square['crates'][number]): CrateNews => crate;
+export const newsOf = ({ when: _, left: __, ...crate }: Pushed): CrateNews => crate;

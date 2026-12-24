@@ -211,6 +211,10 @@ describe('the Plaza', () => {
     await budi.until('the crate on the ground', () => states(budi).some(({ crates }) => crates[0]?.y === 0.55));
     move(ani, { ...entrance(0), x: -2.1 }, [{ ...crate, x: 6 }]); // that was not a fall
     await ani.until('the truth', () => states(ani).some(({ crates }) => crates[0]?.x === -6.9));
+    // And nobody moves one from afar for as long as they like.
+    await new Promise((resolve) => setTimeout(resolve, 2100));
+    move(ani, { ...entrance(0), x: -2.1 }, [{ ...crate, y: 0.55, x: -7.2 }]);
+    await ani.until('the truth again', () => states(ani).filter(({ crates }) => crates[0]?.x === -6.9).length === 2);
   });
 
   it('lets one player at a time decide where a crate is', async () => {
