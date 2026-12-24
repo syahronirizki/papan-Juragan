@@ -107,7 +107,8 @@ test.describe('with fingers', () => {
     session.send('Input.dispatchTouchEvent', { type, touchPoints: fingers.map(([id, x, y]) => ({ id, x, y })) });
 
   for (const [width, height] of [[360, 640], [640, 360]] as const)
-    test(`AC-4.3 a thumb on the stick walks while another one jumps or looks around, at ${width}×${height}`, async ({ page }) => {
+    test(`AC-4.3 a thumb on the stick walks while another one jumps or looks around, at ${width}×${height}`, async ({ page, browserName }) => {
+      test.skip(browserName !== 'chromium', 'only Chromium lets a test use several fingers');
       await page.setViewportSize({ width, height });
       await enter(page, LOBBY);
       await stroll(page);

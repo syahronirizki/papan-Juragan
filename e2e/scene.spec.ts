@@ -29,7 +29,7 @@ test('the names on the near row can be seen from the table view', async ({ page 
   const ink = await page.evaluate(async (source) => {
     const image = Object.assign(new Image(), { src: source });
     await image.decode();
-    const context = new OffscreenCanvas(image.width, image.height).getContext('2d')!;
+    const context = Object.assign(document.createElement('canvas'), { width: image.width, height: image.height }).getContext('2d')!;
     context.drawImage(image, 0, 0);
     const { camera } = window.__juragan.stage;
     // The strip with the name on tiles 1 to 8, from left to right on the plate.
@@ -132,7 +132,7 @@ test.describe('in a small window', () => {
   });
 });
 
-test('AC-8.5 a file that will not load is tried three times, replaced by a plain shape, and can be asked for again', async ({ page, problems }) => {
+test('AC-8.5 a file that will not load is tried three times, replaced by a plain shape, and can be asked for again', async ({ page, problems, browserName }) => {
   let tries = 0;
   await page.route(/\/assets\/mal-.*\.glb$/, (route) => (tries++, route.abort()));
   await page.goto('/?quality=rendah');
@@ -144,7 +144,7 @@ test('AC-8.5 a file that will not load is tried three times, replaced by a plain
   await page.getByRole('button', { name: 'Coba lagi' }).click();
   await expect(page.getByRole('alert')).toBeHidden({ timeout: 30_000 });
   await shown(page);
-  expect(problems.splice(0)).toHaveLength(3); // the browser reports the three blocked requests, and nothing else
+  expect(problems.splice(0)).toHaveLength(browserName === 'chromium' ? 3 : 0); // Chromium reports the three blocked requests, and nothing else
 });
 
 test('AC-6.6 AC-8.1 the menu works while the board loads, and the progress is honest', async ({ page }) => {
@@ -233,7 +233,8 @@ test.describe('the camera stays where it was put', () => {
   });
 });
 
-test('AC-9.5 a window moved to a sharper screen is drawn sharper', async ({ page }) => {
+test('AC-9.5 a window moved to a sharper screen is drawn sharper', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'only Chromium lets a test change the screen');
   await page.goto('/?scene=none&quality=tinggi');
   await shown(page);
   const ratio = () => page.evaluate(() => window.__juragan.metrics().pixelRatio);
@@ -251,7 +252,7 @@ const colorOf = async (page: Page, clip: { x: number; y: number; width: number; 
   return page.evaluate(async (src) => {
     const image = Object.assign(new Image(), { src });
     await image.decode();
-    const context = new OffscreenCanvas(1, 1).getContext('2d')!;
+    const context = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d')!;
     context.imageSmoothingQuality = 'high';
     context.drawImage(image, 0, 0, 1, 1);
     return [...context.getImageData(0, 0, 1, 1).data.slice(0, 3)];

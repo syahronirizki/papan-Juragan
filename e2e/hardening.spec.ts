@@ -3,7 +3,7 @@ import { chooseMove, waitingFor, type PublicState } from '@juragan/engine';
 import type { CDPSession, Page } from '@playwright/test';
 import { utimes } from 'node:fs/promises';
 import './debug';
-import { enter, SEATS, snapshotOf } from './fake';
+import { enter, moment, SEATS, snapshotOf } from './fake';
 import { expect, test } from './fixtures';
 import { board, expected, onScreen, pair, press, settled } from './play';
 
@@ -280,3 +280,34 @@ test('a browser without Web Audio plays in silence', async ({ page }) => {
   await page.getByRole('button', { name: 'Keluar', exact: true }).click();
   await expect(page.getByLabel('Nama panggilan')).toBeVisible();
 });
+
+for (const [width, height] of [[360, 800], [768, 1024], [1366, 768], [1920, 1080], [2560, 1440]] as const)
+  test(`AC-1.8 at ${width}×${height} the whole board is in view, sharp, and beside the panels`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await enter(page, snapshotOf(moment(({ round, step }) => round === 12 && step.type === 'roll')), { query: 'debug&quality=tinggi' });
+    await settled(page);
+    // The key goes back and forth between the board and whoever is playing.
+    if (!(await page.evaluate(() => window.__juragan.stage.atTable))) await page.keyboard.press('m');
+    await page.waitForTimeout(1500);
+    expect(await page.evaluate(() => window.__juragan.stage.atTable)).toBe(true);
+    const covered = await page.evaluate(
+      (points) => points.flatMap(([x, y], tile) => (document.elementFromPoint(x!, y!)?.tagName === 'CANVAS' ? [] : [tile])),
+      await Promise.all(Array.from({ length: 36 }, (_, tile) => onScreen(page, tile).then(({ x, y }) => [x, y]))),
+    );
+    expect(covered).toEqual([]);
+    const cutOff = await page.locator('.hud .round, .hud button, .hud .player, .hud h2').evaluateAll((all) =>
+      all.flatMap((one) => {
+        const { left, top, right, bottom, width } = one.getBoundingClientRect();
+        return width > 0 && (left < 0 || top < 0 || right > innerWidth || bottom > innerHeight) ? [one.textContent] : [];
+      }),
+    );
+    expect(cutOff).toEqual([]);
+    const { drawn, ratio } = await page.evaluate(() => {
+      const { stage } = window.__juragan;
+      return { drawn: [stage.renderer.domElement.width, stage.renderer.domElement.height], ratio: stage.metrics.pixelRatio };
+    });
+    expect(drawn).toEqual([width * ratio, height * ratio]);
+    if (!process.env.PICTURES) return;
+    await page.locator('.debug').evaluate((panel) => panel.remove());
+    await page.screenshot({ path: `docs/screenshots/phase-09/${width}x${height}.png` });
+  });

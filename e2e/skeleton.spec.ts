@@ -103,7 +103,7 @@ test('AC-10.1 everything comes from our own host, and the browser blocks the res
       }),
   );
   expect(blocked).toBe('img-src');
-  await expect.poll(() => problems.join()).toContain('Content Security Policy');
+  await expect.poll(() => problems.join()).toMatch(/Content.Security.Policy/);
   problems.length = 0; // provoked on purpose
 });
 
