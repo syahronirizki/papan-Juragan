@@ -16,6 +16,9 @@ export type Piece = z.infer<typeof pieceSchema>;
 
 export const EMOTES = ['halo', 'mantap', 'aduh', 'ayo', 'wkwk', 'makasih'] as const;
 export const emoteSchema = z.enum(EMOTES);
+export type Emote = z.infer<typeof emoteSchema>;
+/** A player may send one in this many milliseconds. The server leaves out the others without a word. */
+export const EMOTE_GAP = 2000;
 
 /** 2 to 16 characters: letters, digits, spaces and a little punctuation. No invisible or direction-changing characters. */
 export const nicknameSchema = z

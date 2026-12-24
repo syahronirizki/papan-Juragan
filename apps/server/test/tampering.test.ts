@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:workers';
-import { CLOSE, isSameOrigin, MAX_MESSAGES_PER_SECOND, nicknameSchema, parseClientMessage } from '@juragan/protocol';
+import { CLOSE, EMOTE_GAP, isSameOrigin, MAX_MESSAGES_PER_SECOND, nicknameSchema, parseClientMessage } from '@juragan/protocol';
 import { describe, expect, it } from 'vitest';
 import { connect, join, newRoom, read, startMatch } from './client.ts';
 
@@ -90,6 +90,26 @@ describe('a modified client', () => {
     greedy.send(hello);
     expect(await greedy.closed).toBe(CLOSE.badMessage);
     expect((await read(room)).seats).toHaveLength(1);
+  });
+
+  it('cannot flood the others with emotes: one every two seconds for each player', async () => {
+    const { turn, other } = await startMatch();
+    const heard = () => other.log.flatMap((message) => (message.t === 'emote' ? [message.emote] : []));
+    for (let i = 0; i < 8; i++) turn.send({ t: 'emote', emote: 'wkwk' });
+    turn.send({ t: 'action', id: 'x', revision: 99, move: { type: 'roll' } }); // answered after everything before it
+    await turn.next('error');
+    other.send({ t: 'emote', emote: 'ayo' }); // somebody else is not held up
+    other.send({ t: 'action', id: 'y', revision: 99, move: { type: 'roll' } });
+    await other.next('error');
+    expect(heard()).toEqual(['wkwk', 'ayo']);
+
+    await new Promise((resolve) => setTimeout(resolve, EMOTE_GAP + 50));
+    turn.send({ t: 'emote', emote: 'halo' });
+    turn.send({ t: 'action', id: 'z', revision: 99, move: { type: 'roll' } });
+    await turn.next('error');
+    other.send({ t: 'action', id: 'w', revision: 99, move: { type: 'roll' } });
+    await other.next('error');
+    expect(heard()).toEqual(['wkwk', 'ayo', 'halo']);
   });
 
   it('is cut off above 20 messages per second', async () => {

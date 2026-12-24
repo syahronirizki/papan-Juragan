@@ -1,6 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 import { newTally } from '@juragan/engine';
-import { CLOSE, isSameOrigin, MAX_MESSAGES_PER_SECOND, parseClientMessage } from '@juragan/protocol';
+import { CLOSE, EMOTE_GAP, isSameOrigin, MAX_MESSAGES_PER_SECOND, parseClientMessage } from '@juragan/protocol';
 import type { ClientMessage } from '@juragan/protocol';
 import { finish, handle, join, newRoom, nextDeadline, snapshot, tick, updatePresence, work } from './room.ts';
 import type { Room, Work } from './room.ts';
@@ -19,6 +19,8 @@ interface Attachment {
 export class GameRoom extends DurableObject<Env> {
   /** Messages in the current second. Losing this on hibernation is harmless: a busy socket keeps the object awake. */
   private rates = new WeakMap<WebSocket, { since: number; count: number }>();
+  /** When each seat last sent an emote. Forgotten when the object sleeps, and nobody floods a sleeping room. */
+  private readonly emotes = new Map<string, number>();
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -66,6 +68,7 @@ export class GameRoom extends DurableObject<Env> {
     const w = this.open();
     const from = w?.room.seats.find(({ id }) => id === seat);
     if (!w || !from) return ws.close(CLOSE.roomNotFound, 'room not found');
+    if (message.t === 'emote' && this.isTooSoon(from.id)) return;
     handle(w, from, message);
     this.commit(w);
   }
@@ -179,6 +182,13 @@ export class GameRoom extends DurableObject<Env> {
   private openSeats(except?: WebSocket): Set<string> {
     const open = this.ctx.getWebSockets().filter((socket) => socket !== except && socket.readyState === WebSocket.OPEN);
     return new Set(open.map(seatOf).filter((seat) => seat !== undefined));
+  }
+
+  private isTooSoon(seat: string): boolean {
+    const now = Date.now();
+    if (now - (this.emotes.get(seat) ?? 0) < EMOTE_GAP) return true;
+    this.emotes.set(seat, now);
+    return false;
   }
 
   private isTooFast(ws: WebSocket): boolean {
