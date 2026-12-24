@@ -14,6 +14,7 @@ export const DEFAULT_KEYS = {
   emote: 'e',
   mute: 'u',
   history: 'r',
+  player: 'p',
   menu: 'Escape',
   next: 'ArrowLeft',
   previous: 'ArrowRight',

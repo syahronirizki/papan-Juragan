@@ -14,7 +14,9 @@ import { Amount, Band, Cash, Countdown, Key, Main, myself, nameOf, Notice, Pictu
 import { after, afterTrade, gains } from './preview';
 import { act, alone, lastCard, lastRoll, log, mySeat, playing, room, said, selected, send, unanswered } from './room';
 import { open } from './screen';
+import { showPlayer } from './screens';
 import { change, settings, type Action } from './settings';
+import { leader } from './standing';
 import { lookAround, lookBack, Trouble } from './table';
 
 // ---------------------------------------------------------------- The three tools
@@ -83,6 +85,8 @@ function Emotes() {
   );
 }
 
+const isLast = ({ round, cap }: PublicState): boolean => round === cap;
+
 function Top({ state, me }: { state: PublicState; me: Seat }) {
   const panel = usePanel<HTMLElement>();
   const roll = lastRoll.value;
@@ -90,7 +94,7 @@ function Top({ state, me }: { state: PublicState; me: Seat }) {
     <header class="top" ref={panel}>
       <button type="button" class="round" data-key="history" title={t('history')} aria-haspopup="dialog" onClick={() => open('history')}>
         <span>
-          <span>{t('round', { round: state.round, cap: state.cap })}</span>
+          <span>{t(isLast(state) ? 'lastRound' : 'round', { round: state.round, cap: state.cap })}</span>
           <span class={roll ? '' : 'spoken'}>
             {roll && `${t('dice')} `}
             <b data-testid="dice">{roll && `${roll[0]} + ${roll[1]}`}</b>
@@ -120,8 +124,9 @@ function Top({ state, me }: { state: PublicState; me: Seat }) {
 
 // ---------------------------------------------------------------- Players
 
-function Players({ state }: { state: PublicState }) {
+function Players({ state, me }: { state: PublicState; me: Seat }) {
   const panel = usePanel<HTMLUListElement>();
+  const first = leader(state);
   const active = state.step.type === 'over' ? -1 : state.turn;
   return (
     <ul class="players" ref={panel} aria-label={t('seats')}>
@@ -131,12 +136,21 @@ function Players({ state }: { state: PublicState }) {
         return (
           <li key={id} class={`plate player ${seat === active ? 'turn' : ''} ${out === null ? '' : 'out'}`} style={{ '--rim': PLAYER_COLORS[seat] }} aria-current={seat === active ? 'true' : undefined}>
             <Picture piece={piece} />
+            {seat === first && (
+              <svg class="leads" viewBox="0 0 24 20" aria-hidden="true">
+                <path d="M2 5.5l5.5 4.5L12 2l4.5 8L22 5.5 20 18H4z" />
+              </svg>
+            )}
             <div>
               <p class="name">{name}</p>
+              {seat === first && <p class="spoken">{t('leads')}</p>}
               <Cash amount={cash} />
               {note && <p class="note">{note}</p>}
             </div>
             {seat === active && <span class="tag">{t('turnTag')}</span>}
+            <button type="button" class="over" data-key={seat === me ? 'player' : undefined} aria-haspopup="dialog" onClick={() => showPlayer(seat)}>
+              <span class="spoken">{t('worthOf', { name })}</span>
+            </button>
           </li>
         );
       })}
@@ -239,7 +253,9 @@ function describe(state: PublicState, me: Seat): Now {
       if (step.type === 'freeBuild') return { title: t('freeBuildTitle'), lines: [t('freeBuildText')] };
       if (step.type === 'roll' && player!.jam > 0) return { title: t('jamTitle'), lines: [t(player!.jam > 1 ? 'jammed2' : 'jammed1', { cost: money(RULES.jamFee) })] };
       if (step.type === 'roll' && player!.flight) return { title: t('flightTitle'), lines: [t('flightText')] };
-      return { title: t('yourTurn'), lines: [...latest(state), ...(step.type === 'roll' && state.doubles > 0 ? [t('rollAgain')] : [])] };
+      if (step.type === 'roll' && state.doubles > 0) return { title: t('yourTurn'), lines: [...latest(state), t('rollAgain')] };
+      // Instead of what happened before: a phone has no room for both, and the list has the rest.
+      return { title: t('yourTurn'), lines: step.type === 'roll' && isLast(state) ? [t('lastRoundText')] : latest(state) };
     }
   }
 }
@@ -515,7 +531,7 @@ export function Hud({ state }: { state: PublicState }) {
     <main class={`hud ${tile === null ? '' : 'reading'}`}>
       <h1 class="spoken">Juragan</h1>
       <Top state={state} me={me} />
-      <Players state={state} />
+      <Players state={state} me={me} />
       <div class="messages">
         <Trouble />
         <Notice />

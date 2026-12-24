@@ -187,6 +187,20 @@ const id = {
   earlier: 'Sebelumnya',
   noHistory: 'Belum ada apa-apa sejak halaman ini dibuka.',
 
+  // ---- How the players stand
+  lastRound: 'Putaran terakhir',
+  lastRoundText: 'Putaran terakhir. Setelah ini yang paling kaya menang: uang, harga petak dan bangunan dihitung.',
+  leads: 'memimpin',
+  worthOf: 'Kekayaan {name}',
+  doPlayer: 'Kekayaan pemain',
+  place: 'Urutan {n} dari {of}',
+  outOf: '{n} dari {of}',
+  complete: 'lengkap',
+  transport: 'Transportasi',
+  inPawn: 'digadaikan',
+  rentNow: 'sewa {cost}',
+  noOwned: 'Belum punya petak.',
+
   // ---- Hints in the first match
   gotIt: 'Mengerti',
   hintRoll: 'Tombol besar selalu langkah berikutnya. Seret papan untuk melihat sekeliling, pilih petak untuk membaca kartunya.',
@@ -315,7 +329,7 @@ const id = {
   // ---- How to play
   help: 'Cara main',
   helpGoal: 'Tujuan',
-  helpGoalText: 'Jadi yang paling kaya saat putaran terakhir selesai, atau jadi satu-satunya yang belum bangkrut. Kekayaan adalah uang, harga petak dan bangunanmu.',
+  helpGoalText: 'Jadi yang paling kaya saat putaran terakhir selesai, atau jadi satu-satunya yang belum bangkrut. Kekayaan adalah uang, harga petak dan bangunanmu. Ketuk seorang pemain untuk melihat kekayaannya.',
   helpTurn: 'Giliranmu',
   helpTurnText: 'Lempar dua dadu dan maju. Dadu kembar berarti melempar lagi, tapi tiga kali berturut-turut membawamu ke Macet. Lewat Gajian memberi {salary}.',
   helpBuy: 'Membeli',
@@ -552,6 +566,19 @@ const en: Record<TextKey, string> = {
   earlier: 'Before that',
   noHistory: 'Nothing yet since this page was opened.',
 
+  lastRound: 'Last round',
+  lastRoundText: 'Last round. After it the richest wins: cash, the price of tiles and buildings all count.',
+  leads: 'in the lead',
+  worthOf: 'Net worth of {name}',
+  doPlayer: 'Net worth of a player',
+  place: 'Place {n} of {of}',
+  outOf: '{n} of {of}',
+  complete: 'complete',
+  transport: 'Transport',
+  inPawn: 'mortgaged',
+  rentNow: 'rent {cost}',
+  noOwned: 'No tiles yet.',
+
   gotIt: 'Got it',
   hintRoll: 'The big button is always the next step. Drag the board to look around, pick a tile to read its card.',
   hintBuy: 'If you do not buy it, this tile is auctioned and everybody may bid.',
@@ -672,7 +699,7 @@ const en: Record<TextKey, string> = {
 
   help: 'How to play',
   helpGoal: 'Goal',
-  helpGoalText: 'Be the richest when the last round ends, or the only one who is not bankrupt. Your worth is your cash, the price of your tiles and your buildings.',
+  helpGoalText: 'Be the richest when the last round ends, or the only one who is not bankrupt. Your worth is your cash, the price of your tiles and your buildings. Tap a player to see theirs.',
   helpTurn: 'Your turn',
   helpTurnText: 'Roll two dice and move on. Doubles mean another roll, but three in a row take you to the Jam. Passing Payday gives {salary}.',
   helpBuy: 'Buying',

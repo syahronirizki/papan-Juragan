@@ -15,6 +15,7 @@ const MOMENTS: Record<string, PublicState> = Object.fromEntries(
     jam: (s: PublicState, me: number) => mine(s, me) && s.step.type === 'roll' && s.players[me]!.jam > 0 && can(s, me, 'build'),
     debt: (s: PublicState, me: number) => can(s, me, 'settleDebt'),
     flight: (s: PublicState, me: number) => mine(s, me) && can(s, me, 'fly'),
+    last: (s: PublicState, me: number) => mine(s, me) && s.step.type === 'roll' && s.round === s.cap && s.doubles === 0 && !s.players[me]!.jam && !s.players[me]!.flight,
     others: (s: PublicState, me: number) => !mine(s, me) && s.step.type === 'roll' && s.round >= 9 && s.players.some(({ out }) => out !== null),
   }).map(([name, fits]) => [name, publicView(moment(fits))]),
 );
@@ -67,6 +68,7 @@ export const SHOTS: Record<string, Shot> = {
   debt: { snapshot: playing('debt') },
   flight: { snapshot: playing('flight') },
   others: { snapshot: playing('others') },
+  last: { snapshot: playing('last') },
   emotes: {
     snapshot: playing('roll'),
     then: async (page) => {
@@ -96,6 +98,8 @@ export const SHOTS: Record<string, Shot> = {
       await page.locator('.round').click();
     },
   },
+  // Nobody owns more tiles than whoever leads here.
+  player: { snapshot: playing('last'), then: (page) => page.locator('.players li').filter({ has: page.locator('.leads') }).getByRole('button').click() },
   results: { snapshot: ending(3) },
 };
 

@@ -66,31 +66,40 @@ for (const name of Object.keys(SHOTS))
     await check('en', false, [1366, 768], [360, 800]);
   });
 
-test('AC-4.3 AC-6.8 the list of what happened fits every screen, in both languages', async ({ newPlayer }) => {
-  test.setTimeout(90_000);
-  for (const language of ['id', 'en'] as const) {
-    const page = await newPlayer({ viewport: { width: 360, height: 640 }, hasTouch: true, isMobile: true });
-    await visit(page, 'history', { language });
-    const list = page.getByTestId('history');
-    for (const [width, height] of [[360, 640], [640, 360], [360, 800], [800, 360], [768, 1024], [1366, 768], [1920, 1080]] as const) {
-      await page.setViewportSize({ width, height });
-      const where = `${width}×${height} ${language}`;
-      await expect.poll(() => flaws(page, true), where).toEqual([]);
-      const box = (await list.boundingBox())!;
-      expect(box.y >= 0 && box.y + box.height <= height, where).toBe(true);
-      await expect(list.getByRole('button'), where).toBeInViewport({ ratio: 1 }); // the only one, and the way back
-      expect(await list.locator('.say').evaluate((element) => element.clientHeight), `room to read at ${where}`).toBeGreaterThan(150);
+for (const name of ['history', 'player'])
+  test(`AC-4.3 AC-6.8 the page "${name}" fits every screen, in both languages`, async ({ newPlayer }) => {
+    test.setTimeout(90_000);
+    for (const language of ['id', 'en'] as const) {
+      const page = await newPlayer({ viewport: { width: 360, height: 640 }, hasTouch: true, isMobile: true });
+      await visit(page, name, { language });
+      const list = page.getByTestId(name);
+      for (const [width, height] of [[360, 640], [640, 360], [360, 800], [800, 360], [768, 1024], [1366, 768], [1920, 1080]] as const) {
+        await page.setViewportSize({ width, height });
+        const where = `${width}×${height} ${language}`;
+        await expect.poll(() => flaws(page, true), where).toEqual([]);
+        const box = (await list.boundingBox())!;
+        expect(box.y >= 0 && box.y + box.height <= height, where).toBe(true);
+        await expect(list.getByRole('button').last(), where).toBeInViewport({ ratio: 1 }); // the way back
+        expect(await list.locator('.say').evaluate((element) => element.clientHeight), `room to read at ${where}`).toBeGreaterThan(150);
+      }
+      await page.context().close();
     }
-    await page.context().close();
-  }
+  });
+
+test('a phone lying down has room for tiles on the page of a player', async ({ newPlayer }) => {
+  const page = await newPlayer({ viewport: { width: 640, height: 360 }, hasTouch: true, isMobile: true });
+  await visit(page, 'player');
+  const sheet = page.getByTestId('player');
+  await expect(sheet.getByRole('listitem').first()).toBeInViewport({ ratio: 1 }); // whole, without scrolling
+  expect((await sheet.locator('.people').boundingBox())!.height).toBeLessThan(56);
 });
 
 test('AC-6.8 the round at the top stays on one line on every phone', async ({ newPlayer }) => {
-  const last = { ...publicView(moment(({ step }) => step.type === 'roll', 'normal')), round: 20, cap: 20 };
+  const last = { ...publicView(moment(({ step }) => step.type === 'roll', 'normal')), round: 19, cap: 20 };
   const page = await newPlayer({ viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true });
   await enter(page, snapshotOf(last, { mode: 'normal' }));
   const lines = page.locator('.round > span > span').first();
-  await expect(lines).toHaveText('Putaran 20 dari 20');
+  await expect(lines).toHaveText('Putaran 19 dari 20');
   for (const width of [360, 375, 384, 390, 402, 412, 430, 440, 450]) {
     await page.setViewportSize({ width, height: 740 });
     const { rows, inside, tools } = await lines.evaluate((element) => {

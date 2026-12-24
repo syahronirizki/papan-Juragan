@@ -4,7 +4,7 @@ import { signal } from '@preact/signals';
 export const SCREENS = ['menu', 'join', 'lobby', 'plaza', 'match', 'results'] as const;
 export type Screen = (typeof SCREENS)[number];
 /** Opens on top of a screen, one on top of the other. */
-export const SHEETS = ['settings', 'controls', 'help', 'pause', 'property', 'trade', 'history'] as const;
+export const SHEETS = ['settings', 'controls', 'help', 'pause', 'property', 'trade', 'history', 'player'] as const;
 export type Sheet = (typeof SHEETS)[number];
 
 const NEXT: Record<Screen, readonly Screen[]> = {

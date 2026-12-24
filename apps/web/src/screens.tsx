@@ -1,18 +1,20 @@
 // Everything before and after a match, and the pages that can be opened from anywhere.
-import { RULES, worthOf, type PublicState, type Seat } from '@juragan/engine';
+import { netWorth, REGIONS, rentFor, RULES, TILES, worthOf, type PublicState, type Seat } from '@juragan/engine';
 import { MAX_SEATS, PIECES } from '@juragan/protocol';
+import { signal } from '@preact/signals';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { PLAYER_COLORS } from './colors';
+import { PLAYER_COLORS, tileColor } from './colors';
 import { money, t, type TextKey } from './i18n';
 import { byTurn, earned, sentence } from './news';
 import { usePanel } from './panels';
-import { BackButton, keyName, Main, myself, nameOf, Notice, Picture, seatInfo, Sheet, tileName } from './parts';
-import { alone, called, choosePiece, createRoom, enterPlaza, giveUp, joinRoom, leave, log, mySeat, nickname, practise, problem, purses, room, roomCode, send, status } from './room';
+import { BackButton, BackToMatch, keyName, Main, myself, nameOf, Notice, Picture, seatInfo, Sheet, tileName } from './parts';
+import { alone, choosePiece, createRoom, enterPlaza, giveUp, joinRoom, leave, log, mySeat, nickname, practise, problem, purses, room, roomCode, selected, send, status } from './room';
 import { close, go, open } from './screen';
 import { ACTIONS, bind, change, DEFAULT_KEYS, settings, type Action, type Settings } from './settings';
 import { hear } from './speaker';
-import { sight, Trouble } from './table';
+import { holdings, placeOf } from './standing';
+import { lookAt, sight, Trouble } from './table';
 
 /** A plate beside the board. The keyboard and a screen reader start at its title, except on the very first one. */
 let first = true;
@@ -294,7 +296,7 @@ export function HistorySheet({ state }: { state: PublicState }) {
   const turns = byTurn(log.value);
   return (
     <Sheet title={t('history')} name="history" timed>
-      <div class="say history" tabIndex={0} role="region" aria-label={t('history')}>
+      <div class="say grouped history" tabIndex={0} role="region" aria-label={t('history')}>
         {turns.length === 0 && <p>{t('noHistory')}</p>}
         {turns.map(({ id, start, entries }, i) => {
           const seat = start?.seat ?? (i === 0 ? state.turn : null);
@@ -323,7 +325,82 @@ export function HistorySheet({ state }: { state: PublicState }) {
           );
         })}
       </div>
-      {called.value ? <Main timed onPress={close}>{`${t('yourTurn')}!`}</Main> : <BackButton>{t('close')}</BackButton>}
+      <BackToMatch />
+    </Sheet>
+  );
+}
+
+// ---------------------------------------------------------------- How a player stands
+
+const looked = signal<Seat>(0);
+
+export function showPlayer(seat: Seat): void {
+  looked.value = seat;
+  open('player');
+}
+
+/** What somebody is worth, and what they own. The results count in the same way. */
+export function PlayerSheet({ state }: { state: PublicState }) {
+  const seat = looked.value;
+  const { out, passes } = state.players[seat]!;
+  const { cash, land, buildings } = worthOf(state, seat);
+  const title = t('worthOf', { name: nameOf(state, seat) });
+  const owned = holdings(state, seat);
+  const showTile = (tile: number) => {
+    close();
+    selected.value = tile;
+    lookAt(tile);
+  };
+  return (
+    <Sheet title={title} name="player" timed>
+      <fieldset class="tabs people">
+        <legend class="spoken">{t('seats')}</legend>
+        {state.players.map(({ id }, one) => (
+          <label key={id}>
+            <input type="radio" name="player" value={one} checked={one === seat} onChange={() => (looked.value = one)} />
+            <Picture piece={seatInfo(state, one).piece} />
+            <span class="who">
+              <span class="name">{nameOf(state, one)}</span>
+              <small>{money(netWorth(state, one))}</small>
+            </span>
+          </label>
+        ))}
+      </fieldset>
+      <div class="say grouped" tabIndex={0} role="region" aria-label={title}>
+        <div class="result standing">
+          <p>
+            <b data-testid="worth">{money(cash + land + buildings)}</b>
+            <span>{out === null ? t('place', { n: placeOf(state, seat), of: state.players.length }) : t('bankrupt')}</span>
+          </p>
+          <p>{[t('worthCash', { cost: money(cash) }), t('worthLand', { cost: money(land) }), t('worthBuildings', { cost: money(buildings) })].join(', ')}</p>
+          {passes.length > 0 && <p>{t('passCount', { n: passes.length })}</p>}
+        </div>
+        {owned.length === 0 && <p>{t('noOwned')}</p>}
+        {owned.map(({ region, tiles, of }) => (
+          <section key={region}>
+            <h3>
+              {region === null ? t('transport') : REGIONS[region]!.name}
+              <small>{tiles.length === of ? t('complete') : t('outOf', { n: tiles.length, of })}</small>
+            </h3>
+            <ul class="tiles">
+              {tiles.map((tile) => {
+                const { level, mortgaged } = state.tiles[tile]!;
+                return (
+                  <li key={tile}>
+                    <button type="button" class="choice" style={{ '--region': tileColor(tile) }} onClick={() => showTile(tile)}>
+                      <span>
+                        <b>{TILES[tile]!.name}</b> {level > 0 && <small>{t(`level${level}` as TextKey)}</small>}
+                      </span>
+                      <small>{mortgaged ? t('inPawn') : t('rentNow', { cost: money(rentFor(state, tile)) })}</small>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ))}
+      </div>
+      <BackToMatch />
     </Sheet>
   );
 }
@@ -445,6 +522,7 @@ const DOES: Record<Action, TextKey> = {
   emote: 'doEmote',
   mute: 'doMute',
   history: 'history',
+  player: 'doPlayer',
   menu: 'doMenu',
   next: 'doNext',
   previous: 'doPrevious',

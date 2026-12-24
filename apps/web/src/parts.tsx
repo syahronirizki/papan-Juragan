@@ -4,7 +4,7 @@ import type { Piece, SeatInfo } from '@juragan/protocol';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { money, t } from './i18n';
-import { allowed, deadline, mySeat, problem, room, status } from './room';
+import { allowed, called, deadline, mySeat, problem, room, status } from './room';
 import { PATTERNS, REGIONS as REGION_IDS, type Region } from './scene/layout';
 import { close } from './screen';
 import { calm, settings, type Action } from './settings';
@@ -218,6 +218,9 @@ export const BackButton = ({ children = t('back') }: { children?: ComponentChild
     {children}
   </button>
 );
+
+/** The way back from a page that was only to read. When the match waits for the player, it says so. */
+export const BackToMatch = () => (called.value ? <Main timed onPress={close}>{`${t('yourTurn')}!`}</Main> : <BackButton>{t('close')}</BackButton>);
 
 // ---------------------------------------------------------------- Messages
 
