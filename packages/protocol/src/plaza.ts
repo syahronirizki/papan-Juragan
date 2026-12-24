@@ -13,6 +13,8 @@ export const PLAZA = {
   /** How many crates there are, and how far from a token one can still be that it pushes. */
   crates: 5,
   arm: 4,
+  /** So many milliseconds after somebody pushed a crate it is still theirs, and nobody else's word about it counts. */
+  hold: 300,
   /** How many coins lie around at a time, and how close a token has to come to take one. */
   coins: 5,
   reach: 0.9,
@@ -39,6 +41,10 @@ const part = z.number().min(-1.01).max(1.01);
 /** A crate that was pushed: the middle of it, and how it is turned. */
 export const crateSchema = z.strictObject({ i: z.int().min(0).max(PLAZA.crates - 1), ...place, turn: z.tuple([part, part, part, part]) });
 export type Crate = z.infer<typeof crateSchema>;
+
+/** Where a crate is, and whose word that is. */
+export const crateNewsSchema = crateSchema.extend({ by: z.string() });
+export type CrateNews = z.infer<typeof crateNewsSchema>;
 
 /** Whether something can be there at all. */
 export const inPlaza = ({ x, y, z }: { x: number; y: number; z: number }): boolean =>

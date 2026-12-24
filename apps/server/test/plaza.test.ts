@@ -157,12 +157,30 @@ describe('the Plaza', () => {
     await settled(budi);
     const crate: Crate = { i: 2, x: -4, y: 0.55, z: 8, turn: [0, 0.6, 0, 0.8] };
     move(ani, { ...entrance(0), x: -3.2 }, [crate]);
-    // The one who pushed it hears it as well: when two push the same crate, the server's order counts for both.
-    for (const player of [ani, budi]) await player.until('the crate', () => states(player).some(({ crates }) => crates.length > 0));
+    await budi.until('the crate', () => states(budi).some(({ crates }) => crates.length > 0));
+    expect(states(budi).at(-1)!.crates).toEqual([{ ...crate, by: ani.seat }]);
     move(ani, { ...entrance(0), x: -3.1 }, [{ ...crate, i: 1, x: 9 }, { ...crate, i: 3, z: 12.4 }]); // out of reach, and outside
     move(citra, entrance(2));
     await citra.until('the square', () => states(citra).length > 0);
-    expect(states(citra)[0]!.crates).toEqual([crate]);
+    expect(states(citra)[0]!.crates).toEqual([{ ...crate, by: ani.seat }]);
+    expect(states(ani).flatMap(({ crates }) => crates)).toEqual([]); // who pushed it knows
+  });
+
+  it('lets one player at a time decide where a crate is', async () => {
+    const { ani, budi } = await three();
+    move(ani, entrance(0));
+    move(budi, entrance(1));
+    await settled(budi);
+    const crate: Crate = { i: 2, x: -2, y: 0.55, z: 8, turn: [0, 0, 0, 1] };
+    move(ani, entrance(0), [crate]);
+    move(budi, entrance(1), [{ ...crate, z: 9 }]);
+    await budi.until('the truth', () => states(budi).filter(({ crates }) => crates.length > 0).length === 2);
+    expect(states(budi).slice(-2).map(({ crates }) => crates)).toEqual([[{ ...crate, by: ani.seat }], [{ ...crate, by: ani.seat }]]);
+    // A moment after Ani has let go of it, it is Budi's.
+    await new Promise((resolve) => setTimeout(resolve, PLAZA.hold + 50));
+    move(budi, entrance(1), [{ ...crate, z: 9 }]);
+    await ani.until('the crate', () => states(ani).some(({ crates }) => crates.length > 0));
+    expect(states(ani).at(-1)!.crates).toEqual([{ ...crate, z: 9, by: budi.seat }]);
   });
 
   it('remembers the square while the room sleeps', async () => {
@@ -178,7 +196,7 @@ describe('the Plaza', () => {
     await citra.until('the square', () => states(citra).some(({ coins }) => coins !== null));
     const { tokens, crates, purses } = states(citra).findLast(({ coins }) => coins !== null)!;
     expect(tokens.sort((a, b) => a.seat.localeCompare(b.seat))).toEqual([{ seat: ani.seat, at: spot(0) }, { seat: budi.seat, at: entrance(1) }]);
-    expect(crates).toEqual([{ ...crate, z: 5 }]);
+    expect(crates).toEqual([{ ...crate, z: 5, by: ani.seat }]);
     expect(purses).toEqual([{ seat: ani.seat, coins: 1 }]);
   });
 

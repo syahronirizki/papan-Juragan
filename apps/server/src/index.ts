@@ -2,7 +2,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { newTally } from '@juragan/engine';
 import { CLOSE, EMOTE_GAP, isSameOrigin, MAX_MESSAGES_PER_SECOND, parseClientMessage, randomBelow } from '@juragan/protocol';
 import type { ClientMessage, ServerMessage } from '@juragan/protocol';
-import { enter, goTo, newSquare, push, takeCoin } from './plaza.ts';
+import { enter, goTo, newsOf, newSquare, push, takeCoin } from './plaza.ts';
 import type { Square, Visit } from './plaza.ts';
 import { finish, handle, join, newRoom, nextDeadline, snapshot, tick, updatePresence, work } from './room.ts';
 import type { Room, Work } from './room.ts';
@@ -103,7 +103,7 @@ export class GameRoom extends DurableObject<Env> {
     const visit = (me.visit ??= enter(this.load()!.seats.findIndex(({ id }) => id === me.seat), now));
     const square = (me.square ??= everyone.find(({ is }) => is.square)?.is.square ?? newSquare());
     const there = goTo(visit, at, now);
-    const pushed = there ? push(square, crates, visit.at) : [];
+    const { pushed, refused } = push(square, there ? crates : [], visit.at, me.seat, now);
     const found = there && takeCoin(square, visit.at, randomBelow);
     if (found) me.coins++;
     if (pushed.length > 0 || found) for (const { socket, is } of everyone) keep(socket, { ...is, square });
@@ -113,9 +113,9 @@ export class GameRoom extends DurableObject<Env> {
     const mine = { seat: me.seat, at: visit.at };
     if (first) {
       const tokens = others.map(({ is }) => ({ seat: is.seat, at: is.visit!.at }));
-      tellPlaza([ws], { tokens: there ? tokens : [...tokens, mine], crates: square.crates, coins: square.coins, purses: pursesOf(everyone) });
-    } else if (!there || pushed.length > 0 || found) {
-      tellPlaza([ws], { tokens: there ? [] : [mine], crates: pushed, coins: found ? square.coins : null, purses });
+      tellPlaza([ws], { tokens: there ? tokens : [...tokens, mine], crates: square.crates.map(newsOf), coins: square.coins, purses: pursesOf(everyone) });
+    } else if (!there || refused.length > 0 || found) {
+      tellPlaza([ws], { tokens: there ? [] : [mine], crates: refused, coins: found ? square.coins : null, purses });
     }
     if (there || first) tellPlaza(others.map(({ socket }) => socket), { tokens: [mine], crates: pushed, coins: found ? square.coins : null, purses });
     // The count is shown in the lobby as well.

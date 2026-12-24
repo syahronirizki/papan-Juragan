@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { eventSchema, highlightsSchema, matchSchema, modeSchema, moveSchema } from './match.ts';
-import { crateSchema, PLAZA, poseSchema } from './plaza.ts';
+import { crateNewsSchema, crateSchema, PLAZA, poseSchema } from './plaza.ts';
 
 export * from './plaza.ts';
 
@@ -125,7 +125,8 @@ const serverMessageSchema = z.discriminatedUnion('t', [
     t: z.literal('plazaState'),
     /** Whoever moved or left. The own token is among them only when the server put it back. */
     tokens: z.array(z.object({ seat: seatIdSchema, at: poseSchema.nullable() })),
-    crates: z.array(crateSchema),
+    /** Crates that others pushed. A player who pushed one that is not theirs right now is told where it really is. */
+    crates: z.array(crateNewsSchema),
     /** Which of the places have a coin; null when nothing changed. */
     coins: z.array(z.int()).nullable(),
     /** How many coins a player has taken. */

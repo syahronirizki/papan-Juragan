@@ -1,7 +1,7 @@
 // The rules of the Plaza. No storage, sockets or clock in here: index.ts keeps what these functions return with the
 // sockets, so that nothing is written down and the square is still there after the object has slept.
 import { COIN_SPOTS, ENTRANCES, inPlaza, PLAZA } from '@juragan/protocol';
-import type { Crate, Pose } from '@juragan/protocol';
+import type { Crate, CrateNews, Pose } from '@juragan/protocol';
 
 /** One player on the square. */
 export interface Visit {
@@ -14,7 +14,7 @@ export interface Visit {
 /** What everyone on the square shares. */
 export interface Square {
   /** Only those that were pushed; the others are where they always start. */
-  crates: Crate[];
+  crates: (CrateNews & { when: number })[];
   /** Which of the places have a coin. */
   coins: number[];
 }
@@ -54,9 +54,21 @@ export function takeCoin({ coins }: Square, { x, y, z }: Pose, randomBelow: (lim
   return true;
 }
 
-/** Keeps the crates that a token here can have pushed. Returns those. */
-export function push(square: Square, crates: readonly Crate[], { x, z }: Pose): Crate[] {
-  const pushed = crates.filter((crate) => inPlaza(crate) && Math.hypot(crate.x - x, crate.z - z) <= PLAZA.arm);
-  if (pushed.length > 0) square.crates = [...square.crates.filter(({ i }) => pushed.every((crate) => crate.i !== i)), ...pushed];
-  return pushed;
+/**
+ * Keeps the crates that a token here can have pushed. Each crate follows one player at a time: when two push the same
+ * one, both work out for themselves where it goes, and it cannot be in two places.
+ */
+export function push(square: Square, crates: readonly Crate[], { x, z }: Pose, by: string, now: number): { pushed: CrateNews[]; refused: CrateNews[] } {
+  const [pushed, refused]: [CrateNews[], CrateNews[]] = [[], []];
+  for (const crate of crates) {
+    const known = square.crates.find(({ i }) => i === crate.i);
+    const isTheirs = known && known.by !== by && now - known.when < PLAZA.hold;
+    if (!isTheirs && inPlaza(crate) && Math.hypot(crate.x - x, crate.z - z) <= PLAZA.arm) {
+      square.crates = [...square.crates.filter(({ i }) => i !== crate.i), { ...crate, by, when: now }];
+      pushed.push({ ...crate, by });
+    } else if (known) refused.push(newsOf(known));
+  }
+  return { pushed, refused };
 }
+
+export const newsOf = ({ when: _, ...crate }: Square['crates'][number]): CrateNews => crate;
