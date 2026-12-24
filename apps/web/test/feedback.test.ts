@@ -1,6 +1,7 @@
 import { createMatch, reduce, chooseMove, waitingFor, TILES, type MatchState } from '@juragan/engine';
 import { PerspectiveCamera } from 'three';
 import { describe, expect, test } from 'vitest';
+import { seeded } from '../../../packages/engine/test/helpers';
 import { CameraRig, tableView } from '../src/scene/camera.ts';
 import { daytime, NIGHT } from '../src/scene/daytime.ts';
 import { knocksOf, secondsOf, tumble } from '../src/scene/dice.ts';
@@ -56,11 +57,12 @@ describe('time of day', () => {
 });
 
 test('the dice are heard when they hit the tray, softer every time', () => {
-  for (let i = 0; i < 20; i++) {
-    const thrown = tumble();
+  const rolls = seeded(1);
+  for (let i = 0; i < 100; i++) {
+    const thrown = tumble(() => rolls(1000) / 1000);
     const knocks = knocksOf(thrown);
     expect(knocks.length).toBeGreaterThanOrEqual(4);
-    expect(knocks.length).toBeLessThanOrEqual(14);
+    expect(knocks.length).toBeLessThanOrEqual(16); // the most in 50,000 throws; one in 120 has more than 14
     knocks.forEach(({ at, loudness }, n) => {
       expect(at).toBeGreaterThanOrEqual(n ? knocks[n - 1]!.at : 0);
       expect(at).toBeLessThanOrEqual(secondsOf(thrown));
