@@ -11,10 +11,10 @@ A row is `passed` only when its Proof column names a test, a measured number or 
 | 00 Tooling | done | 2026-12-23 | No acceptance IDs in this phase. Tool choices are in `docs/TOOLING.md` |
 | 01 Walking skeleton, live on pages.dev | done | 2026-12-23 | Live at https://papan-juragan.pages.dev. Typecheck, 7 unit tests and the build pass; all 9 browser tests pass both locally and against the live site, with the socket on `wss://` at the same host and no Content Security Policy errors |
 | 02 Rules engine | done | 2026-12-23 | 91 rule, bot and random-play tests, 10,000 bot matches without an illegal move, stall or negative cash, 98.9% branch coverage. Figures under "Match statistics" |
-| 03 Room server | done | 2026-12-23 | 52 tests in the Workers runtime, 11 browser tests. 25 rooms with 100 players: 95% of actions answered within 45 ms locally, no errors. 1.93 rows written per action |
+| 03 Room server | done | 2026-12-23 | 54 tests in the Workers runtime, 11 browser tests. Corrected on 2026-12-24, see "An alarm that came early" under "Technical notes". 25 rooms with 100 players: 95% of actions answered within 45 ms locally, no errors. 1.93 rows written per action |
 | 04 Board, light, camera, loading | done | 2026-12-23 | 114 unit and asset tests, 19 browser tests for the scene. All three levels are inside their budgets: 74, 58 and 33 draw calls. Screenshots and critique under "How the board looks". Frames per second on the laptop are still to be measured, see `docs/PERF.md` |
 | 05 Playable match in 3D | done | 2026-12-23 | 143 unit and asset tests for the page, 40 browser tests. Two browsers play a full Cepat match, and the board equals the server's state after every turn. Recorded 4-player matches with all 26 kinds of events need no correction either. The controls are plain placeholders until phase 06. Live since 2026-12-23 at https://papan-juragan.pages.dev, where all 40 browser tests pass as well |
-| 06 Interface and controls | not started | | |
+| 06 Interface and controls | built, waits for Roni's match | 2026-12-24 | 187 unit and asset tests for the page, 131 browser tests. Whole Cepat matches by mouse, keyboard and touch, using only what can be seen; one test for each of the 21 actions and 9 kinds of tile; no accessibility problem on any of the 22 screens. Closes when Roni has played one match with someone else and his notes are in `docs/QA.md`. Not live yet |
 | 07 Audio and polish | not started | | |
 | 08 Plaza | not started | | |
 | 09 Hardening | not started | | |
@@ -24,14 +24,14 @@ A row is `passed` only when its Proof column names a test, a measured number or 
 
 | Item | Needed by |
 |---|---|
+| The live site still runs phase 05, with the alarm fault described under "Technical notes". Deploying the server and then the page brings both up to date | 06 |
 | `npm run deploy:web` cannot build while `npm run dev` runs, because Vite allows one build per project at a time. Stop the dev server first, or deploy from a fresh copy | 10 |
 | A script outside a browser can fake `Origin` and create rooms until the free daily quota is used up. Unused rooms delete themselves after 10 minutes. A limit per address needs a Cloudflare setting | 10 |
 | `/security-review` needs a git remote, which this repository does not have. Phase 03 was reviewed by hand with the same checklist instead | 09 |
 | Players who trade a lot make matches harsher: with bots offering a trade every third turn, 4-player Normal ended with a bankruptcy in 98% of matches instead of 56%. The numbers in `board.json` are unchanged; decide after real matches | 06 |
 | Frames per second on the laptop: open the three addresses in `docs/PERF.md` and fill in the table. Also look for flickering shadows (AC-1.4) | 09 |
-| Play a match and judge the pace and the camera: `docs/screenshots/phase-05` shows one turn, frame by frame | 06 |
-| In a close-up the names on the side rows are sideways, because the camera does not turn with the token. The panel shows the name and all prices | 06 |
-| The panel for a tile opens with the mouse or a finger only, not with the keyboard | 06 |
+| Play one match with someone else, and write down what happened in `docs/QA.md`. Also judge the pace and the camera. Phase 06 closes with this | 06 |
+| In a close-up the names on the side rows are sideways, because the camera does not turn with the token. The panel shows the name and all prices. Decide after the match with someone else | 06 |
 | Model name of the Android test phone, for `docs/PERF.md` | 09 |
 
 ## How the board looks
@@ -48,6 +48,8 @@ What was wrong in the first round, and is fixed:
 
 What works: the plates read as enamel, every region has its own rim pattern besides its colour, and the time of day can be told at a glance. At night only windows, lanterns and the moon light the scene.
 
+Phase 06 was reviewed on 2026-12-24 from `docs/screenshots/phase-06`: 22 screens at 360×800, 800×360, 768×1024, 1024×768, 1366×768, 1920×1080 and 2560×1440, two of these sizes in English too. Found and fixed: on a phone lying down the main button of a dialog was partly below the edge, a hint lay over the round and at 640×360 over the player's own token, and the last links of the main menu were out of sight; amounts broke over two lines; two English sentences were wrong.
+
 What is still weak: names on the far row are small and upside down, and tall buildings cover part of the names on the side rows. A tile can be read by coming closer, and phase 05 adds a panel for it.
 
 ## Technical notes
@@ -61,6 +63,11 @@ What is still weak: names on the far row are small and upside down, and tall bui
 - The board shows a state of its own (`shown`) that trails the server (`room`) while events play. Buttons follow what is shown. After every message the scene is compared with the state; a difference is put right and counted in `MatchView.corrections`, which the tests keep at 0.
 - After a reconnect that skipped something, the last roll and card are left out, because the server does not tell them again.
 - An action that got no answer is sent again with the same ID. It is dropped when the match has moved on in the meantime.
+- The camera frames the board for the part of the screen that no panel covers (`scene/area.ts`). The lens is shifted, so nothing in the scene moves.
+- What a dialog says a move leads to comes from the engine itself, run on a copy in the page (`preview.ts`). The server still decides.
+- Browser tests hold a whole 3D table per page. More than about four pages at once uses up the memory of a computer with 16 GB, so `playwright.config.ts` limits them.
+- `node tools/screenshots.ts` photographs every screen at every size. Run it beside `npm run dev`.
+- An alarm that came early: when a deadline moved after its alarm had been set, the server treated the new deadline as passed. It could delete a match that everyone had lost the connection to for a moment, or decide for a player who had just moved. Found by the full matches of phase 06. The alarm now acts only on what is really due (`apps/server/test/match.test.ts`).
 - Rapier runs in a worker that prepares one throw ahead, about 3.5 ms each. Without it the dice follow a script. It is in no other file, so the menu does not wait for it.
 
 ## The pace of a turn
@@ -146,7 +153,7 @@ Cases the PRD leaves open. Each takes the simplest reading and has a test in `pa
 
 | ID | Criterion | Phase | Proof type | Status | Proof |
 |---|---|---|---|---|---|
-| AC-3.1 | Movement responds to input | 05, 08 | e2e | open | Board half passes: `e2e/match.spec.ts`, "AC-5.8 AC-3.1 two browsers play a full Cepat match, and the board always shows what the server says". The Plaza half is phase 08 |
+| AC-3.1 | Movement responds to input | 05, 08 | e2e | open | Board half passes: `e2e/match.spec.ts`, "AC-5.8 AC-3.1 AC-11.1 AC-11.9 two browsers go from the menu to the results of a Cepat match by mouse / keyboard / touch …". The Plaza half is phase 08 |
 | AC-3.2 | Collision between players, objects, boundaries | 05, 08 | unit | open | Dice half passes: `apps/web/test/dice.test.ts`, "never pass through each other (AC-3.2)" and the 1,000 throws. The Plaza half is phase 08 |
 | AC-3.3 | Gravity, jumping, acceleration | 05, 08 | unit | open | Dice half passes: `apps/web/test/dice.test.ts`, "fall with the same gravity until they touch something (AC-3.3)". The Plaza half is phase 08 |
 | AC-3.4 | Nothing passes through solids | 05, 08 | unit | open | Dice half passes: `apps/web/test/dice.test.ts`, "show the server's number in 1,000 throws, level, inside the tray, at 30, 60 and 144 Hz". The Plaza half is phase 08 |
@@ -154,20 +161,20 @@ Cases the PRD leaves open. Each takes the simplest reading and has a test in `pa
 | AC-3.6 | Win and lose conditions | 02 | unit | passed | `packages/engine/test/money.test.ts`, "the end of a match" and "debt" |
 | AC-3.7 | NPC behaviour follows its logic | 02 | unit | passed | `packages/engine/test/matches.test.ts`, 10,000 matches, and `bots.test.ts` |
 | AC-3.8 | Collectibles and rewards | 02, 08 | unit | open | Salary, pot and cards pass: `packages/engine/test/turn.test.ts`, "rolling and moving", "tiles" and "cards". Coins in the Plaza are phase 08 |
-| AC-3.9 | Menu, gameplay, pause, game over transitions | 03, 06 | unit, e2e | open | Server side passes: `apps/server/test/match.test.ts`, "refuses every step that does not fit the phase". Screens are phase 06 |
+| AC-3.9 | Menu, gameplay, pause, game over transitions | 03, 06 | unit, e2e | passed | `apps/server/test/match.test.ts`, "refuses every step that does not fit the phase"; `apps/web/test/screen.test.ts`, "changes only along the ways that exist, and leaves everything as it was otherwise"; `e2e/interface.spec.ts`, "an invitation opens the room, a reload brings the seat back, and leaving gives it up" |
 
 ### 4. Controls
 
 | ID | Criterion | Phase | Proof type | Status | Proof |
 |---|---|---|---|---|---|
-| AC-4.1 | Keyboard | 06 | e2e | open | |
-| AC-4.2 | Mouse camera and interaction | 06 | e2e | open | |
-| AC-4.3 | Touch | 06, 08 | e2e, device | open | |
-| AC-4.4 | No stuck input after focus loss | 06 | e2e | open | |
-| AC-4.5 | Shortcuts do not fight the browser | 06 | e2e | open | |
+| AC-4.1 | Keyboard | 06 | e2e | passed | `e2e/controls.spec.ts`, the three "AC-4.1 …" tests: everything by keyboard, focus stays inside a dialog, no key presses a hidden button. WASD in the Plaza is phase 08 |
+| AC-4.2 | Mouse camera and interaction | 06 | e2e | passed | `e2e/controls.spec.ts`, "AC-4.2 the mouse turns the camera, comes closer, and opens a deed" |
+| AC-4.3 | Touch | 06, 08 | e2e, device | open | Browser half passes: `e2e/controls.spec.ts`, "AC-4.3 one finger turns the camera, two come closer, a tap opens a deed"; `e2e/look.spec.ts` measures every target at 44 px or more. A real phone and the Plaza (phase 08) are still to come |
+| AC-4.4 | No stuck input after focus loss | 06 | e2e | passed | `e2e/controls.spec.ts`, "AC-4.4 nothing stays held when the window loses the focus" |
+| AC-4.5 | Shortcuts do not fight the browser | 06 | e2e | passed | `e2e/controls.spec.ts`, "AC-4.5 shortcuts of the browser and typing are left alone" |
 | AC-4.6 | Responsive under heavy rendering | 09 | device | open | |
-| AC-4.7 | Configurable | 06 | e2e | open | |
-| AC-4.8 | Clear instructions | 06 | review | open | |
+| AC-4.7 | Configurable | 06 | e2e | passed | `e2e/controls.spec.ts`, "AC-4.7 keys, camera speed and direction can be chosen, and stay chosen"; `apps/web/test/settings.test.ts` |
+| AC-4.8 | Clear instructions | 06 | review | passed | `e2e/interface.spec.ts`, "AC-4.8 a hint appears when it is about something, once, and there are five at most"; `docs/screenshots/phase-06`: hints, the Kontrol page and the keys on the buttons |
 
 ### 5. Camera and animation
 
@@ -180,21 +187,21 @@ Cases the PRD leaves open. Each takes the simplest reading and has a test in `pa
 | AC-5.5 | No wrong overlaps | 05 | unit | passed | `apps/web/test/queue.test.ts`, "plays one event at a time, in order, and then says which state was reached (AC-5.5)"; `apps/web/test/tokens.test.ts`, "do one thing at a time …" |
 | AC-5.6 | Facing matches movement | 05 | unit | passed | `apps/web/test/tokens.test.ts`, "look where they are going: along the edge, around corners, and backwards too (AC-5.6)" |
 | AC-5.7 | Camera stays out of geometry | 04 | unit | passed | `apps/web/test/scene.test.ts`, "stays above the table and out of buildings and jars, whatever the player does (AC-5.7)" |
-| AC-5.8 | Animation in sync with game state | 05 | e2e | passed | `e2e/match.spec.ts`, "AC-5.8 AC-3.1 two browsers play a full Cepat match …" and "AC-5.8 every kind of event leaves the board as the server says, without a correction" |
+| AC-5.8 | Animation in sync with game state | 05 | e2e | passed | `e2e/match.spec.ts`, "AC-5.8 AC-3.1 AC-11.1 AC-11.9 two browsers go from the menu to the results …" and "AC-5.8 every kind of event leaves the board as the server says, without a correction" |
 
 ### 6. Interface
 
 | ID | Criterion | Phase | Proof type | Status | Proof |
 |---|---|---|---|---|---|
-| AC-6.1 | Main menu | 06 | e2e | open | |
-| AC-6.2 | HUD shows what matters | 06 | e2e | open | |
-| AC-6.3 | Health, stamina, score, timer, objectives | 06 | e2e | open | |
-| AC-6.4 | Pause suspends gameplay | 06 | e2e | open | |
-| AC-6.5 | Correct results screens | 06 | e2e | open | |
+| AC-6.1 | Main menu | 06 | e2e | passed | `e2e/interface.spec.ts`, "AC-6.1 the main menu offers everything there is, and practice leads into a match" |
+| AC-6.2 | HUD shows what matters | 06 | e2e | passed | `e2e/interface.spec.ts`, "AC-6.2 AC-6.3 the view shows who plays, the money, the time, the round, and what to do" |
+| AC-6.3 | Health, stamina, score, timer, objectives | 06 | e2e | passed | The same test, and the ranking by net worth under AC-6.5 |
+| AC-6.4 | Pause suspends gameplay | 06 | e2e | passed | `e2e/interface.spec.ts`, the two "AC-6.4 …" tests: against bots, and with a host and a guest |
+| AC-6.5 | Correct results screens | 06 | e2e | passed | `e2e/interface.spec.ts`, "AC-6.5 the results after the round cap …" and "… after the last one standing are what the engine counts" |
 | AC-6.6 | Meaningful loading progress | 04 | e2e | passed | `e2e/scene.spec.ts`, "AC-6.6 AC-8.1 the menu works while the board loads, and the progress is honest" |
-| AC-6.7 | Settings | 06 | e2e | open | |
-| AC-6.8 | Readable, not obstructing | 06 | e2e | open | |
-| AC-6.9 | UI does not trigger gameplay | 06 | e2e | open | |
+| AC-6.7 | Settings | 06 | e2e | passed | `e2e/interface.spec.ts`, "AC-6.7 every setting works at once and is still there after a reload". The volumes are saved; the sound itself is phase 07 |
+| AC-6.8 | Readable, not obstructing | 06 | e2e | passed | `e2e/interface.spec.ts`, "AC-6.8 no panel covers the token that plays at …", seven sizes from 360×640, also beside a hint; `e2e/look.spec.ts`: contrast, nothing cut off, no panel over another and the main button always whole, for 22 screens, panels and dialogs in both languages; reviewed in `docs/screenshots/phase-06` |
+| AC-6.9 | UI does not trigger gameplay | 06 | e2e | passed | `e2e/controls.spec.ts`, "AC-6.9 what happens on a panel stays there" |
 
 ### 7. Audio
 
@@ -229,8 +236,8 @@ Cases the PRD leaves open. Each takes the simplest reading and has a test in `pa
 | AC-9.3 | Fallback message | 04 | e2e | passed | `e2e/scene.spec.ts`, "AC-9.2 AC-9.3 without WebGL 2 the page explains what to do and downloads no scene" |
 | AC-9.4 | Resize updates renderer and camera | 04 | e2e | passed | `e2e/scene.spec.ts`, "AC-9.4 a new window size reaches the renderer and the camera" |
 | AC-9.5 | Pixel ratio managed | 04 | unit | passed | `apps/web/test/scene.test.ts`, "steps down only after three slow seconds, first the pixels, then the level (AC-9.5)"; `e2e/scene.spec.ts`, "AC-9.5 a window moved to a sharper screen is drawn sharper" |
-| AC-9.6 | Fullscreen | 06 | e2e | open | |
-| AC-9.7 | Orientation changes | 06 | e2e | open | |
+| AC-9.6 | Fullscreen | 06 | e2e | passed | `e2e/controls.spec.ts`, "AC-9.6 fullscreen can be switched on and off, and is not offered where it does not exist" |
+| AC-9.7 | Orientation changes | 06 | e2e | passed | `e2e/interface.spec.ts`, "AC-9.7 turning the phone in the middle of a match keeps everything" |
 | AC-9.8 | Context loss and restore | 09 | e2e | open | |
 
 ### 10. Security and stability
@@ -250,8 +257,8 @@ Cases the PRD leaves open. Each takes the simplest reading and has a test in `pa
 
 | ID | Criterion | Phase | Proof type | Status | Proof |
 |---|---|---|---|---|---|
-| AC-11.1 | From first load to completion | 06 | e2e | open | |
-| AC-11.2 | All movement and interaction | 06 | e2e | open | |
+| AC-11.1 | From first load to completion | 06 | e2e | passed | `e2e/match.spec.ts`, "AC-5.8 AC-3.1 AC-11.1 AC-11.9 two browsers go from the menu to the results of a Cepat match by mouse / keyboard / touch …" |
+| AC-11.2 | All movement and interaction | 06 | e2e | passed | `e2e/moves.spec.ts`: one test for each of the 21 actions and 9 kinds of tile |
 | AC-11.3 | Collision edge cases | 08 | unit | open | |
 | AC-11.4 | High object counts | 09 | device | open | |
 | AC-11.5 | 30-minute sessions | 09 | e2e | open | |

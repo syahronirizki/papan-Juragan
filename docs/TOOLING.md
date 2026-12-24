@@ -15,7 +15,7 @@ Inventory taken 2026-12-23 on Windows 11: Node 26.15.0, npm 11.21.3, Git 2.53.0,
 | Visual direction and interface | 04, 06 | `frontend-design` plugin | Skill `frontend-design:frontend-design`, with PRD section 4 as the brief | ~59 / 2.3k |
 | Unit tests | 02, 03 | `vitest` 5.1.2, with `@vitest/coverage-v8` 5.1.2 | `npm test`; engine coverage: `npm run coverage -w @juragan/engine`; match statistics: `npm run sim` | 0 |
 | Models and textures | 04, 07 | `tools/assets`: models as code with `@gltf-transform`, textures drawn in Chromium | `npm run assets` writes the files and `docs/ASSETS.md`; `npm run assets:check` tests them against the budgets | 0 |
-| Browser tests | 01, 04–10 | `@playwright/test` 1.66.1 | `npm run e2e` starts its own server, so stop `npm run dev` first. Against a running or live site: set `E2E_BASE_URL`. Chromium is installed; on a new machine run `npx playwright install chromium` | 0 |
+| Browser tests | 01, 04–10 | `@playwright/test` 1.66.1, `@axe-core/playwright` 4.14.1 for accessibility | `npm run e2e` starts its own server, so stop `npm run dev` first. Against a running or live site: set `E2E_BASE_URL`. Chromium is installed; on a new machine run `npx playwright install chromium` | 0 |
 | Quick looks and screenshots while building | 01, 04–10 | The app's browser pane | `mcp__Claude_Browser__*`, server started from `.claude/launch.json` | n/m |
 | Frame timing and memory | 04, 09 | `chrome-devtools` MCP server, bundled with `ecc` | `mcp__plugin_ecc_chrome-devtools__performance_start_trace`, `take_heapsnapshot` | schemas load on demand |
 | Security review | 03, 09 | `security-guidance` plugin and the built-in `/security-review` | The plugin runs by itself through hooks; run `/security-review` at the end of 03 and in 09 | ~0; its hooks also review diffs with a model |
@@ -31,6 +31,8 @@ Inventory taken 2026-12-23 on Windows 11: Node 26.15.0, npm 11.21.3, Git 2.53.0,
 - `ponytail` asks for the least code. It never removes something the PRD or an acceptance ID asks for.
 - `caveman` shortens chat replies only. Documents, commits and interface text use normal sentences.
 - FPS comes from real devices, never from Playwright, the browser pane or another automated browser.
+- Keep the laptop plugged in and awake for the browser tests. In standby Windows cuts the connections, and matches fail for no reason of their own.
+- Playwright traces are off, because recording a whole 3D match makes it about ten times slower. For one failing test alone: `npx playwright test -g "…" --trace retain-on-failure`.
 
 ## Overlaps, and what was not picked
 

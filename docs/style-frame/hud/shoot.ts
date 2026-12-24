@@ -1,4 +1,5 @@
 // Photographs the real board in the middle of a match, as the backdrop for the interface sketches.
+// It fills in the join form of phase 05, so it needs the page as of commit aa3a937. Newer photographs come from tools/screenshots.ts.
 // Run beside `npm run dev`: node docs/style-frame/hud/shoot.ts [address]
 import { chromium } from '@playwright/test';
 import { chooseMove, createMatch, publicView, reduce, waitingFor, type MatchState } from '@juragan/engine';
