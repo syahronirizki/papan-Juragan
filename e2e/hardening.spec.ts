@@ -261,3 +261,22 @@ test.describe('in the middle of a turn', () => {
     expect(y).toBeLessThan(360);
   });
 });
+
+test('the page never runs into its own security policy, which browsers would report as an error', async ({ page }) => {
+  await page.addInitScript(() => {
+    const blocked: string[] = [];
+    Object.assign(window, { blocked });
+    document.addEventListener('securitypolicyviolation', ({ violatedDirective, blockedURI, sourceFile }) => blocked.push(`${violatedDirective} ${blockedURI} ${sourceFile}`));
+  });
+  await enter(page, snapshotOf(null, { phase: 'lobby', seats: SEATS.map((seat) => ({ ...seat, bot: false })) }));
+  await page.getByRole('button', { name: 'Ke alun-alun' }).click();
+  await page.waitForFunction(() => window.__juragan.table.plaza, null, { timeout: 30_000 });
+  expect(await page.evaluate(() => (window as unknown as { blocked: string[] }).blocked)).toEqual([]);
+});
+
+test('a browser without Web Audio plays in silence', async ({ page }) => {
+  await page.addInitScript(() => void delete (window as { AudioContext?: unknown }).AudioContext);
+  await enter(page, snapshotOf(null, { phase: 'lobby', seats: SEATS }));
+  await page.getByRole('button', { name: 'Keluar', exact: true }).click();
+  await expect(page.getByLabel('Nama panggilan')).toBeVisible();
+});

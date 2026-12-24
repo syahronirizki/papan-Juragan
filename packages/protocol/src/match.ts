@@ -1,7 +1,7 @@
 // Schemas for the engine's own types. `satisfies` keeps them in step: a field that is missing or
 // has another type here is a compile error.
 import type { GameEvent, Goods, Highlights, Move, PublicState, Standing, Trade } from '@juragan/engine';
-import { z } from 'zod';
+import { z } from './zod.ts';
 
 const whole = z.int();
 const amount = z.int().min(0).max(1_000_000);

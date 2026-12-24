@@ -1,5 +1,5 @@
 // The Plaza: what the server and the players have to agree on. It has units of its own, three to a tile of the board.
-import { z } from 'zod';
+import { z } from './zod.ts';
 
 export const PLAZA = {
   /** From the middle of the square to the fence. */

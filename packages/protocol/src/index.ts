@@ -1,8 +1,9 @@
-import { z } from 'zod';
+import { z } from './zod.ts';
 import { eventSchema, highlightsSchema, matchSchema, modeSchema, moveSchema } from './match.ts';
 import { crateNewsSchema, crateSchema, PLAZA, poseSchema } from './plaza.ts';
 
 export * from './plaza.ts';
+export { z };
 
 // ---------------------------------------------------------------- Rooms
 

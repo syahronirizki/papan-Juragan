@@ -1,6 +1,6 @@
 // What this player chose. Kept in this browser, and applied the moment it changes.
 import { computed, effect, signal } from '@preact/signals';
-import { z } from 'zod';
+import { z } from '@juragan/protocol';
 import { recall, remember } from './storage';
 
 /** By action, as KeyboardEvent.key names them; letters in lower case. */
