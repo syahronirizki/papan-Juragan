@@ -149,6 +149,7 @@ Changed in patch 1.0.1: the camera stands on the side of your token. While it fo
 | The mark on the leader goes by net worth, not by cash | `e2e/standing.spec.ts`, "the leader has a mark, …"; nobody has it while two are level |
 | The last round is announced | `e2e/standing.spec.ts`, "the last round is announced": not a round too early, and once. Whoever is stuck in Macet or has a flight booked reads about that instead, and sees it only at the top |
 | It fits every screen | `e2e/look.spec.ts`, "AC-4.3 AC-6.8 the page "player" fits every screen, in both languages", seven sizes; "a phone lying down has room for tiles …"; `docs/screenshots/patch-1.0.3/net-worth.jpg` |
+| A real match | Roni played one with it on the live site on 2026-12-25, and had it tagged afterwards. He noted nothing about the mark on the leader or the last round |
 
 ## Rule clarifications
 
