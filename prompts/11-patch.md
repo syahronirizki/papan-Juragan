@@ -41,7 +41,7 @@ Nothing new was reported from real play, so this comes from looking for what can
    - Only while a match is being played. In the menu, in the lobby, on the results and during a pause the phone may sleep as usual.
    - The browser takes it away when the page is out of sight, so it is asked for again on coming back. If the phone refuses, for example with a low battery, everything goes on as before, without a message.
 2. **The tab says when it is your turn.** Whoever looks at another tab gets no sign today, because sound is off there on purpose. The title of the page becomes "Giliran kamu!" while the match waits for you, also in an auction, for an offer or for a debt, and goes back afterwards.
-3. **A list of what happened.** The panel shows the last two sentences. In 400 simulated Normal matches with four players, your money had changed during the others' turns before 37% of your turns, and before 30% it was because of something the panel no longer showed, Rp107 jt on average.
+3. **A list of what happened.** The panel shows the last two sentences. In 400 simulated Normal matches with four players, your money had changed during the others' turns before 37% of your turns, and before 30% it was because of something the panel no longer showed. Such a payment was Rp107 jt on average.
    - "Putaran 3 dari 12" at the top becomes a button that opens the list, so it takes no extra room on a phone. There is a key for it as well.
    - The newest is at the top, grouped by turn, and what changed your own money stands out. It uses the sentences that exist already.
    - It holds the last 60 events. After a reload it begins anew, because the server does not keep it.
