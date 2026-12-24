@@ -23,7 +23,7 @@ const music = async (page: Page) => (await played(page)).filter((name) => name.e
 const playing = snapshotOf(DAY);
 
 /** Whoever comes back after a reload is in the match at once, without a tap. So it is still silent. */
-const tap = (page: Page) => page.locator('.round').click();
+const tap = (page: Page) => page.locator('.player').first().click();
 
 /** In a match in the afternoon, with its music. */
 async function match(page: Page): Promise<void> {
