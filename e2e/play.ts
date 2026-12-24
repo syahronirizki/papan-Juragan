@@ -44,6 +44,8 @@ async function pick(page: Page, name: string, value: string | number, hands: Han
   if (hands !== 'keyboard') return use(page, wanted, hands);
   await reach(page, page.locator(`dialog [name=${name}]:checked`));
   for (let i = 0; i < 40 && !(await wanted.isChecked()); i++) await page.keyboard.press('ArrowDown');
+  // In Safari the arrows stop at the last one instead of starting again at the first.
+  for (let i = 0; i < 40 && !(await wanted.isChecked()); i++) await page.keyboard.press('ArrowUp');
   await expect(wanted).toBeChecked();
 }
 
