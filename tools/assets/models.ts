@@ -1,5 +1,6 @@
 // Every model of the game, as code. 1 unit is 1 tile, forward is +z, the origin is the middle of the ground plan.
 import {
+  BoxGeometry,
   BufferAttribute,
   BufferGeometry,
   CircleGeometry,
@@ -11,9 +12,10 @@ import {
   TorusGeometry,
   Vector2,
 } from 'three';
+import { CART, CRATE, PLATFORM, PLAZA_UNITS, RAMP, TREE } from '../../apps/web/src/scene/square.ts';
 import { block, drum, flat, hip, loft, panel, Part, sheet, type Look, type Vec3 } from './shapes.ts';
 
-export type Stage = 'board' | 'buildings' | 'tokens' | 'surroundings';
+export type Stage = 'board' | 'buildings' | 'tokens' | 'surroundings' | 'plaza';
 
 /** Angles per clip in radians: [seconds, x, y, z]. */
 type Turns = [number, number, number, number][];
@@ -502,6 +504,154 @@ function clips({ sway = 0, spin = false }): NonNullable<Model['clips']> {
 
 const token = (parts: Record<string, Part>, moves: Parameters<typeof clips>[0]): Model => ({ stage: 'tokens', maxTriangles: 1800, parts, clips: clips(moves) });
 
+// ---------------------------------------------------------------- Plaza
+
+/** The Plaza has units of its own, in which the physics works. Here everything is in tiles. */
+const u = (units: number) => units / PLAZA_UNITS;
+/** A box that stands on the ground, with sharp edges: 12 triangles, for what is thin or many. */
+const slat = (w: number, h: number, d: number) => new BoxGeometry(w, h, d).translate(0, h / 2, 0);
+
+/** The square itself: grass with paved paths, a ring around the tree. The top of the paving is at 0.06. */
+function alun(): Part {
+  const [paving, seam]: [Look, Look] = [{ color: '#D8CBB0', rough: 0.9 }, { color: '#B5694A', rough: 0.9 }];
+  const part = new Part().add(block(8.5, 0.06, 8.5, 0.02), paving);
+  const [inner, outer] = [0.42, 3.62];
+  const lawn = outer - inner;
+  for (const x of [-1, 1])
+    for (const z of [-1, 1]) {
+      const middle: Vec3 = [(x * (inner + outer)) / 2, 0.058, (z * (inner + outer)) / 2];
+      part.add(slat(lawn + 0.07, 0.004, lawn + 0.07), STONE, middle);
+      part.add(slat(lawn, 0.007, lawn), { color: '#6C9A4E', rough: 0.95 }, middle);
+      // Mown in stripes.
+      for (let i = 0; i < 4; i++) part.add(slat(lawn / 8, 0.0085, lawn), { color: '#7BA858', rough: 0.95 }, [middle[0] + (i - 1.5) * (lawn / 4), 0.058, middle[2]]);
+      // Flowers in the outer corners, too low to be in anyone's way.
+      for (let i = 0; i < 7; i++) {
+        const [a, r] = [i * 2.4, 0.05 + i * 0.03];
+        const at: Vec3 = [x * (3.3 + Math.cos(a) * r), 0.062, z * (3.3 + Math.sin(a) * r)];
+        part.add(new ConeGeometry(0.035, 0.03, 5).translate(0, 0.015, 0), PANDAN, at).add(new SphereGeometry(0.014, 5, 3), [LAMP, SAMBAL, ENAMEL][i % 3]!, [at[0], 0.098, at[2]]);
+      }
+    }
+  const tree: Vec3 = [u(TREE.x), 0.058, u(TREE.z)];
+  part.add(drum(1.08, 1.08, 0.0115, 40), seam, tree).add(drum(1.03, 1.03, 0.013, 40), paving, tree);
+  // Red tiles, corner to corner, along both paths.
+  for (let i = -9; i <= 9; i++) {
+    const at = i * 0.4;
+    const tile = () => slat(0.17, 0.004, 0.17);
+    if (Math.abs(at - tree[2]) > 1.2) part.add(tile(), seam, [0, 0.058, at], [0, Math.PI / 4, 0]);
+    if (Math.abs(at) > 0.95) part.add(tile(), seam, [at, 0.058, 0], [0, Math.PI / 4, 0]);
+  }
+  return part;
+}
+
+/** One of twelve pieces of a side, with the post at its left end. The inside of the fence is at z = 0. */
+function fence(): Part {
+  const long = u(2);
+  const part = new Part()
+    .add(slat(long, 0.09, 0.07), WALL)
+    .add(slat(long, 0.02, 0.09), STONE, [0, 0.09, 0])
+    .add(slat(long, 0.022, 0.018), ENAMEL, [0, 0.29, 0])
+    .add(block(0.09, 0.4, 0.09, 0.01), ENAMEL, [-long / 2, 0, 0])
+    .add(hip(0.12, 0.12, 0.06, 0.1), SAMBAL, [-long / 2, 0.4, 0]);
+  for (let i = 1; i <= 6; i++) part.add(slat(0.03, 0.23, 0.014), i % 2 ? ENAMEL : PANDAN, [-long / 2 + (i * long) / 7, 0.11, 0]);
+  return part;
+}
+
+/** A banyan: a trunk of many strands, roots that hang from the branches, a wide crown, and a wall to sit on around it. */
+function banyan(): Part {
+  const bark: Look = { color: '#7C6248', rough: 0.95 };
+  const root: Look = { color: '#9A7F60', rough: 0.95 };
+  const part = new Part()
+    .add(drum(u(TREE.planter), u(TREE.planter), u(TREE.wall) - 0.02, 28), WALL)
+    .add(drum(u(TREE.planter) + 0.02, u(TREE.planter) + 0.02, 0.025, 28), STONE, [0, u(TREE.wall) - 0.025, 0])
+    .add(drum(u(TREE.planter) - 0.09, u(TREE.planter) - 0.09, 0.006, 24), { color: '#5C4632', rough: 1 }, [0, u(TREE.wall), 0])
+    .add(drum(0.13, 0.2, 1.25, 9), bark, [0, 0.12, 0]);
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * Math.PI * 2 + (i % 2) * 0.2;
+    const [x, z] = [Math.cos(a), Math.sin(a)];
+    // Strands grown together around the trunk, wider at the foot.
+    part.add(drum(0.035, 0.06 + (i % 3) * 0.012, 1.2, 6), i % 3 ? bark : root, [x * 0.19, 0.12, z * 0.19], [z * -0.09, 0, x * 0.09]);
+    // Branches up into the crown.
+    part.add(drum(0.025, 0.05, 0.75, 5), bark, [x * 0.1, 1.05, z * 0.1], [z * 0.75, 0, -x * 0.75]);
+  }
+  for (let i = 0; i < 14; i++) {
+    const [a, r] = [i * 2.4, 0.3 + (i % 5) * 0.09];
+    const long = 0.3 + ((i * 7) % 5) * 0.09;
+    part.add(drum(0.011, 0.005, long, 4, true), root, [Math.cos(a) * r, 1.42 - long, Math.sin(a) * r]);
+  }
+  const greens: [Look, Look, Look] = [{ color: '#2F6B3A', rough: 0.95 }, { color: '#3F8145', rough: 0.95 }, { color: '#559A4E', rough: 0.95 }];
+  const leaves = (x: number, y: number, z: number, size: number, tone: number) => part.add(flat(ball(size, size * 0.78, size, 9)), greens[tone as 0 | 1 | 2], [x, y, z], [0, x * 5 + z * 3, 0]);
+  leaves(0, 1.85, 0, 0.62, 1);
+  leaves(0.1, 2.2, -0.05, 0.45, 2);
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 7) * Math.PI * 2;
+    leaves(Math.cos(a) * 0.52, 1.5 + (i % 3) * 0.1, Math.sin(a) * 0.52, 0.4 - (i % 2) * 0.05, i % 2);
+    if (i % 2) leaves(Math.cos(a + 0.4) * 0.36, 2.02, Math.sin(a + 0.4) * 0.36, 0.33, 2);
+  }
+  return part;
+}
+
+/** A food cart: a painted cabinet with a glass case, a pot, a striped awning and a lamp for the evening. */
+function stall(): Part {
+  const [w, h, d] = [u(CART.width), u(CART.height), u(CART.depth)];
+  const part = new Part()
+    .add(block(w * 0.92, 0.25, d * 0.8, 0.015), ACCENT, [0, 0.1, 0])
+    .add(block(w, 0.025, d * 0.94, 0.008), ENAMEL, [0, 0.35, 0])
+    .add(block(w * 0.42, 0.2, d * 0.62, 0.008), glass(0.9), [-w * 0.2, 0.375, 0])
+    .add(block(w * 0.44, 0.018, d * 0.66, 0.005), TIMBER, [-w * 0.2, 0.575, 0])
+    .add(drum(0.085, 0.075, 0.09, 14), STEEL, [w * 0.2, 0.375, 0])
+    .add(ball(0.085, 0.03, 0.085, 12), STEEL, [w * 0.2, 0.465, 0])
+    .add(ball(0.014, 0.014, 0.014, 6), INK, [w * 0.2, 0.5, 0])
+    .add(ball(0.03, 0.03, 0.03, 8), { ...LAMP, window: 1 }, [w * 0.04, h - 0.13, d * 0.3])
+    .add(block(w, 0.03, d, 0.01), ENAMEL, [0, h - 0.03, 0]);
+  for (const side of [-1, 1]) {
+    // The name board: a stroke of paint for a word, because nobody could read it.
+    part.add(panel(w * 0.56, 0.11), ENAMEL, [w * 0.12, 0.17, side * d * 0.4], [0, side > 0 ? 0 : Math.PI, 0]);
+    for (let i = 0; i < 3; i++) part.add(panel(w * 0.12, 0.03, 0.004), INK, [w * (0.12 + side * (i - 1) * 0.15), 0.21, side * (d * 0.4 + 0.008)], [0, side > 0 ? 0 : Math.PI, 0]);
+    for (const end of [-1, 1]) part.add(slat(0.018, h - 0.4, 0.018), TIMBER, [end * w * 0.45, 0.375, side * d * 0.4]);
+    for (let i = 0; i < 8; i++) part.add(slat(w / 8, 0.07, 0.01), i % 2 ? ACCENT : ENAMEL, [(i - 3.5) * (w / 8), h - 0.09, side * (d / 2 - 0.005)]);
+    part.add(new TorusGeometry(0.105, 0.013, 5, 18), TYRE, [w * 0.22, 0.118, side * d * 0.43]);
+    for (let i = 0; i < 3; i++) part.add(slat(0.01, 0.2, 0.008).translate(0, -0.1, 0), STEEL, [w * 0.22, 0.118, side * d * 0.43], [0, 0, (i * Math.PI) / 3]);
+    part.add(slat(0.03, 0.1, 0.03), TIMBER, [-w * 0.36, 0, side * d * 0.32]);
+  }
+  return part;
+}
+
+/** Boards in a frame, the same from every side, because it turns over. */
+function crate(): Part {
+  const side = u(CRATE);
+  const beam = 0.045;
+  const [board, frame]: [Look, Look] = [{ color: '#B98A56', rough: 0.85 }, { color: '#8E6237', rough: 0.85 }];
+  const part = new Part().add(slat(side - 0.03, side - 0.03, side - 0.03), board, [0, 0.015 - side / 2, 0]);
+  const edge = (side - beam) / 2;
+  for (const axis of [0, 1, 2] as const) {
+    const turn: Vec3 = axis === 0 ? [0, 0, Math.PI / 2] : axis === 1 ? [0, 0, 0] : [Math.PI / 2, 0, 0];
+    for (const a of [-edge, edge]) for (const b of [-edge, edge]) part.add(slat(beam, side, beam).translate(0, -side / 2, 0), frame, axis === 0 ? [0, a, b] : axis === 1 ? [a, 0, b] : [a, b, 0], turn);
+  }
+  const brace = () => slat(0.035, side * 1.2, 0.012).translate(0, -side * 0.6, 0).rotateZ(Math.PI / 4).translate(0, 0, side / 2 - 0.012);
+  for (let i = 0; i < 4; i++) part.add(brace(), frame, [0, 0, 0], [0, (i * Math.PI) / 2, 0]);
+  for (const up of [-1, 1]) part.add(brace(), frame, [0, 0, 0], [(up * Math.PI) / 2, 0, 0]);
+  return part;
+}
+
+/** A small stage with a ramp up from the left. */
+function ramp(): Part {
+  const [from, to, end] = [RAMP.from, RAMP.to, PLATFORM.x + PLATFORM.width / 2].map(u) as Vec3;
+  const middle = (from + end) / 2;
+  const [high, deep] = [u(PLATFORM.height), u(PLATFORM.depth)];
+  const outline = new Shape([[from, 0], [end, 0], [end, high], [to, high]].map(([x, y]) => new Vector2(x! - middle, y!)));
+  const lean = Math.atan2(high, to - from);
+  const part = new Part().add(flat(new ExtrudeGeometry(outline, { depth: deep, bevelEnabled: false }).translate(0, 0, -deep / 2)), WALL);
+  part.add(slat(end - to - 0.05, 0.008, deep - 0.05), { color: '#B5694A', rough: 0.85 }, [(to + end) / 2 - middle, high, 0]);
+  // Strips to keep a foothold, and a red and white edge like that of a pavement.
+  for (let i = 1; i <= 9; i++) {
+    const share = i / 10;
+    part.add(slat(0.03, 0.007, deep - 0.12), TIMBER, [from + (to - from) * share - middle, high * share, 0], [0, 0, lean]);
+  }
+  for (const side of [-1, 1]) for (let i = 0; i < 6; i++) part.add(slat((end - to) / 6, 0.06, 0.012), i % 2 ? SAMBAL : ENAMEL, [to + ((i + 0.5) * (end - to)) / 6 - middle, high - 0.07, side * (deep / 2)]);
+  for (let i = 0; i < 6; i++) part.add(slat(0.012, 0.06, deep / 6), i % 2 ? SAMBAL : ENAMEL, [end - middle, high - 0.07, (i - 2.5) * (deep / 6)]);
+  return part;
+}
+
 export const MODELS: Record<string, Model> = {
   plate: { stage: 'board', maxTriangles: 450, parts: { plate: plate() } },
   board: {
@@ -532,4 +682,10 @@ export const MODELS: Record<string, Model> = {
   lantern: { stage: 'surroundings', maxTriangles: 200, parts: { lantern: lantern() } },
   coffee: { stage: 'surroundings', maxTriangles: 2000, parts: coffee() },
   jar: { stage: 'surroundings', maxTriangles: 4500, parts: jar() },
+  alun: { stage: 'plaza', maxTriangles: 2200, parts: { alun: alun() } },
+  fence: { stage: 'plaza', maxTriangles: 200, parts: { fence: fence() } },
+  banyan: { stage: 'plaza', maxTriangles: 3000, parts: { banyan: banyan() } },
+  stall: { stage: 'plaza', maxTriangles: 1500, parts: { stall: stall() } },
+  crate: { stage: 'plaza', maxTriangles: 300, parts: { crate: crate() }, centred: true },
+  ramp: { stage: 'plaza', maxTriangles: 500, parts: { ramp: ramp() } },
 };

@@ -65,7 +65,7 @@ export async function withRetries<T>(attempt: () => Promise<T>, wait: (milliseco
   }
 }
 
-export type StageName = 'board' | 'buildings' | 'tokens' | 'surroundings';
+export type StageName = 'board' | 'buildings' | 'tokens' | 'surroundings' | 'plaza';
 
 /** How much has arrived, by bytes. It never goes back, and says 100 only when everything is ready for use. */
 export class Progress {

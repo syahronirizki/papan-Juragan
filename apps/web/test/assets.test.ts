@@ -8,7 +8,9 @@ import { MeshoptDecoder } from 'meshoptimizer';
 import { readdirSync, readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { beforeAll, describe, expect, test } from 'vitest';
+import { PLAZA } from '@juragan/protocol';
 import { MODELS } from '../../../tools/assets/models.ts';
+import { CART, CRATE, PLATFORM, PLAZA_UNITS, RAMP, TREE } from '../src/scene/square.ts';
 import { EFFECTS } from '../../../tools/assets/sound/effects.ts';
 import { MUSIC } from '../../../tools/assets/sound/music.ts';
 
@@ -82,6 +84,18 @@ describe.each(models)('%s', (name, model) => {
       }
     expect(most > 0).toBe(name === 'lantern');
   });
+});
+
+test('AC-3.2 what stands on the Plaza looks as big as it is solid', () => {
+  const size = (name: string) => manifest[`${name}.glb`]!.size!.map((side) => side * PLAZA_UNITS);
+  const [crate, stall, ramp, banyan, fence, alun] = [size('crate'), size('stall'), size('ramp'), size('banyan'), size('fence'), size('alun')];
+  for (const side of crate) expect(Math.abs(side - CRATE)).toBeLessThan(0.05);
+  [CART.width, CART.height, CART.depth].forEach((side, axis) => expect(Math.abs(stall[axis]! - side)).toBeLessThan(0.15));
+  [PLATFORM.x + PLATFORM.width / 2 - RAMP.from, PLATFORM.height, PLATFORM.depth].forEach((side, axis) => expect(Math.abs(ramp[axis]! - side)).toBeLessThan(0.15));
+  expect(Math.abs(banyan[0]! - TREE.crown * 2)).toBeLessThan(1);
+  expect(Math.abs(banyan[1]! - (TREE.crownY + TREE.crown))).toBeLessThan(1);
+  expect(Math.abs(fence[0]! - 2)).toBeLessThan(0.3); // twelve pieces on each side, and the width of a post
+  expect(alun[0]!).toBeGreaterThan(PLAZA.half * 2);
 });
 
 describe('textures', () => {

@@ -1,4 +1,13 @@
 {
+  "alun.glb": {
+    "bytes": 45884,
+    "stage": "plaza",
+    "size": [
+      8.5,
+      0.11,
+      8.5
+    ]
+  },
   "angkot.glb": {
     "bytes": 28064,
     "stage": "tokens",
@@ -19,6 +28,15 @@
       0.45,
       0.37,
       0.37
+    ]
+  },
+  "banyan.glb": {
+    "bytes": 72500,
+    "stage": "plaza",
+    "size": [
+      1.77,
+      2.55,
+      1.76
     ]
   },
   "becak.glb": {
@@ -57,6 +75,15 @@
       0.15
     ]
   },
+  "crate.glb": {
+    "bytes": 8208,
+    "stage": "plaza",
+    "size": [
+      0.37,
+      0.37,
+      0.37
+    ]
+  },
   "die.glb": {
     "bytes": 6100,
     "stage": "tokens",
@@ -73,6 +100,15 @@
       2.5,
       0.16,
       2.5
+    ]
+  },
+  "fence.glb": {
+    "bytes": 6516,
+    "stage": "plaza",
+    "size": [
+      0.73,
+      0.46,
+      0.12
     ]
   },
   "flag.glb": {
@@ -183,6 +219,15 @@
       0.95
     ]
   },
+  "ramp.glb": {
+    "bytes": 12384,
+    "stage": "plaza",
+    "size": [
+      2.34,
+      0.54,
+      1.01
+    ]
+  },
   "ruko.glb": {
     "bytes": 14724,
     "stage": "buildings",
@@ -190,6 +235,15 @@
       0.52,
       0.52,
       0.3
+    ]
+  },
+  "stall.glb": {
+    "bytes": 29256,
+    "stage": "plaza",
+    "size": [
+      0.8,
+      0.77,
+      0.43
     ]
   },
   "warung.glb": {

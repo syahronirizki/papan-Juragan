@@ -4,6 +4,9 @@ import type RAPIER from '@dimforge/rapier3d-compat';
 import { PLAZA, type Crate, type Pose } from '@juragan/protocol';
 import { STEP } from './throw.ts';
 
+/** So many units of the Plaza are one tile of the board. */
+export const PLAZA_UNITS = 3;
+
 // ---------------------------------------------------------------- What stands on the square
 
 export const TREE = { x: 0, z: -1.5, trunk: 0.7, height: 5, planter: 1.7, wall: 0.45, crown: 2.7, crownY: 5.3 } as const;
