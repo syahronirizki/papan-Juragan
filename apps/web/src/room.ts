@@ -379,12 +379,12 @@ function say(id: string, emote: Emote): void {
 
 /** A complete description. It only moves the board when it is about another moment than the last message. */
 function take(snapshot: Snapshot): void {
-  const before = room.value?.match?.revision;
+  const isNews = snapshot.match?.revision !== room.value?.match?.revision || (snapshot.match !== null && !shown.value);
+  if (isNews) queue.skip(); // while the seats of the old match are still there: whoever left is not in the new room
   room.value = snapshot;
   tick(snapshot);
   answered(snapshot.match);
-  if (snapshot.match?.revision === before && (shown.value || !snapshot.match)) return;
-  queue.skip();
+  if (!isNews) return;
   lastRoll.value = lastCard.value = null; // nobody tells what was thrown or drawn in between
   log.value = [];
   queue.jump(snapshot.match);

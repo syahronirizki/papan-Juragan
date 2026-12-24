@@ -323,3 +323,16 @@ test('coming back to a later moment does not show an old card or old dice', asyn
   await expect(page.getByTestId('dice')).toHaveText('');
   expect(await page.evaluate(() => window.__juragan.table.world!.group.getObjectByName('die-0')!.visible)).toBe(false);
 });
+
+test('a rematch while the board still plays the end: somebody who left takes nothing along', async ({ page }) => {
+  const { batches } = record(1);
+  const { events, match } = batches.at(-1)!;
+  await enter(page, batches.at(-2)!.match);
+  await settled(page, batches.at(-2)!.match.revision);
+  await say(page, { t: 'events', events, match, clock: null, now: 0 });
+  const lobby = snapshotOf(null, { phase: 'lobby' });
+  await say(page, { t: 'snapshot', snapshot: { ...lobby, seats: lobby.seats.slice(0, 3) } });
+  await expect(page.getByTestId('lobby')).toBeVisible();
+  expect(await page.evaluate(() => window.__juragan.shown.value)).toBeNull();
+  expect((await board(page)).tokens).toEqual([]);
+});
