@@ -19,7 +19,7 @@ No criterion of `spec/acceptance.md` may get worse. No new packages without aski
 | Version | What | State |
 |---|---|---|
 | 1.0.1 | The camera turns to the side of your token. A build plugin with known weaknesses is gone | live since 2026-12-24 |
-| 1.0.2 | Nobody misses their turn: the screen stays on, the tab says when it is your turn, and there is a list of what happened | proposed on 2026-12-24 |
+| 1.0.2 | Nobody misses their turn: the screen stays on, the tab says when it is your turn, and there is a list of what happened | built on 2026-12-24, waits for Roni to try it |
 
 ### 1.0.1
 
@@ -49,6 +49,11 @@ Nothing new was reported from real play, so this comes from looking for what can
 The rules, the numbers and the server stay as they are.
 
 **Done when** browser tests prove all three, in both languages and at the seven screen sizes for the list, and Roni has laid his iPhone down for two minutes during a match without it locking. A browser on a computer cannot prove that last one.
+
+Built on 2026-12-24, with two choices the plan left open:
+
+- When the match starts to wait for you while the list is open, it stays open. Its button then says "Giliran kamu!" with the time running round it. If it closed by itself, a finger on its way to "Tutup" would land on "Tawar" or "Terima tawaran".
+- The key is R. Whoever gave R to something else keeps that, and the list gets another free key.
 
 ## Later, or not at all
 
