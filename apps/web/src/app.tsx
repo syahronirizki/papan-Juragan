@@ -4,7 +4,8 @@ import { PropertySheet, TradeSheet } from './dialogs';
 import { closeDeed, Hud } from './hud';
 import { listenKeys } from './input';
 import { myself } from './parts';
-import { followLink, night, room, selected, shown } from './room';
+import { Plaza } from './plaza';
+import { followLink, jump, leavePlaza, night, room, selected, shown, walk } from './room';
 import { view, type Sheet } from './screen';
 import { ControlsSheet, HelpSheet, Join, Lobby, Menu, PauseSheet, Results, SettingsSheet } from './screens';
 import { calm, change, settings, type Action } from './settings';
@@ -22,11 +23,12 @@ function browse(by: number): void {
 }
 
 /**
- * A key does what the button that carries it does, and nothing when that button is not there. Only during a match: on
- * the other screens a stray Space would create a room, or start the next match for everyone.
+ * A key does what the button that carries it does, and nothing when that button is not there. Only during a match, and
+ * on the Plaza, where the main key jumps: on the other screens a stray Space would create a room, or start the next match for everyone.
  */
 function perform(action: Action): void {
   if (action === 'mute') return change({ mute: !settings.value.mute });
+  if (view.value.screen === 'plaza') return action === 'main' ? jump() : action === 'menu' ? leavePlaza() : undefined;
   if (view.value.screen !== 'match') return;
   if (action === 'next') return browse(1);
   if (action === 'previous') return browse(-1);
@@ -38,7 +40,7 @@ function perform(action: Action): void {
   }
 }
 
-listenKeys(perform);
+listenKeys(perform, () => view.value.screen === 'plaza', walk);
 followLink();
 effect(() => void document.documentElement.classList.toggle('calm', calm.value));
 if (debugScene === null) {
@@ -56,6 +58,8 @@ function Screen() {
       return <Join />;
     case 'lobby':
       return <Lobby />;
+    case 'plaza':
+      return <Plaza />;
     case 'match':
       return state && <Hud state={state} />;
     case 'results':

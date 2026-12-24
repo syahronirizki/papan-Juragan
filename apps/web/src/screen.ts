@@ -1,7 +1,7 @@
 // Where the player is. Every change goes through here, and one that does not exist is refused.
 import { signal } from '@preact/signals';
 
-export const SCREENS = ['menu', 'join', 'lobby', 'match', 'results'] as const;
+export const SCREENS = ['menu', 'join', 'lobby', 'plaza', 'match', 'results'] as const;
 export type Screen = (typeof SCREENS)[number];
 /** Opens on top of a screen, one on top of the other. */
 export const SHEETS = ['settings', 'controls', 'help', 'pause', 'property', 'trade'] as const;
@@ -10,7 +10,8 @@ export type Sheet = (typeof SHEETS)[number];
 const NEXT: Record<Screen, readonly Screen[]> = {
   menu: ['join', 'lobby'],
   join: ['menu', 'lobby', 'match', 'results'], // a known seat comes back into whatever the room is doing
-  lobby: ['menu', 'match', 'results'],
+  lobby: ['menu', 'plaza', 'match', 'results'],
+  plaza: ['lobby'], // also when a match begins or the room is gone: whoever leaves has to clear up first
   match: ['menu', 'results', 'lobby'],
   results: ['menu', 'lobby', 'match'],
 };

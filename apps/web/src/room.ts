@@ -9,6 +9,7 @@ import { t, type TextKey } from './i18n';
 import { EventQueue } from './queue';
 import { go, view as place } from './screen';
 import type { MatchView } from './scene/match';
+import type { Table } from './scene/open';
 import { hear } from './speaker';
 import { recall, remember } from './storage';
 
@@ -54,6 +55,7 @@ export const focused = computed(() => {
 
 // ---------------------------------------------------------------- From the server to the board
 
+let table: Table | null = null;
 let view: MatchView | null = null;
 
 const queue = new EventQueue({
@@ -96,8 +98,10 @@ function settle(played: boolean): void {
 }
 
 /** Connects the store to a freshly built scene, or lets go of it. Without a scene the match goes on, only unseen. */
-export function attach(next: MatchView | null): void {
-  view = next;
+export function attach(to: Table | null): void {
+  leavePlaza();
+  table = to;
+  const next = (view = to?.match ?? null);
   queue.play =
     next &&
     ((event, signal) => {
@@ -124,6 +128,61 @@ effect(() => {
 // Nobody saw it, so nobody needs to see it later: go to where the match is now.
 document.addEventListener('visibilitychange', () => queue.skip());
 
+// ---------------------------------------------------------------- The Plaza
+
+/** The Plaza is there, and not only on its way. */
+export const strolling = signal(false);
+/** The coins everybody has found on the Plaza, by the id of their seat. They are worth nothing in a match. */
+export const purses = signal<Readonly<Record<string, number>>>({});
+/** Whoever stands still for so long goes back to the lobby, in milliseconds. */
+const IDLE = 5 * 60_000;
+let idle: ReturnType<typeof setTimeout> | undefined;
+
+/** From the lobby to the Plaza. */
+export async function enterPlaza(): Promise<void> {
+  if (!table || !go('plaza')) return;
+  problem.value = null;
+  try {
+    const plaza = await table.enter(() => ({
+      guests: room.value!.seats,
+      me: mySeat.value,
+      tell(step) {
+        send({ t: 'plazaMove', ...step });
+        // Only what moves is told, so this is when our token moved last.
+        clearTimeout(idle);
+        idle = setTimeout(() => {
+          leavePlaza();
+          problem.value = 'plazaIdle';
+        }, IDLE);
+      },
+      hear,
+    }));
+    if (plaza) strolling.value = true;
+  } catch (error) {
+    console.warn('The Plaza did not open.', error);
+    leavePlaza();
+    problem.value = 'plazaFailed';
+  }
+}
+
+/** Back to the lobby, at once: whatever comes next finds the board as it was. */
+export function leavePlaza(): void {
+  if (place.value.screen !== 'plaza') return;
+  clearTimeout(idle);
+  table?.leave();
+  if (strolling.value) send({ t: 'plazaMove', at: null, crates: [] });
+  strolling.value = false;
+  go('lobby');
+}
+
+export const walk = (side: number, ahead: number): void => table?.plaza?.walk(side, ahead);
+export const jump = (): void => table?.plaza?.jump();
+
+effect(() => {
+  const seats = room.value?.seats;
+  if (strolling.value && seats) table?.plaza?.cast(seats);
+});
+
 // ---------------------------------------------------------------- Connection
 
 let connection: Connection | null = null;
@@ -149,6 +208,7 @@ let attempt = 0;
 /** Back to the entrance, with the reason if there is one. */
 function fail(key: TextKey | null): void {
   attempt++;
+  leavePlaza();
   connection?.close();
   connection = null;
   practising = false;
@@ -193,6 +253,7 @@ export function joinRoom(input: string, name = nickname.value): void {
 
   connection?.close();
   problem.value = null;
+  purses.value = {};
   status.value = 'connecting';
   roomCode.value = code.data;
   const key = tokenKey(code.data);
@@ -249,12 +310,16 @@ export function choosePiece(piece: Piece): void {
 
 function receive(message: ServerMessage): void {
   const known = room.value;
+  // Before anything of the match is put on the board.
+  if (message.t === 'events' || ('snapshot' in message && message.snapshot.phase !== 'lobby')) leavePlaza();
   switch (message.t) {
     case 'welcome':
       mySeat.value = message.seat;
       status.value = 'open';
       showAddress(roomCode.value);
       take(message.snapshot);
+      // The server has forgotten where we were on the Plaza.
+      if (strolling.value) table?.plaza?.start(message.snapshot.seats);
       if (practising) {
         practising = false;
         send({ t: 'configure', mode: 'cepat' });
@@ -268,7 +333,15 @@ function receive(message: ServerMessage): void {
       return take(message.snapshot);
     case 'presence':
       if (known) room.value = { ...known, host: message.host, seats: message.seats };
+      // A purse lasts as long as the connection.
+      purses.value = Object.fromEntries(Object.entries(purses.value).filter(([id]) => message.seats.some((seat) => seat.id === id && seat.connected)));
       return;
+    case 'plazaState': {
+      const before = purses.value[mySeat.value] ?? 0;
+      purses.value = { ...purses.value, ...Object.fromEntries(message.purses.map(({ seat, coins }) => [seat, coins])) };
+      if (strolling.value && purses.value[mySeat.value]! > before) hear('coin');
+      return table?.plaza?.news(message);
+    }
     case 'clock':
       return tick(message);
     case 'events': {
@@ -342,6 +415,7 @@ effect(() => {
   const phase = room.value?.phase;
   if (!phase || phase === 'closed') return;
   const over = shown.value?.step.type === 'over' && !playing.value;
+  if (phase === 'lobby' && place.peek().screen === 'plaza') return;
   const to = phase === 'lobby' ? 'lobby' : phase === 'results' && over ? 'results' : 'match';
   if (place.peek().screen !== to) go(to);
 });

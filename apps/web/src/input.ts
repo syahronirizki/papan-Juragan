@@ -14,13 +14,56 @@ export function actionFor({ key, ctrlKey, altKey, metaKey }: Press, keys: Keys):
   return (Object.keys(keys) as Action[]).find((action) => keys[action] === name) ?? ALWAYS[name] ?? null;
 }
 
+/** Where the walking keys go: to the right, and ahead. By their place on the keyboard, whatever is printed on them. */
+const STEPS: Record<string, readonly [side: number, ahead: number]> = {
+  KeyW: [0, 1],
+  ArrowUp: [0, 1],
+  KeyA: [-1, 0],
+  ArrowLeft: [-1, 0],
+  KeyS: [0, -1],
+  ArrowDown: [0, -1],
+  KeyD: [1, 0],
+  ArrowRight: [1, 0],
+};
+
+/** All keys that are held together. No faster than one of them, and none when they cancel each other out. */
+export function stepsOf(held: Iterable<string>): [side: number, ahead: number] {
+  let [side, ahead] = [0, 0];
+  for (const key of held) {
+    side += STEPS[key]![0];
+    ahead += STEPS[key]![1];
+  }
+  const long = Math.max(Math.hypot(side, ahead), 1);
+  return [side / long, ahead / long];
+}
+
 const TYPING = 'input, select, textarea, [contenteditable]';
 const PRESSED = new Set([' ', 'Enter']);
 
-/** Nothing is remembered between two presses, so nothing can get stuck when the window loses the keyboard. */
-export function listenKeys(perform: (action: Action) => void): void {
+/**
+ * Tells `perform` about every key that means something, and `walk` which way to go for as long as `walks` says that
+ * there is something to walk on. Only the walking keys are remembered while they are down.
+ */
+export function listenKeys(perform: (action: Action) => void, walks: () => boolean, walk: (side: number, ahead: number) => void): void {
+  const held = new Set<string>();
+  const step = () => walk(...stepsOf(held));
+  addEventListener('keyup', ({ code }) => held.delete(code) && step());
+  // Whatever was held is let go where we cannot see it.
+  const forget = () => {
+    if (held.size === 0) return;
+    held.clear();
+    step();
+  };
+  addEventListener('blur', forget);
+  document.addEventListener('visibilitychange', forget);
+
   addEventListener('keydown', (event) => {
     const target = event.target instanceof Element ? event.target : document.body;
+    if (STEPS[event.code] && walks() && !event.ctrlKey && !event.altKey && !event.metaKey && !document.querySelector('dialog:modal')) {
+      event.preventDefault();
+      held.add(event.code);
+      return step();
+    }
     const onButton = PRESSED.has(event.key) && target.closest('button, a, summary') !== null;
     // Whoever still holds the key down has not decided anything about the next button.
     if (event.repeat && onButton) return event.preventDefault();

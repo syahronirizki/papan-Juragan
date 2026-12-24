@@ -53,8 +53,17 @@ export function shallow(source: BufferGeometry): BufferGeometry {
   return copy;
 }
 
+interface Placing {
+  /** Whether it casts a shadow. */
+  cast?: boolean;
+  to?: Group;
+}
+
 export class World {
   readonly group = new Group();
+  readonly #board = new Group();
+  /** What stands beside the board. */
+  readonly #beside = new Group();
   readonly materials: Materials;
   readonly #stage: Stage;
   readonly #files: ReadonlyMap<string, Asset>;
@@ -97,7 +106,7 @@ export class World {
     const uv = table.geometry.attributes.uv!;
     for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 20, uv.getY(i) * 20);
     table.position.y = TABLE_Y;
-    this.#add(table, 'wood', { cast: false });
+    this.#add(table, 'wood', { cast: false, to: this.group });
     this.#put('board.glb', 'tray', 'paint', [0, TABLE_Y, 0]);
     this.#put('board.glb', 'sea', 'water', [0, TABLE_Y, 0], { cast: false });
     this.#put('islands.glb', 'islands', 'paint', [ISLANDS.x, ISLANDS.y, ISLANDS.z]);
@@ -113,17 +122,25 @@ export class World {
 
     // ---- Around the board
     const [cup, jar] = OBSTACLES;
-    this.#put('coffee.glb', 'saucer', 'gloss', [cup.x, TABLE_Y, cup.z]);
-    this.#put('coffee.glb', 'glass', 'glass', [cup.x, TABLE_Y, cup.z], { cast: false });
-    this.#put('jar.glb', 'body', 'gloss', [jar.x, TABLE_Y, jar.z]);
-    this.#put('jar.glb', 'glass', 'glass', [jar.x, TABLE_Y, jar.z], { cast: false });
+    this.#put('coffee.glb', 'saucer', 'gloss', [cup.x, TABLE_Y, cup.z], { to: this.#beside });
+    this.#put('coffee.glb', 'glass', 'glass', [cup.x, TABLE_Y, cup.z], { cast: false, to: this.#beside });
+    this.#put('jar.glb', 'body', 'gloss', [jar.x, TABLE_Y, jar.z], { to: this.#beside });
+    this.#put('jar.glb', 'glass', 'glass', [jar.x, TABLE_Y, jar.z], { cast: false, to: this.#beside });
     this.#lanterns = this.#market();
 
     this.#blobs = this.#makeBlobs();
+    this.group.add(this.#board, this.#beside);
     stage.scene.add(this.group);
     this.setQuality(stage.level);
     this.setTime(0);
     this.setLanterns(0);
+  }
+
+  /** Takes the board off the table, so that something else can stand there under the same light, or puts it back. */
+  clear(away: boolean): void {
+    this.#board.visible = !away;
+    // Meanwhile nobody sees what the cup and the jar throw on the wood, and each of them costs a draw call.
+    for (const thing of this.#beside.children) if (thing.userData.kind !== 'glass') thing.castShadow = !away;
   }
 
   /** How far the match is, from 0 to 1. */
@@ -254,7 +271,7 @@ export class World {
   readonly #color = new Color();
 
   /** Puts a loaded model into the world with the game's own materials. */
-  adopt(object: Object3D): void {
+  adopt(object: Object3D, parent = this.group): void {
     object.traverse((part) => {
       if (!(part instanceof Mesh)) return;
       const kind = (part.material as Material).name;
@@ -262,7 +279,7 @@ export class World {
       part.castShadow = part.receiveShadow = true;
       part.material = this.materials.get(part.userData.kind as MaterialKind, this.#stage.level.clearcoat);
     });
-    this.group.add(object);
+    parent.add(object);
   }
 
   update(): void {
@@ -308,23 +325,23 @@ export class World {
 
   // ---------------------------------------------------------------- Building the scene
 
-  #add(mesh: Mesh, kind: MaterialKind, { cast = true } = {}): void {
+  #add(mesh: Mesh, kind: MaterialKind, { cast = true, to = this.#board }: Placing = {}): void {
     mesh.userData.kind = kind;
     mesh.material = this.materials.get(kind, this.#stage.level.clearcoat);
     mesh.castShadow = cast;
     mesh.receiveShadow = kind !== 'glass';
-    this.group.add(mesh);
+    to.add(mesh);
   }
 
-  #put(file: string, part: string, kind: MaterialKind, [x, y, z]: [number, number, number], options?: { cast?: boolean }): void {
+  #put(file: string, part: string, kind: MaterialKind, [x, y, z]: [number, number, number], options?: Placing): void {
     const mesh = new Mesh(partOf(this.#files.get(file)!, part));
     mesh.position.set(x, y, z);
     this.#add(mesh, kind, options);
   }
 
   /** Many copies of one model in one draw call, none of them shown yet. */
-  many(file: string, kind: MaterialKind, capacity: number, options?: { cast?: boolean }): InstancedMesh {
-    const geometry = shallow(partOf(this.#files.get(file)!));
+  many(file: string, kind: MaterialKind, capacity: number, { files = this.#files, ...options }: Placing & { files?: ReadonlyMap<string, Asset> } = {}): InstancedMesh {
+    const geometry = shallow(partOf(files.get(file)!));
     geometry.setAttribute('tint', new InstancedBufferAttribute(new Float32Array(capacity * 3), 3));
     const mesh = new InstancedMesh(geometry, undefined, capacity);
     mesh.name = file.split('.')[0]!;

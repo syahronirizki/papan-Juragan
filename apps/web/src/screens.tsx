@@ -7,11 +7,11 @@ import { PLAYER_COLORS } from './colors';
 import { money, t, type TextKey } from './i18n';
 import { usePanel } from './panels';
 import { BackButton, keyName, Main, myself, nameOf, Notice, Picture, seatInfo, Sheet, tileName } from './parts';
-import { alone, choosePiece, createRoom, giveUp, joinRoom, leave, mySeat, nickname, practise, problem, room, roomCode, send, status } from './room';
+import { alone, choosePiece, createRoom, enterPlaza, giveUp, joinRoom, leave, mySeat, nickname, practise, problem, purses, room, roomCode, send, status } from './room';
 import { close, go, open } from './screen';
 import { ACTIONS, bind, change, DEFAULT_KEYS, settings, type Action, type Settings } from './settings';
 import { hear } from './speaker';
-import { Trouble } from './table';
+import { sight, Trouble } from './table';
 
 /** A plate beside the board. The keyboard and a screen reader start at its title, except on the very first one. */
 let first = true;
@@ -155,13 +155,21 @@ export function Lobby() {
     <Plate title={t('room')} name="lobby">
       <Invitation />
       <section>
-        <h2>{t('seats')}</h2>
+        <div class="title">
+          <h2>{t('seats')}</h2>
+          {sight.value !== 'none' && (
+            <button type="button" class="second" aria-disabled={sight.value === 'soon' || undefined} onClick={() => sight.value === 'here' && enterPlaza()}>
+              {t('toPlaza')}
+            </button>
+          )}
+        </div>
         <ul class="seats">
           {seats.map(({ id, name, piece, bot, ready, connected }) => (
             <li key={id}>
               <Picture piece={piece} />
               <span>
                 <b>{name}</b> <small class={ready || id === host ? 'gain' : ''}>{id === host ? t('host') : bot ? t('bot') : !connected ? t('away') : t(ready ? 'isReady' : 'notReady')}</small>
+                {purses.value[id] ? <small> {t('coins', { n: purses.value[id] })}</small> : null}
               </span>
               {isHost && id !== host && (
                 <button type="button" class="tool" aria-label={t('removeSeat', { name })} title={t('removeSeat', { name })} onClick={() => send({ t: 'removeSeat', seat: id })}>
@@ -420,6 +428,10 @@ export function ControlsSheet() {
         <section>
           <h3>{t('mouse')}</h3>
           <p>{t('mouseHelp')}</p>
+        </section>
+        <section>
+          <h3>{t('plaza')}</h3>
+          <p>{t('plazaHelp')}</p>
         </section>
         <section>
           <h3>{t('keyboard')}</h3>

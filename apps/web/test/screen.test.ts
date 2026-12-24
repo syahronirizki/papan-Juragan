@@ -7,7 +7,8 @@ const at = (screen: Screen, ...sheets: Sheet[]) => (view.value = { screen, sheet
 const WAYS: Record<Screen, Screen[]> = {
   menu: ['join', 'lobby'], // a code to type, a new room
   join: ['menu', 'lobby', 'match', 'results'], // a known seat comes back into whatever the room is doing
-  lobby: ['menu', 'match', 'results'], // results: the whole match went by without a connection
+  lobby: ['menu', 'plaza', 'match', 'results'], // results: the whole match went by without a connection
+  plaza: ['lobby'], // the way out goes through the lobby, also when a match begins
   match: ['menu', 'results', 'lobby'],
   results: ['menu', 'lobby', 'match'],
 };

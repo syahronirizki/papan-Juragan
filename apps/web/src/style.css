@@ -364,6 +364,13 @@ dialog kbd {
   gap: 0.625rem;
 }
 
+/* A heading with something to do beside it. */
+.title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
 .buttons {
   display: grid;
   grid-template-columns: 1fr 1.7fr;
@@ -509,6 +516,97 @@ input[type='checkbox'],
   height: 1.375rem;
   margin: 0;
   accent-color: var(--cobalt);
+}
+
+/* ---------------------------------------------------------------- The Plaza */
+
+.walk .tool {
+  top: var(--top);
+  left: var(--left);
+  padding: 0 1rem 0 0.75rem;
+  font-weight: 700;
+}
+
+.told {
+  top: calc(var(--top) + 3.25rem);
+  left: var(--left);
+  max-width: 22rem;
+  display: grid;
+  justify-items: start;
+  gap: 0.25rem;
+}
+
+.told p:not(:empty),
+.keyed {
+  padding: 0.375rem 0.875rem;
+  border-radius: 1rem;
+  color: #fff;
+  background: var(--glass);
+}
+
+.keyed {
+  bottom: var(--bottom);
+  left: 50%;
+  translate: -50% 0;
+  width: max-content;
+  max-width: calc(100% - 1.5rem);
+}
+
+.stick,
+.jump {
+  bottom: calc(var(--bottom) + 0.5rem);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  touch-action: none;
+  user-select: none;
+}
+
+.stick {
+  left: calc(var(--left) + 0.5rem);
+  width: 8rem;
+  height: 8rem;
+  background: var(--glass);
+  box-shadow: inset 0 0 0 3px rgb(255 255 255 / 0.5);
+}
+
+.stick span {
+  width: 4rem;
+  height: 4rem;
+  border-radius: 50%;
+  background: var(--enamel);
+  box-shadow: 0 0 0 3px var(--cobalt);
+  pointer-events: none;
+}
+
+.jump {
+  right: calc(var(--right) + 0.5rem);
+  width: 5.5rem;
+  height: 5.5rem;
+  border: 0;
+  color: #fff;
+  background: var(--cobalt);
+  box-shadow: 0 0 0 3px var(--enamel);
+  font: 400 1.125rem/1 var(--display);
+}
+
+.jump:active {
+  scale: 0.94;
+}
+
+@media (any-pointer: coarse) {
+  .stick,
+  .jump {
+    display: flex;
+  }
+}
+
+/* Whoever has no keyboard needs no words about one. */
+@media not ((hover: hover) and (pointer: fine)) {
+  .keyed {
+    display: none;
+  }
 }
 
 /* ---------------------------------------------------------------- Around the board */

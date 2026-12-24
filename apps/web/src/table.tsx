@@ -21,7 +21,10 @@ const quality = computed(() => settings.value.quality);
 const loading = signal<{ percent: number; stage: StageName } | null>({ percent: 0, stage: 'board' });
 /** `missing`: some files, and plain shapes stand in for them. `failed`: the whole scene, so there is nothing to see. */
 const trouble = signal<'noWebgl' | 'missing' | 'failed' | null>(null);
-const STAGES: Record<StageName, TextKey> = { board: 'loadingBoard', buildings: 'loadingBuildings', tokens: 'loadingTokens', surroundings: 'loadingSurroundings' };
+const STAGES: Record<StageName, TextKey> = { board: 'loadingBoard', buildings: 'loadingBuildings', tokens: 'loadingTokens', surroundings: 'loadingSurroundings', plaza: 'loadingPlaza' };
+
+/** Whether there is a table to show things on: not yet, or never. */
+export const sight = computed(() => (trouble.value === 'noWebgl' || trouble.value === 'failed' ? 'none' : loading.value ? 'soon' : 'here'));
 
 /** WebGL 2 is checked before anything of the scene is downloaded. */
 function hasWebgl(): boolean {
@@ -89,7 +92,8 @@ function mount(canvas: HTMLCanvasElement): () => void {
       loading.value = { percent: 0, stage: 'board' };
       const complete = await table.open();
       if (gone || complete === null) return;
-      attach((match = table.match));
+      match = table.match;
+      attach(table);
       loading.value = null;
       if (!complete) trouble.value = 'missing';
     };
@@ -104,7 +108,7 @@ function mount(canvas: HTMLCanvasElement): () => void {
     canvas.addEventListener('webglcontextrestored', reopen, listening);
     listenPointers(
       canvas,
-      { orbit: (sideways, upwards) => own.rig.orbit(sideways, upwards), zoom: (factor) => own.rig.zoom(factor), tap: (x, y) => own.onTap?.(x, y) },
+      { orbit: (sideways, upwards) => (table.plaza ?? own.rig).orbit(sideways, upwards), zoom: (factor) => (table.plaza ?? own.rig).zoom(factor), tap: (x, y) => own.onTap?.(x, y) },
       listening.signal,
     );
     onPanels((boxes) => own.setPanels(boxes));

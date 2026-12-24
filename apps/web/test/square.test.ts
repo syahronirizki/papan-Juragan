@@ -3,7 +3,8 @@ import { COIN_SPOTS, ENTRANCES, inPlaza, PLAZA, type Crate, type Pose } from '@j
 import { beforeAll, describe, expect, it } from 'vitest';
 import { newSquare, push } from '../../server/src/plaza.ts';
 import { Trail } from '../src/scene/trail.ts';
-import { CRATE, JUMP, PLATFORM, RAMP, Square, type Wish } from '../src/scene/square.ts';
+import { Follower } from '../src/scene/follow.ts';
+import { CART, CARTS, CRATE, JUMP, PLATFORM, RAMP, Square, TREE, type Shown, type Wish } from '../src/scene/square.ts';
 
 beforeAll(() => RAPIER.init());
 
@@ -361,14 +362,98 @@ describe('AC-3.2 AC-11.3 crates and other tokens', () => {
 });
 
 describe('the camera', () => {
-  it('comes closer rather than go through the fence or the tree', () => {
+  /** Whether a straight line meets something that can be seen through nowhere. Looks at a point every tenth of a unit. */
+  const meets = (from: Shown, to: Shown): string | null => {
+    const long = Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z);
+    for (let i = 0; i <= long * 10; i++) {
+      const share = Math.min(i / Math.max(long * 10, 0.001), 1);
+      const [x, y, z] = [from.x + (to.x - from.x) * share, from.y + (to.y - from.y) * share, from.z + (to.z - from.z) * share];
+      if (Math.abs(Math.max(Math.abs(x), Math.abs(z)) - 12.1) < 0.2 && y < 1.4) return `the fence at ${x}, ${y}, ${z}`;
+      if (Math.hypot(x - TREE.x, z - TREE.z) < TREE.trunk && y < TREE.height) return `the trunk at ${x}, ${y}, ${z}`;
+      if (Math.hypot(x - TREE.x, y - TREE.crownY, z - TREE.z) < TREE.crown) return `the crown at ${x}, ${y}, ${z}`;
+      for (const cart of CARTS) if (Math.hypot(x - cart.x, z - cart.z) < CART.depth / 2 && y < CART.height) return `a cart at ${x}, ${y}, ${z}`;
+    }
+    return null;
+  };
+
+  it('never goes through the fence, the tree or a cart, wherever the token is and whichever way one looks', () => {
     const square = new Square(RAPIER, at(0, 11));
-    square.update(1 / 60, STILL);
-    expect(square.roomFor(0, 0.3, 1, 6)).toBeLessThan(1.1); // towards the fence, which is one unit away
-    expect(square.roomFor(0, 0.3, -1, 6)).toBeCloseTo(6, 1); // over the open square
-    square.put(at(0, -4));
-    square.update(1 / 60, STILL);
-    expect(square.roomFor(0, 0.1, 1, 6)).toBeLessThan(2.5);
+    const follow = new Follower(square, () => false);
+    let looked = 0;
+    for (let x = -11.55; x <= 11.55; x += 2.31)
+      for (let z = -11.55; z <= 11.55; z += 2.31) {
+        if (Math.hypot(x - TREE.x, z - TREE.z) < TREE.planter + 0.5 || CARTS.some((cart) => Math.hypot(x - cart.x, z - cart.z) < 2)) continue;
+        square.put(at(x, z));
+        for (let turn = 0; turn < 12; turn++) {
+          follow.orbit(Math.PI / 6, turn % 2 ? 9 : -0.7);
+          follow.update(1 / 60, 0);
+          expect(meets(follow.eye, follow.target)).toBeNull();
+          looked++;
+        }
+      }
+    expect(looked).toBeGreaterThan(1000);
+    square.dispose();
+  });
+
+  it('stays out of the tree while the token walks and jumps around it', () => {
+    const square = new Square(RAPIER, at(0, 4));
+    const follow = new Follower(square, () => false);
+    for (let i = 0; i < 60 * 20; i++) {
+      const [x, z] = [TREE.x - square.me.x, TREE.z - square.me.z];
+      square.update(1 / 60, { x: x * 0.2 + z * 0.3, z: z * 0.2 - x * 0.3, jump: i % 40 < 5 }); // around it, and up the wall
+      follow.update(1 / 60, 0);
+      expect(meets(follow.eye, follow.target)).toBeNull();
+    }
+    square.dispose();
+  });
+
+  it('stays below the crown when the token has climbed up under it', () => {
+    const square = new Square(RAPIER, at(TREE.x + 1.5, TREE.z, 1.4));
+    const follow = new Follower(square, () => false);
+    for (let i = 0; i < 60; i++) follow.update(1 / 60, 0);
+    expect(meets(follow.eye, follow.target)).toBeNull();
+    square.dispose();
+  });
+
+  it('comes closer at once and goes back slowly', () => {
+    const square = new Square(RAPIER, at(0, 5));
+    const follow = new Follower(square, () => false);
+    const away = () => Math.hypot(follow.eye.x - follow.target.x, follow.eye.y - follow.target.y, follow.eye.z - follow.target.z);
+    follow.update(1 / 60, 0);
+    const far = away();
+    square.put(at(0, -5)); // the tree is between here and where the camera wants to be
+    follow.update(1 / 60, 0);
+    expect(away()).toBeLessThan(far - 2);
+    square.put(at(0, 5));
+    follow.update(1 / 60, 0);
+    expect(away()).toBeLessThan(far - 1);
+    for (let i = 0; i < 120; i++) follow.update(1 / 60, 0);
+    expect(away()).toBeCloseTo(far, 1);
+    square.dispose();
+  });
+
+  it('turns along with whoever walks sideways, unless they want less motion', () => {
+    const square = new Square(RAPIER, at(0, 5));
+    for (const calm of [false, true]) {
+      const follow = new Follower(square, () => calm);
+      for (let i = 0; i < 60; i++) follow.update(1 / 60, 1);
+      if (calm) expect(follow.azimuth).toBe(0);
+      else expect(follow.azimuth).toBeLessThan(-0.3); // to the right
+    }
+    square.dispose();
+  });
+
+  it('takes "ahead" and "to the right" as they are on the screen', () => {
+    const square = new Square(RAPIER, at(0, 5));
+    const follow = new Follower(square, () => true);
+    const wish = { x: 0, z: 0, jump: false };
+    follow.steer(0, 1, wish);
+    expect([wish.x, wish.z]).toEqual([expect.closeTo(0), expect.closeTo(-1)]);
+    follow.steer(1, 0, wish);
+    expect([wish.x, wish.z]).toEqual([expect.closeTo(1), expect.closeTo(0)]);
+    follow.orbit(-Math.PI / 2, 0); // now it looks along x
+    follow.steer(0, 1, wish);
+    expect([wish.x, wish.z]).toEqual([expect.closeTo(1), expect.closeTo(0)]);
     square.dispose();
   });
 });

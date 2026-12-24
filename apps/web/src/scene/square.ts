@@ -51,8 +51,11 @@ const SOLID = 0x0001_ffff;
 const FLOOR = 0x0002_ffff;
 const OTHER = 0x0004_0008;
 const LOOSE = 0x0008_ffff;
+const FENCE = 0x0010_ffff;
 /** The floor is only there for crates. The controller now and then stumbles over a flat one. */
 const ALL_BUT_FLOOR = 0xffff_fffd;
+/** What the camera cannot see through. It looks over the fence, which goes on upwards only for tokens and crates. */
+const OPAQUE = 0xffff_0001;
 const LONGEST = 0.1;
 const UPRIGHT = { x: 0, y: 0, z: 0, w: 1 };
 /** What looks up more than this is something to stand on, not to run into. */
@@ -166,8 +169,8 @@ export class Square {
     solid(ColliderDesc.cuboid(half + 4, 1, half + 4), 0, -1, 0).setCollisionGroups(FLOOR);
     // The fence goes on upwards, unseen, so that nobody gets over it, and is as thick as a crate could ever be pressed in.
     for (const side of [-1, 1]) {
-      solid(ColliderDesc.cuboid(2, 12, half + 4), side * (half + 2), 10, 0);
-      solid(ColliderDesc.cuboid(half + 4, 12, 2), 0, 10, side * (half + 2));
+      solid(ColliderDesc.cuboid(2, 12, half + 4), side * (half + 2), 10, 0).setCollisionGroups(FENCE);
+      solid(ColliderDesc.cuboid(half + 4, 12, 2), 0, 10, side * (half + 2)).setCollisionGroups(FENCE);
     }
     solid(ColliderDesc.cylinder(TREE.height / 2, TREE.trunk), TREE.x, TREE.height / 2, TREE.z);
     solid(ColliderDesc.cylinder(TREE.wall / 2, TREE.planter), TREE.x, TREE.wall / 2, TREE.z);
@@ -259,11 +262,11 @@ export class Square {
     for (let i = 0; i < this.#crates.length; i++) blend(this.#crates[i]!.before, this.#crates[i]!.now, mix, this.crates[i]!);
   }
 
-  /** How far the camera can go from the head of our token in this direction before something is in the way. */
-  roomFor(x: number, y: number, z: number, distance: number): number {
+  /** How far the camera can go in this direction before something is in the way, from so high over our token's feet. */
+  roomFor(x: number, y: number, z: number, distance: number, height: number): number {
     const length = Math.hypot(x, y, z);
     const hit = this.#world.castShape(
-      set(this.#spot, this.me.x, this.me.y + 0.9, this.me.z),
+      set(this.#spot, this.me.x, this.me.y + height, this.me.z),
       UPRIGHT,
       set(this.#way, x / length, y / length, z / length),
       this.#eye,
@@ -271,7 +274,7 @@ export class Square {
       distance,
       true,
       this.#rapier.QueryFilterFlags.ONLY_FIXED,
-      ALL_BUT_FLOOR,
+      OPAQUE,
     );
     return hit ? hit.time_of_impact : distance;
   }

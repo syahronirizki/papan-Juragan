@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { actionFor, dragged } from '../src/input';
+import { actionFor, dragged, stepsOf } from '../src/input';
 import { DEFAULT_KEYS, type Action } from '../src/settings';
 
 const press = (key: string, held: Partial<Record<'ctrlKey' | 'altKey' | 'metaKey', boolean>> = {}) => ({ key, ctrlKey: false, altKey: false, metaKey: false, ...held });
@@ -23,6 +23,22 @@ describe('AC-4.1 what a key means', () => {
 
   it('is nothing for other keys', () => {
     for (const key of ['x', 'Tab', 'Shift', 'F5', 'Dead', 'Unidentified']) expect(actionFor(press(key), DEFAULT_KEYS), key).toBeNull();
+  });
+});
+
+describe('AC-4.1 the keys to walk with', () => {
+  it.each<[string[], number, number]>([
+    [[], 0, 0],
+    [['KeyW'], 0, 1],
+    [['ArrowUp'], 0, 1],
+    [['KeyS'], 0, -1],
+    [['ArrowLeft'], -1, 0],
+    [['KeyD'], 1, 0],
+    [['KeyA', 'KeyD'], 0, 0], // both ways at once
+    [['KeyW', 'ArrowUp'], 0, 1], // no faster than with one
+    [['KeyW', 'KeyD'], Math.SQRT1_2, Math.SQRT1_2],
+  ])('%j go %d to the right and %d ahead', (held, side, ahead) => {
+    expect(stepsOf(held)).toEqual([expect.closeTo(side), expect.closeTo(ahead)]);
   });
 });
 

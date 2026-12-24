@@ -43,10 +43,21 @@ const id = {
   needTwo: 'Perlu minimal 2 pemain. Ajak teman atau tambah bot.',
   waitReady: 'Menunggu {name} siap.',
   waitHost: 'Menunggu {name} memulai permainan.',
+  toPlaza: 'Ke alun-alun',
+  coins: 'Koin: {n}',
   leave: 'Keluar',
   leaveSure: 'Yakin keluar? Bot akan meneruskan permainanmu dan kamu tidak bisa kembali.',
   leaveYes: 'Ya, keluar',
   stay: 'Tetap main',
+
+  // ---- The Plaza
+  plaza: 'Alun-alun',
+  loadingPlaza: 'Menyapu alun-alun…',
+  jump: 'Lompat',
+  walkHelp: 'WASD atau tombol panah untuk jalan, {key} untuk lompat',
+  plazaHelp: 'Tempat jalan-jalan sambil menunggu. Papan ketik: WASD atau tombol panah untuk jalan, tombol utama untuk lompat. Layar sentuh: stik di kiri bawah dan tombol di kanan bawah. Koin yang kamu temukan hanya untuk gaya, tidak dipakai di permainan.',
+  plazaIdle: 'Kamu diam lima menit, jadi kembali ke ruangan.',
+  plazaFailed: 'Alun-alun belum bisa dibuka. Periksa sambungan internet, lalu muat ulang halaman.',
 
   // ---- Connection
   connecting: 'Menyambung…',
@@ -391,10 +402,20 @@ const en: Record<TextKey, string> = {
   needTwo: 'At least 2 players are needed. Invite friends or add a bot.',
   waitReady: 'Waiting until {name} is ready.',
   waitHost: 'Waiting for {name} to start the match.',
+  toPlaza: 'To the Plaza',
+  coins: 'Coins: {n}',
   leave: 'Leave',
   leaveSure: 'Leave for good? A bot goes on in your place and you cannot come back.',
   leaveYes: 'Yes, leave',
   stay: 'Keep playing',
+
+  plaza: 'Plaza',
+  loadingPlaza: 'Sweeping the Plaza…',
+  jump: 'Jump',
+  walkHelp: 'WASD or the arrow keys to walk, {key} to jump',
+  plazaHelp: 'A place to walk around while you wait. Keyboard: WASD or the arrow keys to walk, the main key to jump. Touch: the stick at the bottom left and the button at the bottom right. The coins you find are only for show, they are not used in a match.',
+  plazaIdle: 'You stood still for five minutes, so you are back in the room.',
+  plazaFailed: 'The Plaza could not be opened. Check the internet connection, then reload the page.',
 
   connecting: 'Connecting…',
   reconnecting: 'Connection lost. Trying again…',
