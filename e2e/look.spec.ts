@@ -1,0 +1,82 @@
+// Every screen, panel and dialog: accessible, big enough for a finger, nothing cut off, and nothing in the way of something else. In both languages.
+import AxeBuilder from '@axe-core/playwright';
+import type { Page } from '@playwright/test';
+import { expect, test } from './fixtures';
+import { SHOTS, visit } from './shots';
+
+/** What a person would notice (the "giliran" tag sticks out of its plate on purpose): text that does not fit, things beyond the edge, and targets too small for a finger. */
+const flaws = (page: Page, touch: boolean) =>
+  page.evaluate((touch) => {
+    const found: string[] = [];
+    const name = (element: Element) => `${element.tagName.toLowerCase()}.${element.className} "${(element.textContent || element.ariaLabel || element.id).trim().slice(0, 30)}"`;
+    const { innerWidth, innerHeight } = window;
+    if (document.documentElement.scrollWidth > innerWidth) found.push('the page is wider than the screen');
+    const root = document.querySelector('dialog:last-of-type') ?? document.body;
+    for (const element of root.querySelectorAll<HTMLElement>('*')) {
+      if (!element.checkVisibility({ visibilityProperty: true, opacityProperty: true }) || element.closest('.spoken, svg, .tag')) continue;
+      const style = getComputedStyle(element);
+      const text = [...element.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.textContent!.trim());
+      if (text && style.overflow !== 'visible' && element.scrollWidth > element.clientWidth + 1 && !element.matches('.name, input')) found.push(`cut off: ${name(element)}`);
+      const box = element.getBoundingClientRect();
+      if (text && (box.left < -1 || box.right > innerWidth + 1)) found.push(`beyond the edge: ${name(element)}`);
+      // Text that runs out of the plate, panel or button it is in.
+      const plate = element.parentElement?.closest('button, .hint, .plate, dialog, .tabs label')?.getBoundingClientRect();
+      if (text && plate && (box.left < plate.left - 1 || box.right > plate.right + 1)) found.push(`outside its plate: ${name(element)}`);
+    }
+    for (const control of root.querySelectorAll<HTMLElement>('button, input, a')) {
+      if (!control.checkVisibility({ visibilityProperty: true }) || control.closest('.spoken')) continue;
+      const box = (control.matches('[type=checkbox], [type=radio]') ? control.closest('label')! : control).getBoundingClientRect();
+      if (touch && (box.width < 44 || box.height < 44) && !control.matches('.stepper input')) found.push(`${Math.round(box.width)}×${Math.round(box.height)}: ${name(control)}`);
+      if (control.matches('.main') && (box.bottom > innerHeight || box.top < 0)) found.push(`the main button is off the screen: ${name(control)}`);
+      // Its own panel may cut it off, or something else lie over it.
+      const middle = box.left + box.width / 2;
+      const isWhole = [box.top + 2, box.bottom - 2].every((y) => control.contains(document.elementFromPoint(middle, y)));
+      const panel = control.closest('dialog, .screen, .now')?.getBoundingClientRect();
+      if (control.matches('.main') && (!isWhole || (panel && box.bottom + 6 > panel.bottom))) found.push(`the main button is partly hidden: ${name(control)}`);
+    }
+    const panels = [...document.querySelectorAll('.hint, .round, .tool, .players .plate, .now, .deed')].filter((panel) => panel.checkVisibility({ visibilityProperty: true }));
+    for (const [i, one] of panels.entries()) {
+      for (const other of panels.slice(i + 1)) {
+        const [a, b] = [one.getBoundingClientRect(), other.getBoundingClientRect()];
+        const apart = a.right <= b.left + 1 || b.right <= a.left + 1 || a.bottom <= b.top + 1 || b.bottom <= a.top + 1;
+        if (!apart && !one.contains(other) && !other.contains(one)) found.push(`${name(one)} lies over ${name(other)}`);
+      }
+    }
+    return found;
+  }, touch);
+
+for (const name of Object.keys(SHOTS))
+  test(`AC-4.3 AC-6.8 ${name} can be read, reached and touched`, async ({ newPlayer }) => {
+    test.setTimeout(60_000);
+    const check = async (language: 'id' | 'en', touch: boolean, ...sizes: [number, number][]) => {
+      const page = await newPlayer({ viewport: { width: sizes[0]![0], height: sizes[0]![1] }, hasTouch: touch, isMobile: touch });
+      await visit(page, name, { language });
+      for (const [width, height] of sizes) {
+        await page.setViewportSize({ width, height });
+        const where = `${width}×${height} ${language}`;
+        await expect.poll(() => flaws(page, touch), where).toEqual([]);
+        const { violations } = await new AxeBuilder({ page }).analyze();
+        expect(violations.map(({ id, impact, nodes }) => `${impact} ${id}: ${nodes.map(({ target }) => target.join(' ')).join(', ')}`), where).toEqual([]);
+      }
+      await page.context().close(); // every page holds a whole table in memory
+    };
+    await check('id', true, [360, 640], [800, 360], [640, 360]);
+    await check('en', false, [1366, 768], [360, 800]);
+  });
+
+test('AC-6.8 words on the board itself can be read on any background', async ({ page }) => {
+  await visit(page, 'end');
+  const ratio = await page.locator('.round').evaluate((element) => {
+    const { color, backgroundColor } = getComputedStyle(element);
+    const numbers = (text: string) => [...text.matchAll(/[\d.]+/g)].map(Number);
+    const [r, g, b, alpha = 1] = numbers(backgroundColor);
+    const light = (rgb: number[]) => {
+      const [red, green, blue] = rgb.map((part) => (part / 255 <= 0.04045 ? part / 255 / 12.92 : ((part / 255 + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * red! + 0.7152 * green! + 0.0722 * blue!;
+    };
+    // White under it is the worst case for white letters.
+    const behind = light([r!, g!, b!].map((part) => part * alpha + 255 * (1 - alpha)));
+    return (light(numbers(color).slice(0, 3)) + 0.05) / (behind + 0.05);
+  });
+  expect(ratio).toBeGreaterThan(4.5);
+});

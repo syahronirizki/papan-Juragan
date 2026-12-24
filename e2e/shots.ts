@@ -1,0 +1,82 @@
+// Every screen, panel and dialog there is, each in a moment that shows a lot of it.
+import { legalActions, publicView, type PublicState } from '@juragan/engine';
+import type { Snapshot } from '@juragan/protocol';
+import type { Page } from '@playwright/test';
+import { enter, ending, moment, SEATS, serve, show, snapshotOf } from './fake.ts';
+
+const can = (state: PublicState, me: number, type: string) => legalActions(state, me).some((option) => option.type === type);
+const mine = (state: PublicState, me: number) => state.turn === me;
+const MOMENTS: Record<string, PublicState> = Object.fromEntries(
+  Object.entries({
+    roll: (s: PublicState, me: number) => mine(s, me) && s.step.type === 'roll' && s.round === 1,
+    buy: (s: PublicState, me: number) => mine(s, me) && can(s, me, 'buy') && s.round >= 4 && s.tiles.some(({ level }) => level > 1),
+    auction: (s: PublicState, me: number) => s.step.type === 'auction' && s.step.bidder !== null && can(s, me, 'bid') && s.round >= 3,
+    end: (s: PublicState, me: number) => mine(s, me) && s.step.type === 'end' && can(s, me, 'build') && can(s, me, 'sell') && can(s, me, 'mortgage') && s.round >= 6,
+    jam: (s: PublicState, me: number) => mine(s, me) && s.step.type === 'roll' && s.players[me]!.jam > 0 && can(s, me, 'build'),
+    debt: (s: PublicState, me: number) => can(s, me, 'settleDebt'),
+    flight: (s: PublicState, me: number) => mine(s, me) && can(s, me, 'fly'),
+    others: (s: PublicState, me: number) => !mine(s, me) && s.step.type === 'roll' && s.round >= 9 && s.players.some(({ out }) => out !== null),
+  }).map(([name, fits]) => [name, publicView(moment(fits))]),
+);
+const end = MOMENTS.end!;
+const partner = end.players.findIndex(({ id }) => id === 's2');
+const me = end.players.findIndex(({ id }) => id === 's0');
+const trading: PublicState = {
+  ...end,
+  turn: partner,
+  step: { type: 'trade', back: 'end', trade: { from: partner, to: me, give: { cash: 120, tiles: end.tiles.flatMap(({ owner, level }, tile) => (owner === partner && !level ? [tile] : [])).slice(0, 2), passes: 0 }, get: { cash: 0, tiles: end.tiles.flatMap(({ owner, level }, tile) => (owner === me && !level ? [tile] : [])).slice(0, 1), passes: 0 } } },
+};
+
+const clock = (kind: 'turn' | 'auction' = 'turn', left = 31_000) => ({ clock: { kind, at: left }, now: 0 });
+const people = SEATS.map((seat, i) => ({ ...seat, bot: i === 1 }));
+const playing = (name: string) => snapshotOf(MOMENTS[name]!, { ...clock(), seats: people });
+type Shot = { snapshot?: Snapshot; then?: (page: Page) => Promise<unknown> };
+const key = (name: string) => (page: Page) => page.keyboard.press(name);
+export const SHOTS: Record<string, Shot> = {
+  menu: {},
+  join: { then: (page) => page.locator('.second').first().click() },
+  settings: { then: (page) => page.locator('.pages button').nth(0).click() },
+  controls: { then: (page) => page.locator('.pages button').nth(1).click() },
+  help: { then: (page) => page.locator('.pages button').nth(2).click() },
+  lobby: { snapshot: snapshotOf(null, { phase: 'lobby', seats: people.map((seat, i) => ({ ...seat, ready: i !== 3 })) }) },
+  roll: { snapshot: playing('roll') },
+  buy: { snapshot: playing('buy') },
+  auction: { snapshot: { ...playing('auction'), ...clock('auction', 6000) } },
+  end: { snapshot: playing('end') },
+  jam: { snapshot: playing('jam') },
+  debt: { snapshot: playing('debt') },
+  flight: { snapshot: playing('flight') },
+  others: { snapshot: playing('others') },
+  offer: { snapshot: snapshotOf(trading, { ...clock(), seats: people }) },
+  deed: { snapshot: playing('buy'), then: key('ArrowLeft') },
+  build: { snapshot: playing('end'), then: key('b') },
+  fly: { snapshot: playing('flight'), then: key(' ') },
+  trade: {
+    snapshot: playing('end'),
+    then: async (page) => {
+      await page.keyboard.press('t');
+      await page.locator('[name=give-tiles]').first().check();
+      await page.locator('[name=get-tiles]').first().check();
+    },
+  },
+  pause: { snapshot: playing('end'), then: key('Escape') },
+  paused: { snapshot: snapshotOf(end, { phase: 'paused', seats: people, clock: { kind: 'pause', at: 170_000 } }) },
+  results: { snapshot: ending(3) },
+};
+
+/** Goes there. `photo` waits until the camera stands still. */
+export async function visit(page: Page, name: string, { language = 'id', photo = false } = {}): Promise<void> {
+  const { snapshot, then } = SHOTS[name]!;
+  await page.addInitScript((settings) => localStorage.setItem('settings', settings), JSON.stringify({ language, motion: photo ? 'auto' : 'less' }));
+  if (snapshot) await enter(page, snapshot, { query: 'quality=rendah' });
+  else {
+    await serve(page);
+    await page.goto('/?quality=rendah');
+    await page.locator('canvas.ready').waitFor({ timeout: 45_000 });
+  }
+  if (snapshot?.phase === 'results') await show(page, snapshot);
+  await page.getByRole('main').waitFor();
+  if (photo) await page.waitForTimeout(600);
+  await then?.(page);
+  if (photo) await page.waitForTimeout(1100);
+}
