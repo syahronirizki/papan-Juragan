@@ -1,9 +1,9 @@
-import { PerspectiveCamera } from 'three';
+import { MathUtils, PerspectiveCamera } from 'three';
 import { gzipSync } from 'node:zlib';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AssetCache, download, Progress, unzip, withRetries } from '../src/scene/assets.ts';
-import { CameraRig, fovFor, tableView, tileView } from '../src/scene/camera.ts';
-import { EDGE, OBSTACLES, spotOf, TILES } from '../src/scene/layout.ts';
+import { CameraRig, diceView, fovFor, tableView, tileView } from '../src/scene/camera.ts';
+import { EDGE, OBSTACLES, pointOn, spotOf, TILES } from '../src/scene/layout.ts';
 import { lightAt } from '../src/scene/light.ts';
 import { FrameWatch, Judge, LEVELS, pickLevel, slower, type LevelName } from '../src/scene/quality.ts';
 
@@ -11,6 +11,7 @@ const rig = (reduced = false) => {
   const camera = new PerspectiveCamera(40, 1.6, 0.1, 100);
   return { camera, rig: new CameraRig(camera, () => reduced) };
 };
+const spotFor = (index: number) => ({ x: spotOf(index).x, y: 0, z: spotOf(index).z });
 const run = (target: CameraRig, seconds: number, hz: number) => {
   for (let i = 0; i < Math.round(seconds * hz); i++) target.update(1 / hz);
 };
@@ -43,7 +44,7 @@ describe('camera', () => {
       const { rig: r } = rig();
       const target = { x: -4, y: 0, z: 0 };
       r.go(tableView(1.6), 0);
-      r.follow(target);
+      r.follow(target, 0);
       let last = r.target.x;
       for (let i = 0; i < hz * 1.5; i++) {
         r.update(1 / hz);
@@ -64,10 +65,112 @@ describe('camera', () => {
     r.go(tileView(20), 0.8);
     r.update(0.01);
     expect(camera.position.distanceTo(start)).toBeLessThan(0.05); // no jump at the start
-    run(r, 1, 60);
+    run(r, 2, 60); // tile 20 is on the far side, and half a turn takes longer
     other.go(tileView(20), 0);
     expect(camera.position.distanceTo(goal.position)).toBeLessThan(1e-6);
     expect(r.moving).toBe(false);
+  });
+
+  /** The side the camera looks from, as a turn between -π and π. */
+  const sideOf = ({ camera, rig: r }: ReturnType<typeof rig>) => Math.atan2(camera.position.x - r.target.x, camera.position.z - r.target.z);
+  const between = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+
+  it('swings to the side of the token while it follows: gently off, never past it, and the same at any frame rate (AC-5.1)', () => {
+    for (const from of [0, 9, 18, 27])
+      for (const to of [0, 9, 18, 27]) {
+        const [start, goal] = [spotOf(from).turn, spotOf(to).turn];
+        const ways = [30, 60, 144].map((hz) => {
+          const it = rig();
+          it.rig.go({ ...tileView(from), azimuth: start }, 0);
+          it.rig.follow(spotFor(to), goal);
+          const left = [between(sideOf(it), goal)];
+          for (let i = 0; i < hz * 2; i++) {
+            it.rig.update(1 / hz);
+            left.push(between(sideOf(it), goal));
+            expect(left.at(-1)!).toBeLessThanOrEqual(left.at(-2)! + 1e-6); // never the long way, never past it and back
+            expect(left.at(-2)! - left.at(-1)!).toBeLessThan(5 / hz); // no jump: a quarter turn takes a third of a second or more
+          }
+          expect(left[0]! - left[Math.round(hz / 30)]!).toBeLessThan(0.03); // gently off
+          expect(left.at(-1)!).toBeLessThan(0.02);
+          return left[hz]!; // after one second
+        });
+        expect(ways[0]).toBeCloseTo(ways[1]!, 3);
+        expect(ways[2]).toBeCloseTo(ways[1]!, 3);
+      }
+  });
+
+  it('keeps a walking token in the picture, wherever it starts and however far it goes (AC-5.1)', () => {
+    const lost: string[] = [];
+    for (let from = 0; from < TILES; from++)
+      for (let steps = 2; steps < TILES; steps++) {
+        // As far as a card can send it.
+        const camera = new PerspectiveCamera(74, 390 / 800, 0.1, 100); // an upright phone, where there is least room beside the token
+        const r = new CameraRig(camera, () => false);
+        const token = { x: 0, y: 0.1, z: 0 };
+        const goTo = (hops: number) => {
+          const [a, b] = [0, 1].map((more) => pointOn((from + Math.min(Math.floor(hops) + more, steps)) % TILES, 0, 0.4));
+          token.x = MathUtils.lerp(a!.x, b!.x, hops % 1);
+          token.z = MathUtils.lerp(a!.z, b!.z, hops % 1);
+        };
+        const focus = { x: 0, y: 0.1, z: 0 };
+        r.go(diceView(spotOf(from).turn), 0);
+        r.follow(focus, spotOf((from + steps) % TILES).turn);
+        const hop = Math.min(Math.max(2.4 / steps, 0.09), 0.18);
+        let [away, longest] = [0, 0];
+        for (let time = -0.2; time < steps * hop + 0.5; time += 1 / 60) {
+          goTo(Math.min(Math.max(time / hop, 0), steps));
+          Object.assign(focus, { x: token.x * 0.8, z: token.z * 0.8 });
+          r.update(1 / 60);
+          camera.updateMatrixWorld();
+          const { x, y } = camera.position.clone().set(token.x, 0.3, token.z).project(camera);
+          away = time >= 0 && Math.max(Math.abs(x), Math.abs(y)) > 1 ? away + 1 : 0;
+          longest = Math.max(longest, away);
+        }
+        if (longest > 6) lost.push(`${from}+${steps}: ${longest} pictures`); // a tenth of a second
+      }
+    expect(lost).toEqual([]);
+  });
+
+  it('makes a half turn along with the token, not against it (AC-5.1)', () => {
+    for (const from of [0, 9, 18, 27]) {
+      const it = rig();
+      it.rig.go(tileView(from), 0);
+      // It has come from the side before, and is nearly there.
+      for (const before of [0, 0.05]) {
+        it.rig.orbit(before, 0);
+        const start = it.rig.azimuth;
+        it.rig.follow(spotFor((from + 18) % TILES), spotOf((from + 18) % TILES).turn);
+        run(it.rig, 3, 60);
+        expect(it.rig.azimuth - start).toBeLessThan(-3); // clockwise seen from above, like the play
+        it.rig.go(tileView(from), 0);
+      }
+    }
+  });
+
+  it('takes longer for a longer turn, so that the board never whirls past (AC-5.2)', () => {
+    for (const to of [0, 9, 18, 27]) {
+      const it = rig();
+      it.rig.go(tableView(1.6), 0);
+      it.rig.go(tileView(to), 0.5);
+      for (let i = 0; i < 180; i++) {
+        const before = sideOf(it);
+        it.rig.update(1 / 60);
+        expect(between(sideOf(it), before) * 60).toBeLessThan(4); // two thirds of a turn in a second
+      }
+      expect(between(sideOf(it), spotOf(to).turn)).toBeLessThan(1e-6);
+    }
+  });
+
+  it('sees the dice from the side it is on, without turning (AC-5.2)', () => {
+    for (const tile of [0, 9, 18, 27]) {
+      const it = rig();
+      it.rig.go(tileView(tile), 0);
+      it.rig.go(diceView(spotOf(tile).turn), 0.5);
+      for (let i = 0; i < 40; i++) {
+        it.rig.update(1 / 60);
+        expect(between(sideOf(it), spotOf(tile).turn)).toBeLessThan(1e-6);
+      }
+    }
   });
 
   it('gives way to any input at once (AC-5.2)', () => {
@@ -89,7 +192,7 @@ describe('camera', () => {
     const { camera: goal, rig: other } = rig();
     other.go(tableView(1.6), 0);
     expect(camera.position.distanceTo(goal.position)).toBeLessThan(1e-6);
-    r.follow({ x: -4, y: 0, z: 0 });
+    r.follow({ x: -4, y: 0, z: 0 }, 0);
     r.update(1 / 60);
     expect(r.target.x).toBe(tableView(1.6).x);
   });

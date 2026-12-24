@@ -5,7 +5,7 @@ import type { Sprite } from 'three';
 import { EMOTES } from '@juragan/protocol';
 import { enter, heard, ME, meIn, moment, record, say, show, snapshotOf } from './fake';
 import { expect, test } from './fixtures';
-import { pair, settled } from './play';
+import { pair, settled, still } from './play';
 
 test.use({ viewport: { width: 1000, height: 560 } });
 
@@ -143,3 +143,69 @@ for (const calm of [false, true])
     // It is gone again after a few seconds, whatever is on the screen by then.
     await expect.poll(() => page.evaluate(() => window.__juragan.table.world!.group.getObjectByName('confetti')!.visible), { timeout: 8000 }).toBe(false);
   });
+
+test('AC-5.1 AC-5.2 on your turn the camera is on the side of your token, so that the names around it can be read', async ({ page }) => {
+  await enter(page, snapshotOf(DAY));
+  const me = meIn(DAY);
+  let { revision } = DAY;
+  const on = (tile: number) => ({ ...DAY, revision: ++revision, players: DAY.players.map((player, seat) => (seat === me ? { ...player, position: tile } : player)) });
+  /** How far the name on a tile leans, in degrees. 0 is upright, 180 upside down. */
+  const lean = (tile: number) =>
+    page.evaluate((tile) => {
+      const { stage, table } = window.__juragan;
+      const [left, right] = [-0.4, 0.4].map((across) => {
+        const e = table.world!.onTile(tile, across, 0.07, 0).elements;
+        const point = stage.camera.position.clone().set(e[12]!, e[13]!, e[14]!).project(stage.camera);
+        return { x: point.x * stage.camera.aspect, y: point.y };
+      });
+      return Math.abs(Math.atan2(right!.y - left!.y, right!.x - left!.x) * 180) / Math.PI;
+    }, tile);
+
+  for (const tile of [0, 4, 9, 13, 18, 22, 27, 31]) {
+    const match = on(tile);
+    await show(page, snapshotOf(match));
+    await settled(page, match.revision);
+    await still(page);
+    expect(await lean(tile), `tile ${tile}`).toBeLessThan(15);
+  }
+
+  // Dice, then a walk round a corner: one quarter turn, without swinging anywhere in between.
+  await show(page, snapshotOf(on(16)));
+  await settled(page, revision);
+  await still(page);
+  await page.evaluate(() => {
+    const { stage } = window.__juragan;
+    const side = () => Math.atan2(stage.camera.position.x - stage.rig.target.x, stage.camera.position.z - stage.rig.target.z);
+    const watch = Object.assign(window, { turned: 0 });
+    let last = side();
+    requestAnimationFrame(function look() {
+      const now = side();
+      watch.turned += Math.abs(Math.atan2(Math.sin(now - last), Math.cos(now - last)));
+      last = now;
+      requestAnimationFrame(look);
+    });
+  });
+  const match = on(21);
+  await say(page, {
+    t: 'events',
+    events: [
+      { type: 'diceRolled', seat: me, dice: [2, 3] },
+      { type: 'tokenMoved', seat: me, from: 16, to: 21, steps: 5, by: 'dice' },
+    ],
+    match,
+    clock: null,
+    now: 0,
+  });
+  await settled(page, match.revision);
+  await still(page);
+  expect(await lean(21)).toBeLessThan(15);
+  expect((await page.evaluate(() => (window as unknown as { turned: number }).turned)) / (Math.PI / 2)).toBeCloseTo(1, 1);
+
+  // Whoever watches the others sees the table as always.
+  const next = { ...match, revision: ++revision, turn: (me + 1) % DAY.players.length, step: { type: 'roll' as const } };
+  await say(page, { t: 'events', events: [{ type: 'turnStarted', seat: next.turn, round: DAY.round }], match: next, clock: null, now: 0 });
+  await settled(page, next.revision);
+  await still(page);
+  expect(await lean(4)).toBeLessThan(15);
+  expect(await page.evaluate(() => window.__juragan.stage.atTable)).toBe(true);
+});

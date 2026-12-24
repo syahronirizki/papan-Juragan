@@ -8,7 +8,7 @@ import { Bubbles } from './bubbles.ts';
 import { diceView, tileView } from './camera.ts';
 import { daytime, NIGHT } from './daytime.ts';
 import { knocksOf, poseOf, secondsOf, tumble, turnFor, type Throw } from './dice.ts';
-import { pointOn, PLATE_TOP, tileAt, TILES } from './layout.ts';
+import { pointOn, PLATE_TOP, spotOf, tileAt, TILES } from './layout.ts';
 import { dyed } from './materials.ts';
 import { arc, Motion, pop, smooth } from './motion.ts';
 import { FLOOR } from './throw.ts';
@@ -139,12 +139,12 @@ export class MatchView {
         return to >= NIGHT && !this.#night ? this.#nightfall(signal) : undefined;
       }
       case 'diceRolled':
-        this.#look(event.seat, () => rig.go(diceView(), 0.5));
+        this.#look(event.seat, () => rig.go(diceView(this.#sideOf(event.seat)), 0.5));
         await this.#throw(event.seat, event.dice, signal, hear);
         return wait(0.3);
       case 'tokenMoved':
         this.#active = event.seat;
-        this.#look(event.seat, () => rig.follow(this.#focus));
+        this.#look(event.seat, () => rig.follow(this.#focus, spotOf(event.to).turn));
         if (event.seat === this.#cast.me) await wait(0.2); // for the camera to be there before the token goes
         if (event.by === 'flight') {
           hear();
@@ -485,7 +485,7 @@ export class MatchView {
     try {
       await this.motion.run(0.55, (t) => {
         this.#card.position.set(start.x * (1 - t * 0.12), 0.2 + smooth(t) * 1.1, start.z * (1 - t * 0.12));
-        this.#card.rotation.set(Math.PI * (1 - smooth(t)) + 0.6 * t, 0, 0);
+        this.#card.rotation.set(Math.PI * (1 - smooth(t)) + 0.6 * t, this.#stage.rig.azimuth, 0, 'YXZ'); // towards the reader
         this.#card.scale.setScalar(0.4 + 0.6 * t);
       }, signal);
       await this.motion.run(0.5, () => undefined, signal);
@@ -559,7 +559,12 @@ export class MatchView {
 
   #goTo(seat: number): void {
     const { x, z } = this.#beside(this.#tokens!.at(seat));
-    this.#stage.rig.go({ x, y: 0.1, z, distance: 6.5, polar: 0.75, azimuth: 0 }, 0.8);
+    this.#stage.rig.go({ x, y: 0.1, z, distance: 6.5, polar: 0.75, azimuth: this.#sideOf(seat) }, 0.8);
+  }
+
+  /** The side from which the tile under a token is read. */
+  #sideOf(seat: number): number {
+    return spotOf(this.#tokens!.list[seat]!.tile ?? 0).turn;
   }
 
   /** What to look at to see a token: a little towards the middle, where the board is, and not the bare table. */

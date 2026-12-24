@@ -21,7 +21,11 @@ const FARTHEST = 40;
 const LOWEST = 1.2;
 /** Above the tallest building, which is 0.86 high on its plate. */
 const CLEARANCE = 0.95;
-const FOLLOW_SPEED = 4;
+/** The camera has to catch up with a token sooner than it swings round, or the token leaves the picture at a corner. */
+const FOLLOW_SPEED = 14;
+const SWING_SPEED = 4;
+/** How fast the board may turn on the way to another view, in radians per second on average. */
+const TURN_SPEED = 2;
 /** How long a jolt takes, in seconds, and which part of the way to the table it goes. */
 const JOLT = 0.55;
 const JOLT_DEPTH = 0.06;
@@ -49,7 +53,8 @@ export function tileView(index: number): View {
   return { x: x * 0.98, y: 0.1, z: z * 0.98, distance: 2.7, polar: 0.8, azimuth: turn };
 }
 
-export const diceView = (): View => ({ x: DISH.x, y: DISH.y, z: DISH.z, distance: 4.4, polar: 0.62, azimuth: 0 });
+/** The dice, from the side the camera is on anyway. */
+export const diceView = (azimuth: number): View => ({ x: DISH.x, y: DISH.y, z: DISH.z, distance: 4.4, polar: 0.62, azimuth });
 
 const ease = (t: number): number => t * t * t * (t * (t * 6 - 15) + 10);
 const PARTS = ['x', 'y', 'z', 'distance', 'polar', 'azimuth'] as const;
@@ -64,6 +69,8 @@ export class CameraRig {
   #time = 0;
   #duration = 0;
   #followed: Point | null = null;
+  /** How fast each part changes while it follows. */
+  readonly #speed = blank();
   #orders = 0;
   /** Seconds that are left of the jolt. */
   #jolt = 0;
@@ -88,6 +95,11 @@ export class CameraRig {
     return this.#now.distance;
   }
 
+  /** The side it looks from. */
+  get azimuth(): number {
+    return this.#now.azimuth;
+  }
+
   /** Goes up with everything that tells the camera where to be, so others can see whether it was theirs. */
   get orders(): number {
     return this.#orders;
@@ -103,12 +115,12 @@ export class CameraRig {
     this.#aim(view, seconds);
   }
 
-  /** Stays with something that moves. The point is read again every frame. */
-  follow(point: Point): void {
+  /** Stays with something that moves, and swings to the side it is going to. The point is read again every frame. */
+  follow(point: Point, azimuth: number): void {
     this.#orders++;
     if (this.#calm()) return;
-    const { azimuth } = this.#now;
-    this.#aim({ x: point.x, y: point.y, z: point.z, distance: 7, polar: 0.75, azimuth: Math.round(azimuth / (Math.PI * 2)) * Math.PI * 2 }, 0.0001);
+    if (!this.#followed) for (const part of PARTS) this.#speed[part] = 0;
+    this.#aim({ x: point.x, y: point.y, z: point.z, distance: 7, polar: 0.75, azimuth }, 0.0001);
     this.#time = this.#duration; // no flight: catch up at the following speed
     this.#followed = point;
   }
@@ -144,19 +156,28 @@ export class CameraRig {
       const mix = ease(this.#time / this.#duration);
       for (const part of PARTS) this.#now[part] = MathUtils.lerp(this.#from[part], this.#goal[part], mix);
     } else if (this.#followed) {
-      for (const part of PARTS) this.#now[part] = MathUtils.damp(this.#now[part], this.#goal[part], FOLLOW_SPEED, delta);
+      for (const part of PARTS) this.#approach(part, part === 'azimuth' ? SWING_SPEED : FOLLOW_SPEED, delta);
     } else if (!jolted) return;
     this.#apply();
+  }
+
+  /** Like a door with a damper: gently off, gently to a stop and never past it, the same at any frame rate. */
+  #approach(part: keyof View, speed: number, delta: number): void {
+    const left = this.#now[part] - this.#goal[part];
+    const push = (this.#speed[part] + speed * left) * delta;
+    const rest = Math.exp(-speed * delta);
+    this.#speed[part] = (this.#speed[part] - speed * push) * rest;
+    this.#now[part] = this.#goal[part] + (left + push) * rest;
   }
 
   #aim(view: View, seconds: number): void {
     Object.assign(this.#from, this.#now);
     Object.assign(this.#goal, view);
-    // The short way round.
+    // The short way round. Half a turn, or nearly that, goes the way the tokens go.
     const turn = Math.PI * 2;
-    this.#goal.azimuth += Math.round((this.#now.azimuth - view.azimuth) / turn) * turn;
+    this.#goal.azimuth += Math.round((this.#now.azimuth - view.azimuth) / turn - 0.02) * turn;
     this.#time = 0;
-    this.#duration = this.#calm() ? 0 : seconds;
+    this.#duration = this.#calm() || seconds === 0 ? 0 : Math.max(seconds, Math.abs(this.#goal.azimuth - this.#now.azimuth) / TURN_SPEED);
     if (this.#duration > 0) return;
     Object.assign(this.#now, this.#goal);
     this.#apply();
