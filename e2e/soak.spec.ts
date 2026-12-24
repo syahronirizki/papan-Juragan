@@ -76,7 +76,30 @@ async function begin(page: Page, mode: string, bots: number): Promise<void> {
   await create(page, bots);
   await page.locator(`label:has([name=mode][value=${mode}])`).click();
 }
-const start = (page: Page) => page.getByRole('button', { name: 'Mulai main' }).click();
+const start = async (page: Page) => {
+  await page.getByRole('button', { name: 'Mulai main' }).click();
+  await page.waitForFunction(() => window.__juragan.shown.value && window.__juragan.shown.value.step.type !== 'over');
+};
+/**
+ * Draws everything on the table once, also what is hidden. Otherwise the first mall that somebody builds in a late match
+ * looks like something left behind. All in one go, so that the game does not notice.
+ */
+const drawAll = (page: Page) =>
+  page.evaluate(() => {
+    const { scene, renderer, camera } = window.__juragan.stage;
+    const undo: (() => void)[] = [];
+    scene.traverse((object) => {
+      const { visible, frustumCulled } = object;
+      undo.push(() => Object.assign(object, { visible, frustumCulled }));
+      Object.assign(object, { visible: true, frustumCulled: false });
+      if ('count' in object && object.count === 0) {
+        object.count = 1;
+        undo.push(() => (object.count = 0));
+      }
+    });
+    renderer.render(scene, camera);
+    for (const back of undo) back();
+  });
 const again = async (page: Page) => {
   await page.getByRole('button', { name: 'Main lagi' }).click();
   await page.getByTestId('lobby').waitFor();
@@ -86,6 +109,7 @@ test(`AC-2.10 AC-11.5 ${MINUTES} minutes with four players at normal speed leave
   const session = await page.context().newCDPSession(page);
   await begin(page, 'tuntas', 3);
   await start(page);
+  await drawAll(page);
   const began = Date.now();
   const samples: Sample[] = [];
   let match = 1;
@@ -123,7 +147,7 @@ test(`AC-2.10 ${MATCHES} matches in a row in one tab leave nothing behind`, asyn
   for (let match = 1; match <= MATCHES; match++) {
     await hurry(page, 10);
     await start(page);
-    await page.waitForFunction(() => window.__juragan.shown.value && window.__juragan.shown.value.step.type !== 'over');
+    if (match === 1) await drawAll(page);
     await play(page, 0, async () => false);
     await again(page);
     await page.waitForTimeout(1500); // the music changes, and the board clears itself
