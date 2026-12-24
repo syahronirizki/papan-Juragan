@@ -23,7 +23,7 @@ Status lives in `docs/STATUS.md`, not here. Proof types: **unit** (Vitest), **e2
 
 | ID | Criterion | In Juragan | Phase | Proof |
 |---|---|---|---|---|
-| AC-2.1 | Stable 60 FPS on desktop | Median 60 and 95th-percentile frame time 16.7 ms or less, stress scene, Vivobook at Sedang | 09 | device |
+| AC-2.1 | Stable 60 FPS on desktop | Median 60 and at most 1% of the frames late, which means one tick of the display or more, stress scene, Vivobook at Sedang. Roni changed this on 2026-12-24 from "95th-percentile frame time 16.7 ms or less": on a screen of 60 Hz the clock alone is less even than that | 09 | device |
 | AC-2.2 | 30–60 FPS on mobile | 95th-percentile frame time 33.3 ms or less, stress scene, phone at Rendah | 09 | device |
 | AC-2.3 | Delta time, not per-frame movement | One clock; the same animation takes equal time at 30 and 144 Hz | 04 | unit |
 | AC-2.4 | No unnecessary draw calls | Budgets in PRD 5.7, asserted from `renderer.info` | 04 | e2e |

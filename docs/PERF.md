@@ -17,14 +17,16 @@ The laptop is measured, the MacBook and the phone are not yet. Add `?bench` to t
 |---|---|---|---|---|---|---|---|---|
 | ASUS Vivobook M1405YA, Chrome 159 | Sedang | 59.9 | 17.2 ms | 17.4 ms | none | 1.5 ms | 184, 24, 30, 17, 31 ms | 2026-12-24 |
 | ASUS Vivobook M1405YA, Chrome 159 | Tinggi | 59.9 | 17.1 ms | 17.3 ms | none | 2.9 ms | 178, 14, 31, 25, 20 ms | 2026-12-24 |
+| The same after the first two changes for speed | Sedang | 59.9 | 17.1 ms | 17.4 ms | none | 1.2 ms | 24, 23, 18, 24, 20 ms | 2026-12-24 |
+| The same after the first two changes for speed | Tinggi | 59.9 | 17.1 ms | 17.3 ms | none | 2.8 ms | 26, 34, 32, 23, 29 ms | 2026-12-24 |
 | MacBook Air M2/M3, Safari | Tinggi | | | | | | | |
 | Android phone (model?) | Rendah | | | | | | | |
 
-A screen of 60 Hz shows a picture every 16.67 ms, and browsers round the time of a frame to 0.1 ms. A game that never misses a frame can therefore still measure a p95 of 16.8 ms, just above the 16.7 ms of AC-2.1. The page also counts how many frames came late, which tells the two apart.
+A screen of 60 Hz shows a picture every 16.67 ms, and browsers round the time of a frame to 0.1 ms. A game that never misses a frame can therefore still measure a p95 above 16.7 ms, which is what AC-2.1 asked for at first. The page also counts how many frames came late, which tells the two apart.
 
-That is what the Vivobook shows. In 3,601 pictures at each level none came late. A picture took 1.1 ms of the processor and 6.3 ms of the graphics card at Sedang, 1.2 and 8.1 ms at Tinggi, out of 16.7 ms. The heavier level even has the lower p95, so 17.2 ms is the unevenness of the clock and not the work.
+That is what the Vivobook shows. In four minutes and 14,403 pictures one came late. At last a picture took 1.0 ms of the processor and 5.8 ms of the graphics card at Sedang, 1.2 and 7.7 ms at Tinggi, out of 16.7 ms. The heavier level never has the higher p95, so 17.1 ms is the unevenness of the clock and not the work. Roni therefore decided on 2026-12-24 that AC-2.1 counts late frames: at most 1%. `?bench` still shows p95 with the old target.
 
-Two numbers were too high: the effects at Tinggi (2.9 ms, limit 2.5) and the first tap (184 and 178 ms, limit 100). Both are changed since, see "Changes for speed", and have to be measured again.
+Two numbers were too high at first: the first tap (184 and 178 ms, limit 100), which is solved, and the effects at Tinggi (2.9 ms and then 2.8, limit 2.5). The glow is changed since, see "Changes for speed", so Tinggi has to be measured again.
 
 ## Budgets
 
@@ -32,7 +34,7 @@ The stress scene: 4 players, 26 tiles owned, 40 building levels, night, dice in 
 
 | Level | Draw calls | Triangles | Pixel ratio | Texture memory |
 |---|---|---|---|---|
-| Tinggi | 74 of 150 | 84,849 of 250,000 | 2 | 23.2 of 96 MB |
+| Tinggi | 72 of 150 | 84,847 of 250,000 | 2 | 23.2 of 96 MB |
 | Sedang | 58 of 120 | 84,833 of 160,000 | 1.5 | 11.2 of 64 MB |
 | Rendah | 33 of 80 | 52,262 of 90,000 | 1 | 7.2 of 32 MB |
 
@@ -107,7 +109,10 @@ The largest cost first, one change at a time. "Bench" is `?bench` on the device.
 
 | Change | Before | After |
 |---|---|---|
-| Edges are smoothed without the depth of the scene. The effects package copied it for every picture, the whole screen, and nothing read it. The picture is the same in all of its 840,000 points at both levels | Bench 2.9 ms. Compared 6.8 ms | Compared 5.5 ms, a fifth less. Bench to be repeated |
-| The sound is set up half a second after the last press, not in the middle of the first. Making an `AudioContext` stops the page for 0.16 to 0.22 s | Bench 184 and 178 ms. Compared 159 to 224 ms | Compared 27 to 29 ms. Bench to be repeated |
+| Edges are smoothed without the depth of the scene. The effects package copied it for every picture, the whole screen, and nothing read it. The picture is the same in all of its 840,000 points at both levels | Bench 2.9 ms. Compared 6.8 ms | Compared 5.5 ms, a fifth less. Bench 2.8 ms, and the card works 0.4 ms less for a whole picture |
+| The sound is set up half a second after the last press, not in the middle of the first. Making an `AudioContext` stops the page for 0.16 to 0.22 s | Bench 184 and 178 ms. Compared 159 to 224 ms | Compared 27 to 29 ms. Bench 24 and 26 ms |
+| The glow of the lamps is made from half as many points each way. The finest rim of light around lit windows gets a little thinner: 0.8% of the points of a picture at night change by more than 3% | Bench 2.8 ms. Compared 3.4 ms | Compared 2.0 ms. Bench to be repeated |
 
-Tried and not used: simpler smoothing, fewer steps of the glow and a glow from half as many points save next to nothing. The page still stops once for up to 0.2 s, now at a moment when nobody has pressed anything for half a second. Making the sound before the first press would avoid that, but then Firefox warns in its console, which AC-7.4 rules out.
+The readings compared in the first two rows and in the third come from different moments, when the card ran at a different speed. Only the two in one row belong together.
+
+Tried and not used: simpler smoothing and fewer steps of the glow save next to nothing. The page still stops once for up to 0.2 s, now at a moment when nobody has pressed anything for half a second. Making the sound before the first press would avoid that, but then Firefox warns in its console, which AC-7.4 rules out.
