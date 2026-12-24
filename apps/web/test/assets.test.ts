@@ -71,6 +71,17 @@ describe.each(models)('%s', (name, model) => {
         expect(['paint', 'gloss', 'glass', 'water', 'enamel']).toContain(part.getMaterial()!.getName());
       }
   });
+
+  test('shines like a lantern only if it is one, because only those are switched on at nightfall', async () => {
+    const document = await open(name);
+    let most = 0;
+    for (const mesh of document.getRoot().listMeshes())
+      for (const part of mesh.listPrimitives()) {
+        const surface = part.getAttribute('_SURFACE')!;
+        for (let i = 0; i < surface.getCount(); i++) most = Math.max(most, surface.getElement(i, [])[3]!);
+      }
+    expect(most > 0).toBe(name === 'lantern');
+  });
 });
 
 describe('textures', () => {

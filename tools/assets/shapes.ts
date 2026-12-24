@@ -11,8 +11,9 @@ export interface Look {
   rough?: number;
   /** 1 takes the colour of the instance (region or owner) instead of `color`. */
   accent?: number;
-  /** How strongly it glows at night: windows and lanterns have their own colour. */
+  /** How strongly it glows, more and more as the evening goes on. */
   window?: number;
+  /** The same for the lanterns of the night market, which come on all at once. */
   lamp?: number;
 }
 

@@ -395,7 +395,7 @@ function angkot(): Record<string, Part> {
     .add(panel(0.11, 0.05), glass(0.5), [0, 0.15, -0.168], [0, Math.PI, 0]);
   for (const side of [-1, 1]) {
     for (let i = 0; i < 3; i++) body.add(panel(0.07, 0.055), glass(0.5), [side * 0.083, 0.148, 0.055 - i * 0.082], [0, (side * Math.PI) / 2, 0]);
-    body.add(drum(0.016, 0.016, 0.01, 10).rotateX(Math.PI / 2), { color: '#FFF3D0', lamp: 0.6 }, [side * 0.06, 0.072, 0.178]);
+    body.add(drum(0.016, 0.016, 0.01, 10).rotateX(Math.PI / 2), { color: '#FFF3D0', window: 0.6 }, [side * 0.06, 0.072, 0.178]);
   }
   return { body, front: wheels([0, 0.04, 0.11], 0.04, [-0.085, 0.085], false), rear: wheels([0, 0.04, -0.11], 0.04, [-0.085, 0.085], false) };
 }
