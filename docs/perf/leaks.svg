@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 710" font-family="system-ui, sans-serif">
+<rect width="760" height="710" fill="#fff"/>
+<text x="56" y="34" fill="#191919" font-size="14" font-weight="600">Memory of the page after clean-up, one long session (MB)</text>
+<path d="M56 200H650" stroke="#e6e6e6"/>
+<text x="48" y="204" fill="#666666" font-size="12" text-anchor="end">0</text>
+<path d="M56 150H650" stroke="#e6e6e6"/>
+<text x="48" y="154" fill="#666666" font-size="12" text-anchor="end">4</text>
+<path d="M56 100H650" stroke="#e6e6e6"/>
+<text x="48" y="104" fill="#666666" font-size="12" text-anchor="end">8</text>
+<path d="M56 50H650" stroke="#e6e6e6"/>
+<text x="48" y="54" fill="#666666" font-size="12" text-anchor="end">12</text>
+<text x="56" y="218" fill="#666666" font-size="12" text-anchor="middle">1</text>
+<text x="137.9310344827586" y="218" fill="#666666" font-size="12" text-anchor="middle">5</text>
+<text x="240.3448275862069" y="218" fill="#666666" font-size="12" text-anchor="middle">10</text>
+<text x="342.7586206896552" y="218" fill="#666666" font-size="12" text-anchor="middle">15</text>
+<text x="445.17241379310343" y="218" fill="#666666" font-size="12" text-anchor="middle">20</text>
+<text x="547.5862068965517" y="218" fill="#666666" font-size="12" text-anchor="middle">25</text>
+<text x="650" y="218" fill="#666666" font-size="12" text-anchor="middle">30</text>
+<text x="353" y="236" fill="#666666" font-size="12" text-anchor="middle">minutes with four players at normal speed</text>
+<path d="M56 64.42499999999998H650" stroke="#666666" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="660" y="62.42499999999998" fill="#666666" font-size="12" >limit 10.8 MB</text>
+<path d="M56.0 81.6L76.5 77.4L97.0 76.8L117.4 76.4L137.9 75.9L158.4 77.8L178.9 76.5L199.4 76.1L219.9 74.9L240.3 74.0L260.8 73.6L281.3 72.3L301.8 72.6L322.3 72.5L342.8 71.5L363.2 72.0L383.7 72.0L404.2 70.8L424.7 70.5L445.2 70.0L465.7 70.4L486.1 69.3L506.6 68.1L527.1 67.8L547.6 67.8L568.1 67.3L588.6 67.5L609.0 67.5L629.5 67.5L650.0 67.4" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="650" cy="67.375" r="4" fill="#257de0" stroke="#fff" stroke-width="2"/>
+<text x="660" y="81.375" fill="#666666" font-size="12" >10.61 MB</text>
+<text x="56" y="264" fill="#191919" font-size="14" font-weight="600">What the graphics card holds in the same session (count)</text>
+<path d="M56 430H650" stroke="#e6e6e6"/>
+<text x="48" y="434" fill="#666666" font-size="12" text-anchor="end">0</text>
+<path d="M56 380H650" stroke="#e6e6e6"/>
+<text x="48" y="384" fill="#666666" font-size="12" text-anchor="end">20</text>
+<path d="M56 330H650" stroke="#e6e6e6"/>
+<text x="48" y="334" fill="#666666" font-size="12" text-anchor="end">40</text>
+<path d="M56 280H650" stroke="#e6e6e6"/>
+<text x="48" y="284" fill="#666666" font-size="12" text-anchor="end">60</text>
+<text x="56" y="448" fill="#666666" font-size="12" text-anchor="middle">1</text>
+<text x="137.9310344827586" y="448" fill="#666666" font-size="12" text-anchor="middle">5</text>
+<text x="240.3448275862069" y="448" fill="#666666" font-size="12" text-anchor="middle">10</text>
+<text x="342.7586206896552" y="448" fill="#666666" font-size="12" text-anchor="middle">15</text>
+<text x="445.17241379310343" y="448" fill="#666666" font-size="12" text-anchor="middle">20</text>
+<text x="547.5862068965517" y="448" fill="#666666" font-size="12" text-anchor="middle">25</text>
+<text x="650" y="448" fill="#666666" font-size="12" text-anchor="middle">30</text>
+<text x="353" y="466" fill="#666666" font-size="12" text-anchor="middle">minutes</text>
+<path d="M56.0 335.0L76.5 327.5L97.0 327.5L117.4 327.5L137.9 327.5L158.4 327.5L178.9 325.0L199.4 325.0L219.9 325.0L240.3 325.0L260.8 325.0L281.3 325.0L301.8 325.0L322.3 325.0L342.8 325.0L363.2 325.0L383.7 325.0L404.2 325.0L424.7 325.0L445.2 325.0L465.7 325.0L486.1 325.0L506.6 325.0L527.1 325.0L547.6 325.0L568.1 325.0L588.6 325.0L609.0 325.0L629.5 325.0L650.0 325.0" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="650" cy="325" r="4" fill="#257de0" stroke="#fff" stroke-width="2"/>
+<text x="660" y="329" fill="#666666" font-size="12" >geometries 42</text>
+<path d="M56.0 355.0L76.5 355.0L97.0 355.0L117.4 355.0L137.9 355.0L158.4 355.0L178.9 355.0L199.4 355.0L219.9 355.0L240.3 355.0L260.8 355.0L281.3 355.0L301.8 355.0L322.3 355.0L342.8 355.0L363.2 355.0L383.7 355.0L404.2 355.0L424.7 355.0L445.2 355.0L465.7 355.0L486.1 355.0L506.6 355.0L527.1 355.0L547.6 355.0L568.1 355.0L588.6 355.0L609.0 355.0L629.5 355.0L650.0 355.0" fill="none" stroke="#f47230" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="650" cy="355" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<text x="660" y="359" fill="#666666" font-size="12" >textures 30</text>
+<text x="56" y="494" fill="#191919" font-size="14" font-weight="600">Memory of the page after clean-up, match after match in one tab (MB)</text>
+<path d="M56 660H650" stroke="#e6e6e6"/>
+<text x="48" y="664" fill="#666666" font-size="12" text-anchor="end">0</text>
+<path d="M56 610H650" stroke="#e6e6e6"/>
+<text x="48" y="614" fill="#666666" font-size="12" text-anchor="end">4</text>
+<path d="M56 560H650" stroke="#e6e6e6"/>
+<text x="48" y="564" fill="#666666" font-size="12" text-anchor="end">8</text>
+<path d="M56 510H650" stroke="#e6e6e6"/>
+<text x="48" y="514" fill="#666666" font-size="12" text-anchor="end">12</text>
+<text x="56" y="678" fill="#666666" font-size="12" text-anchor="middle">1</text>
+<text x="320" y="678" fill="#666666" font-size="12" text-anchor="middle">5</text>
+<text x="650" y="678" fill="#666666" font-size="12" text-anchor="middle">10</text>
+<text x="353" y="696" fill="#666666" font-size="12" text-anchor="middle">matches played</text>
+<path d="M56.0 534.0L122.0 529.3L188.0 528.8L254.0 526.9L320.0 526.3L386.0 526.0L452.0 526.0L518.0 525.3L584.0 525.9L650.0 524.8" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="650" cy="524.75" r="4" fill="#257de0" stroke="#fff" stroke-width="2"/>
+<text x="660" y="528.75" fill="#666666" font-size="12" >10.82 MB</text>
+</svg>
