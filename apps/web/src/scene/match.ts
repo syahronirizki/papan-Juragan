@@ -529,9 +529,10 @@ export class MatchView {
   }
 
   #makeConfetti(): InstancedMesh {
-    const shape = dyed(new BoxGeometry(0.09, 0.004, 0.06), LAMP, 0.6);
+    const shape = dyed(new BoxGeometry(0.15, 0.004, 0.09), LAMP, 0.6);
     const surface = shape.getAttribute('_surface');
-    for (let i = 0; i < surface.count; i++) surface.setY(i, 1); // all of its colour comes from the tint
+    // All of its colour comes from the tint, and it shines a little, because it is always night by then.
+    for (let i = 0; i < surface.count; i++) surface.setY(i, 1).setW(i, 0.25);
     shape.setAttribute('tint', new InstancedBufferAttribute(new Float32Array(FLAKES * 3), 3));
     const flakes = new InstancedMesh(shape, undefined, FLAKES);
     flakes.name = 'confetti';

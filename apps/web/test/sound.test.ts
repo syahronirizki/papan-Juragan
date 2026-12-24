@@ -34,7 +34,8 @@ describe('AC-7.2 what happened decides what is heard', () => {
     const moved = { type: 'tokenMoved', seat: 0, from: 1, to: 9, steps: 8 } as const;
     expect(soundOf({ ...moved, by: 'dice' }, 0)).toBe('hop');
     expect(soundOf({ ...moved, by: 'card' }, 0)).toBe('hop');
-    expect(soundOf({ ...moved, by: 'flight' }, 0)).toBe('plane');
+    expect(soundOf({ ...moved, by: 'dice' }, 1)).toBeNull(); // in the film of phase 07 the others hopped all the time
+    expect(soundOf({ ...moved, by: 'flight' }, 1)).toBe('plane');
     expect(soundOf({ ...moved, by: 'jam' }, 0)).toBeNull();
     expect(soundOf({ type: 'auctionEnded', seat: null, tile: 1, amount: 0 }, 0)).toBeNull(); // nobody wanted it
   });

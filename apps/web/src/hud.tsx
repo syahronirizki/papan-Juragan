@@ -95,7 +95,7 @@ function Top({ state, me }: { state: PublicState; me: Seat }) {
           <b data-testid="dice">{roll && `${roll[0]} + ${roll[1]}`}</b>
         </p>
       </div>
-      <p class="spoken" role="status" data-testid="said">
+      <p class="spoken" aria-live="polite" data-testid="said">
         {said.value}
       </p>
       {state.players[me]?.out === null && <Emotes />}

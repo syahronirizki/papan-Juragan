@@ -31,9 +31,17 @@ test('emotes are chosen with the mouse or the keyboard, and appear above the tok
 
   // For two seconds the server would leave out another one, and the list says so.
   await page.keyboard.press('e');
-  await expect(list(page).locator('[aria-disabled=true]')).toHaveCount(EMOTES.length);
-  await page.keyboard.press('3');
-  expect(await heard(page)).toEqual([]);
+  await expect(list(page).locator('[aria-disabled=true]')).toHaveCount(0);
+  const waiting = await page.evaluate(async () => {
+    const list = document.querySelector<HTMLElement>('.emotes')!;
+    list.querySelector('button')!.click();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    document.querySelector<HTMLElement>('[data-key=emote]')!.click();
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: '3', bubbles: true }));
+    return list.querySelectorAll('[aria-disabled=true]').length;
+  });
+  expect(waiting).toBe(EMOTES.length);
+  expect(await heard(page)).toEqual([{ t: 'emote', emote: 'halo' }]);
   await expect(list(page).locator('[aria-disabled=true]')).toHaveCount(0);
   await page.keyboard.press('3');
   await expect(list(page)).toBeHidden();

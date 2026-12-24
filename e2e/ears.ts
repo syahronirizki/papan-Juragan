@@ -9,6 +9,8 @@ interface Ears {
   played: { name: string; at: number }[];
   /** The loudest point of the last 40 milliseconds, from 0 to 1. */
   level(): number;
+  /** The same sound, for a recording. */
+  stream(): MediaStream;
 }
 declare global {
   interface Window {
@@ -23,6 +25,7 @@ export async function listen(page: Page): Promise<void> {
   await page.addInitScript((names) => {
     let tap: AnalyserNode | null = null;
     let wave = new Float32Array(0);
+    let copy: MediaStreamAudioDestinationNode | null = null;
     const ears: Ears = {
       contexts: [],
       played: [],
@@ -31,6 +34,7 @@ export async function listen(page: Page): Promise<void> {
         tap.getFloatTimeDomainData(wave as Float32Array<ArrayBuffer>);
         return wave.reduce((most, value) => Math.max(most, Math.abs(value)), 0);
       },
+      stream: () => copy!.stream,
     };
     window.__ears = ears;
     window.AudioContext = class extends AudioContext {
@@ -53,6 +57,8 @@ export async function listen(page: Page): Promise<void> {
         tap = new AnalyserNode(this.context, { fftSize: 2048 });
         wave = new Float32Array(tap.fftSize);
         connect.call(this, tap);
+        copy = new MediaStreamAudioDestinationNode(this.context as AudioContext);
+        connect.call(this, copy);
       }
       return connect.call(this, to);
     } as typeof AudioNode.prototype.connect;

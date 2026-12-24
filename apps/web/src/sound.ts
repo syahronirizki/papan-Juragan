@@ -49,7 +49,8 @@ export function soundOf(event: GameEvent, me: Seat): Effect | null {
     case 'tradeOffered':
       return event.trade.to === me ? SOUND_OF.tradeOffered : null;
     case 'tokenMoved':
-      return event.by === 'flight' ? 'plane' : event.by === 'jam' ? null : SOUND_OF.tokenMoved;
+      if (event.by === 'flight') return 'plane';
+      return event.by === 'jam' || event.seat !== me ? null : SOUND_OF.tokenMoved;
     case 'auctionEnded':
       return event.seat === null ? null : SOUND_OF.auctionEnded;
     default:
