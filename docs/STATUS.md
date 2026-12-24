@@ -74,6 +74,12 @@ Read and found in order: the page never inserts text as HTML; the session token 
 
 What a cheater can still do: open rooms from a script (see "Open items"), and use a bot to decide, which no server can tell from a person.
 
+## Code review
+
+The whole repository was read twice on 2026-12-24, by hand. Found and fixed: when the host asked for a rematch while another player's board still showed the end of the match, and somebody had left during that match, the board of that player stopped with an error and kept the old match behind the lobby. `e2e/match.spec.ts`, "a rematch while the board still plays the end: somebody who left takes nothing along", failed before the fix and passes now.
+
+A search for exports, texts, styles and packages that nothing uses found nothing to remove.
+
 ## Browsers
 
 Beside the whole matches, the 115 other browser tests of that time ran in Firefox and WebKit on 2026-12-24. That found, now fixed:
