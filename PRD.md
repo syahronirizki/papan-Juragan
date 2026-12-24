@@ -164,7 +164,7 @@ npm workspaces, TypeScript strict, ES modules.
 | three, @types/three | **0.187.0** | 0.188.0 exists, but postprocessing 6.39.6 requires three below 0.188 |
 | postprocessing | 6.39.6 | Merges effects into one pass |
 | @dimforge/rapier3d-compat | 0.21.0 | 1.67 MB gzipped, so load it lazily and never in the first bundle |
-| vite / @preact/preset-vite | 8.4.5 / 2.10.6 | |
+| vite | 8.4.5 | Reads from `tsconfig.json` that JSX is Preact's. `@preact/preset-vite` is not needed, and brought packages with known weaknesses |
 | preact / @preact/signals | 11.3.0 / 2.12.0 | |
 | zod | 4.6.7 | |
 | typescript | 7.1.2 | |
