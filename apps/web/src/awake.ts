@@ -23,6 +23,6 @@ export function keepScreenOn(wanted: ReadonlySignal<boolean>): void {
     if (!wanted.peek() || hidden.peek()) letGo(); // too late
   };
   effect(() => void hold());
-  // Refused, or taken away to save power? The next tap asks again. Safari wants a tap before the first time.
+  // Refused, or taken away to save power? The next tap asks again. That also helps where a browser wants a tap first.
   addEventListener('click', () => void hold());
 }
