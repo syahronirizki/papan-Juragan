@@ -129,9 +129,11 @@ test('AC-6.2 AC-6.3 the view shows who plays, the money, the time, the round, an
   for (const [name, note] of [['Bu Sri', 'bot'], ['Ani', 'terputus'], ['Budi', 'diganti bot']] as const) await expect(players.filter({ hasText: name })).toContainText(note);
   const panel = page.getByTestId('controls');
   const left = async () => Number(/(\d+) detik/.exec(await panel.innerText())![1]);
-  const seconds = await left();
+  const [began, seconds] = [Date.now(), await left()];
   expect(seconds).toBeLessThanOrEqual(31);
-  await expect.poll(left, { timeout: 6000 }).toBe(seconds - 3);
+  await expect.poll(left, { timeout: 6000 }).toBeLessThanOrEqual(seconds - 3);
+  // As fast as a real clock. Not one exact number: a busy computer can look away for longer than a second.
+  expect(Math.abs(seconds - (await left()) - (Date.now() - began) / 1000)).toBeLessThan(2);
   // The button says what happens and what it costs, and the text what comes of it.
   const { step } = BUY;
   const next = after(BUY, me, { type: 'buy' })!;
