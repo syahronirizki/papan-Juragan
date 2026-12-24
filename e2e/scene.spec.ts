@@ -81,6 +81,24 @@ test.describe('on a screen with three device pixels to a point', () => {
     });
 });
 
+for (const level of ['tinggi', 'sedang'])
+  test(`AC-1.9 the effects of level ${level} do not copy the whole screen for nothing`, async ({ page }) => {
+    await page.goto(`/?scene=stress&quality=${level}`);
+    await shown(page);
+    const copies = await page.evaluate(async () => {
+      const gl = window.__juragan.stage.renderer.getContext() as WebGL2RenderingContext;
+      const { blitFramebuffer } = gl;
+      let count = 0;
+      gl.blitFramebuffer = (...area) => {
+        count++;
+        blitFramebuffer.apply(gl, area);
+      };
+      for (let i = 0; i < 5; i++) await new Promise(requestAnimationFrame);
+      return count;
+    });
+    expect(copies).toBe(0);
+  });
+
 test('AC-2.6 whatever is instanced has a bounding sphere around all its copies', async ({ page }) => {
   await page.goto('/?scene=stress&quality=rendah');
   await shown(page);

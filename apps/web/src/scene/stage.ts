@@ -1,5 +1,5 @@
 // The renderer, the one clock, the camera and the quality level. What stands on the stage is in world.ts.
-import { BloomEffect, EffectComposer, EffectPass, RenderPass, SMAAEffect, ToneMappingEffect, ToneMappingMode, VignetteEffect } from 'postprocessing';
+import { BloomEffect, EffectAttribute, EffectComposer, EffectPass, RenderPass, SMAAEffect, ToneMappingEffect, ToneMappingMode, VignetteEffect } from 'postprocessing';
 import { HalfFloatType, MathUtils, NeutralToneMapping, NoToneMapping, PCFShadowMap, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
 import { freeArea, type Box } from './area.ts';
 import { CameraRig, fovFor, tableView } from './camera.ts';
@@ -24,6 +24,17 @@ export interface Metrics {
   programs: number;
   width: number;
   height: number;
+}
+
+/**
+ * Smooth edges, found by colour. The package says that this needs depth, which only its other ways of finding edges do,
+ * and would then copy the depth of the whole screen for every picture: a fifth of what all effects cost.
+ */
+class Smoothing extends SMAAEffect {
+  constructor() {
+    super();
+    this.setAttributes(EffectAttribute.CONVOLUTION);
+  }
 }
 
 export class Stage {
@@ -124,8 +135,8 @@ export class Stage {
       if (post === 'full') this.#bloom = new BloomEffect({ mipmapBlur: true, luminanceThreshold: 1, luminanceSmoothing: 0.3, radius: 0.7 });
       this.setGlow(this.#glow);
       const effects = this.#bloom
-        ? [new SMAAEffect(), this.#bloom, new VignetteEffect({ offset: 0.3, darkness: 0.42 }), tone]
-        : [new SMAAEffect(), tone];
+        ? [new Smoothing(), this.#bloom, new VignetteEffect({ offset: 0.3, darkness: 0.42 }), tone]
+        : [new Smoothing(), tone];
       this.#composer = new EffectComposer(this.renderer, { frameBufferType: HalfFloatType });
       this.#composer.addPass(new RenderPass(this.scene, this.camera));
       this.#composer.addPass(new EffectPass(this.camera, ...effects));
