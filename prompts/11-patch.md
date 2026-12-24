@@ -18,7 +18,7 @@ No criterion of `spec/acceptance.md` may get worse. No new packages without aski
 
 | Version | What | State |
 |---|---|---|
-| 1.0.1 | The camera turns to the side of your token. A build plugin with known weaknesses is gone | built on 2026-12-24, not live yet |
+| 1.0.1 | The camera turns to the side of your token. A build plugin with known weaknesses is gone | live since 2026-12-24 |
 
 ### 1.0.1
 
