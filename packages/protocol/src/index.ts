@@ -1,5 +1,8 @@
 import { z } from 'zod';
 import { eventSchema, highlightsSchema, matchSchema, modeSchema, moveSchema } from './match.ts';
+import { crateSchema, PLAZA, poseSchema } from './plaza.ts';
+
+export * from './plaza.ts';
 
 // ---------------------------------------------------------------- Rooms
 
@@ -93,8 +96,8 @@ const clientMessageSchema = z.discriminatedUnion('t', [
     move: moveSchema,
   }),
   z.strictObject({ t: z.literal('emote'), emote: emoteSchema }),
-  /** Phase 08. The server refuses it until then. */
-  z.strictObject({ t: z.literal('plazaMove'), x: z.number(), y: z.number(), z: z.number(), turn: z.number() }),
+  /** Where the own token is on the Plaza, and the crates it pushed since the last message. Without a place it has left. */
+  z.strictObject({ t: z.literal('plazaMove'), at: poseSchema.nullable(), crates: z.array(crateSchema).max(PLAZA.crates) }),
 ]);
 export type ClientMessage = z.infer<typeof clientMessageSchema>;
 /** What a client writes: the nickname before it is trimmed. */
@@ -120,7 +123,13 @@ const serverMessageSchema = z.discriminatedUnion('t', [
   z.object({ t: z.literal('error'), code: errorCodeSchema, id: z.string().nullable() }),
   z.object({
     t: z.literal('plazaState'),
-    tokens: z.array(z.object({ seat: seatIdSchema, x: z.number(), y: z.number(), z: z.number(), turn: z.number() })),
+    /** Whoever moved or left. The own token is among them only when the server put it back. */
+    tokens: z.array(z.object({ seat: seatIdSchema, at: poseSchema.nullable() })),
+    crates: z.array(crateSchema),
+    /** Which of the places have a coin; null when nothing changed. */
+    coins: z.array(z.int()).nullable(),
+    /** How many coins a player has taken. */
+    purses: z.array(z.object({ seat: seatIdSchema, coins: z.int() })),
   }),
 ]);
 export type ServerMessage = z.infer<typeof serverMessageSchema>;

@@ -333,7 +333,7 @@ export function updatePresence(w: Work, open: Set<string>): void {
 
 // ---------------------------------------------------------------- Messages
 
-export function handle(w: Work, seat: Seat, message: ClientMessage): void {
+export function handle(w: Work, seat: Seat, message: Exclude<ClientMessage, { t: 'plazaMove' }>): void {
   const { room } = w;
   const isHost = room.host === seat.id;
   const inLobby = room.phase === 'lobby';
@@ -408,7 +408,6 @@ export function handle(w: Work, seat: Seat, message: ClientMessage): void {
       return tellSnapshot(w);
 
     case 'hello':
-    case 'plazaMove':
       return refuse();
   }
 }

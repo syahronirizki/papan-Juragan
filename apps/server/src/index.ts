@@ -1,7 +1,9 @@
 import { DurableObject } from 'cloudflare:workers';
 import { newTally } from '@juragan/engine';
-import { CLOSE, EMOTE_GAP, isSameOrigin, MAX_MESSAGES_PER_SECOND, parseClientMessage } from '@juragan/protocol';
-import type { ClientMessage } from '@juragan/protocol';
+import { CLOSE, EMOTE_GAP, isSameOrigin, MAX_MESSAGES_PER_SECOND, parseClientMessage, randomBelow } from '@juragan/protocol';
+import type { ClientMessage, ServerMessage } from '@juragan/protocol';
+import { enter, goTo, newSquare, push, takeCoin } from './plaza.ts';
+import type { Square, Visit } from './plaza.ts';
 import { finish, handle, join, newRoom, nextDeadline, snapshot, tick, updatePresence, work } from './room.ts';
 import type { Room, Work } from './room.ts';
 
@@ -10,7 +12,14 @@ const MAX_SOCKETS = 16;
 /** Kept with the socket by the runtime, so it survives hibernation. Absent until the player said hello. */
 interface Attachment {
   seat: string;
+  /** Coins from the Plaza. */
+  coins: number;
+  /** Only while this player is on the Plaza. */
+  visit?: Visit;
+  /** The same for everyone. Every socket has it, so that it stays as long as anyone does. */
+  square?: Square;
 }
+type Seated = { socket: WebSocket; is: Attachment };
 
 /**
  * One object per room code. The room lives in one SQLite row and is read again for every message, so
@@ -21,6 +30,8 @@ export class GameRoom extends DurableObject<Env> {
   private rates = new WeakMap<WebSocket, { since: number; count: number }>();
   /** When each seat last sent an emote. Forgotten when the object sleeps, and nobody floods a sleeping room. */
   private readonly emotes = new Map<string, number>();
+  /** Whether the Plaza is open, to know that without reading the room. null right after waking up. */
+  private inLobby: boolean | null = null;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -65,12 +76,66 @@ export class GameRoom extends DurableObject<Env> {
     if (!message || (message.t === 'hello') === (seat !== undefined)) return ws.close(CLOSE.badMessage, 'bad message');
     if (message.t === 'hello') return this.hello(ws, message);
 
+    if (message.t === 'plazaMove') return this.stroll(ws, message);
+
     const w = this.open();
     const from = w?.room.seats.find(({ id }) => id === seat);
     if (!w || !from) return ws.close(CLOSE.roomNotFound, 'room not found');
     if (message.t === 'emote' && this.isTooSoon(from.id)) return;
     handle(w, from, message);
     this.commit(w);
+    if (message.t === 'start' && !this.inLobby) for (const { socket, is } of this.seated()) keep(socket, { seat: is.seat, coins: is.coins });
+  }
+
+  /**
+   * A step on the Plaza. It touches nothing but what is kept with the sockets: the room is not changed, stored or,
+   * apart from the first step, even read.
+   */
+  private stroll(ws: WebSocket, { at, crates }: Extract<ClientMessage, { t: 'plazaMove' }>): void {
+    if (this.inLobby === null) this.load();
+    if (!this.inLobby) return; // sent before the player heard that the match has started
+    const everyone = this.seated();
+    const me = everyone.find(({ socket }) => socket === ws)!.is;
+    const others = everyone.filter(({ socket, is }) => socket !== ws && is.visit);
+    if (!at) return this.goHome(ws);
+
+    const [now, first] = [Date.now(), !me.visit];
+    const visit = (me.visit ??= enter(this.load()!.seats.findIndex(({ id }) => id === me.seat), now));
+    const square = (me.square ??= everyone.find(({ is }) => is.square)?.is.square ?? newSquare());
+    const there = goTo(visit, at, now);
+    const pushed = there ? push(square, crates, visit.at) : [];
+    const found = there && takeCoin(square, visit.at, randomBelow);
+    if (found) me.coins++;
+    if (pushed.length > 0 || found) for (const { socket, is } of everyone) keep(socket, { ...is, square });
+    keep(ws, me);
+
+    const purses = found ? [{ seat: me.seat, coins: me.coins }] : [];
+    const mine = { seat: me.seat, at: visit.at };
+    if (first) {
+      const tokens = others.map(({ is }) => ({ seat: is.seat, at: is.visit!.at }));
+      tellPlaza([ws], { tokens: there ? tokens : [...tokens, mine], crates: square.crates, coins: square.coins, purses: pursesOf(everyone) });
+    } else if (!there || pushed.length > 0 || found) {
+      tellPlaza([ws], { tokens: there ? [] : [mine], crates: pushed, coins: found ? square.coins : null, purses });
+    }
+    if (there || first) tellPlaza(others.map(({ socket }) => socket), { tokens: [mine], crates: pushed, coins: found ? square.coins : null, purses });
+    // The count is shown in the lobby as well.
+    if (found) tellPlaza(everyone.flatMap(({ socket, is }) => (is.visit || socket === ws ? [] : [socket])), { tokens: [], crates: [], coins: null, purses });
+  }
+
+  /** Off the Plaza, on foot or because the connection is gone. */
+  private goHome(ws: WebSocket): void {
+    const is = ws.deserializeAttachment() as Attachment | null;
+    if (!is?.visit) return;
+    if (ws.readyState === WebSocket.OPEN) keep(ws, { ...is, visit: undefined });
+    const others = this.seated().filter((other) => other.socket !== ws && other.is.visit);
+    tellPlaza(others.map(({ socket }) => socket), { tokens: [{ seat: is.seat, at: null }], crates: [], coins: null, purses: [] });
+  }
+
+  private seated(): Seated[] {
+    return this.ctx.getWebSockets().flatMap((socket) => {
+      const is = socket.readyState === WebSocket.OPEN && (socket.deserializeAttachment() as Attachment | null);
+      return is ? [{ socket, is }] : [];
+    });
   }
 
   private async hello(ws: WebSocket, { token, name, piece }: Extract<ClientMessage, { t: 'hello' }>): Promise<void> {
@@ -89,16 +154,20 @@ export class GameRoom extends DurableObject<Env> {
     for (const other of this.ctx.getWebSockets()) {
       if (other !== ws && seatOf(other) === seat.id) other.close(CLOSE.replaced, 'connected somewhere else');
     }
-    ws.serializeAttachment({ seat: seat.id } satisfies Attachment);
+    const others = this.seated().map(({ is }) => is);
+    keep(ws, { seat: seat.id, coins: 0, square: others.find(({ square }) => square)?.square });
     updatePresence(w, this.openSeats());
     w.out.unshift({
       to: seat.id,
       make: () => ({ t: 'welcome', seat: seat.id, token: isKnown ? token! : fresh, snapshot: snapshot(w) }),
     });
     this.commit(w);
+    const purses = pursesOf(this.seated());
+    if (purses.length > 0) tellPlaza([ws], { tokens: [], crates: [], coins: null, purses });
   }
 
   override async webSocketClose(ws: WebSocket): Promise<void> {
+    this.goHome(ws);
     ws.close();
     const w = this.open(ws);
     if (w) this.commit(w);
@@ -167,6 +236,7 @@ export class GameRoom extends DurableObject<Env> {
     if (!row) return null;
     const room = JSON.parse(row.data) as Room;
     room.tally ??= newTally(); // stored before there were highlights
+    this.inLobby = room.phase === 'lobby';
     return room;
   }
 
@@ -174,6 +244,7 @@ export class GameRoom extends DurableObject<Env> {
     const at = nextDeadline(room);
     if (at !== room.alarmAt) void this.ctx.storage.setAlarm(at);
     room.alarmAt = at;
+    this.inLobby = room.phase === 'lobby';
     this.ctx.storage.sql.exec('INSERT OR REPLACE INTO room (id, data) VALUES (1, ?)', JSON.stringify(room));
   }
 
@@ -203,6 +274,15 @@ export class GameRoom extends DurableObject<Env> {
 }
 
 const seatOf = (socket: WebSocket): string | undefined => (socket.deserializeAttachment() as Attachment | null)?.seat;
+
+const keep = (socket: WebSocket, attachment: Attachment): void => socket.serializeAttachment(attachment);
+
+const pursesOf = (everyone: Seated[]) => everyone.flatMap(({ is: { seat, coins } }) => (coins > 0 ? [{ seat, coins }] : []));
+
+function tellPlaza(sockets: WebSocket[], state: Omit<Extract<ServerMessage, { t: 'plazaState' }>, 't'>): void {
+  const text = JSON.stringify({ t: 'plazaState', ...state });
+  for (const socket of sockets) socket.send(text);
+}
 
 const hex = (bytes: Uint8Array): string => [...bytes].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 
