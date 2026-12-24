@@ -163,6 +163,7 @@ document.addEventListener('visibilitychange', () => (hidden.value = document.hid
 function wake(): void {
   if (navigator.userActivation?.isActive === false) return; // Escape, or a finger that has only just come down
   if (!mixer) {
+    if (!('AudioContext' in globalThis)) return; // then the game is silent
     mixer = new Mixer();
     awake.value = true;
   } else if (!hidden.value && !quiet.value && mixer.context.state !== 'running') mixer.hush(false);
