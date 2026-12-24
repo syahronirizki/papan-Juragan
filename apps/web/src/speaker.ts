@@ -14,6 +14,11 @@ const CROSS_FADE = 2.5;
 const HUSH = 0.25;
 /** In milliseconds: how long to wait before asking again for music that did not arrive. */
 const AGAIN = 5000;
+/**
+ * In milliseconds. Setting up the sound stops the page for up to 0.2 s, so it waits until the last press is answered.
+ * Doing it before the first press would be better still, but then Firefox warns that the page tried to make sound.
+ */
+const CALM = 500;
 /** Knocks and clinks sound alike but never the same. Anything with a melody stays in tune. */
 const VARIED = new Set<Effect>(['die', 'hop', 'coin', 'stamp', 'gavel', 'bid', 'card', 'build', 'plate']);
 
@@ -159,13 +164,18 @@ export function hear(name: Effect, loudness = 1): void {
 
 document.addEventListener('visibilitychange', () => (hidden.value = document.hidden));
 
+let setUp: ReturnType<typeof setTimeout> | undefined;
+
 /** Browsers allow sound from the first tap or key on. Some take it away again, for a phone call for example. */
 function wake(): void {
   if (navigator.userActivation?.isActive === false) return; // Escape, or a finger that has only just come down
   if (!mixer) {
-    if (!('AudioContext' in globalThis)) return; // then the game is silent
-    mixer = new Mixer();
-    awake.value = true;
+    clearTimeout(setUp);
+    setUp = setTimeout(() => {
+      if (!('AudioContext' in globalThis)) return; // then the game is silent
+      mixer = new Mixer();
+      awake.value = true;
+    }, CALM);
   } else if (!hidden.value && !quiet.value && mixer.context.state !== 'running') mixer.hush(false);
 }
 for (const event of ['pointerdown', 'pointerup', 'keydown'] as const) addEventListener(event, wake, { capture: true, passive: true });

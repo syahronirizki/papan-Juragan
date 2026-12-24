@@ -63,6 +63,25 @@ test('AC-7.4 no sound before the first tap or key, and none is loaded before the
   expect(warnings).toEqual([]);
 });
 
+test('AC-4.6 the first press is answered before the sound is set up, because that stops the page for a moment', async ({ page }) => {
+  await page.addInitScript(() => {
+    let pictures = 0;
+    const count = () => void (pictures++, requestAnimationFrame(count));
+    count();
+    addEventListener('pointerdown', () => (pictures = 0), true);
+    window.AudioContext = class extends AudioContext {
+      constructor(options?: AudioContextOptions) {
+        super(options);
+        Object.assign(window, { pictures });
+      }
+    };
+  });
+  await page.goto('/?quality=rendah');
+  await ready(page);
+  await page.mouse.click(700, 300);
+  await expect.poll(() => page.evaluate(() => (window as { pictures?: number }).pictures)).toBeGreaterThanOrEqual(2);
+});
+
 test('AC-7.1 the menu, the afternoon, the night and the results have their own music, and it changes without a gap', async ({ page }) => {
   await listen(page);
   await enter(page, playing);
