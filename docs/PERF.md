@@ -20,13 +20,13 @@ Open each address while `npm run dev` runs, wait ten seconds, and read `frame` (
 
 ## Budgets
 
-The stress scene: 4 players, 26 tiles owned, 40 building levels, night, dice in motion. Measured on 2026-12-23 by `e2e/scene.spec.ts`, "AC-2.4 AC-9.5 the stress scene fits the budget of level …", on a screen with three device pixels to a point.
+The stress scene: 4 players, 26 tiles owned, 40 building levels, night, dice in motion. Measured again on 2026-12-24 by `e2e/scene.spec.ts`, "AC-2.4 AC-9.5 the stress scene fits the budget of level …", on a screen with three device pixels to a point.
 
 | Level | Draw calls | Triangles | Pixel ratio | Texture memory |
 |---|---|---|---|---|
-| Tinggi | 74 of 150 | 84,057 of 250,000 | 2 | 23.2 of 96 MB |
-| Sedang | 58 of 120 | 84,041 of 160,000 | 1.5 | 11.2 of 64 MB |
-| Rendah | 33 of 80 | 51,470 of 90,000 | 1 | 7.2 of 32 MB |
+| Tinggi | 74 of 150 | 84,849 of 250,000 | 2 | 23.2 of 96 MB |
+| Sedang | 58 of 120 | 84,833 of 160,000 | 1.5 | 11.2 of 64 MB |
+| Rendah | 33 of 80 | 52,262 of 90,000 | 1 | 7.2 of 32 MB |
 
 Draw calls and triangles include shadows and effects. Texture memory covers loaded textures, reflections and the shadow map. Frame buffers are left out, because they depend on the size of the window.
 

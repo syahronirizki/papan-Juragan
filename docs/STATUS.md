@@ -15,7 +15,7 @@ A row is `passed` only when its Proof column names a test, a measured number or 
 | 04 Board, light, camera, loading | done | 2026-12-23 | 114 unit and asset tests, 19 browser tests for the scene. All three levels are inside their budgets: 74, 58 and 33 draw calls. Screenshots and critique under "How the board looks". Frames per second on the laptop are still to be measured, see `docs/PERF.md` |
 | 05 Playable match in 3D | done | 2026-12-23 | 143 unit and asset tests for the page, 40 browser tests. Two browsers play a full Cepat match, and the board equals the server's state after every turn. Recorded 4-player matches with all 26 kinds of events need no correction either. The controls are plain placeholders until phase 06. Live since 2026-12-23 at https://papan-juragan.pages.dev, where all 40 browser tests pass as well |
 | 06 Interface and controls | built, waits for Roni's match | 2026-12-24 | 191 unit and asset tests for the page, 131 browser tests. Whole Cepat matches by mouse, keyboard and touch, using only what can be seen; one test for each of the 21 actions and 9 kinds of tile; no accessibility problem on any of the 22 screens. Closes when Roni has played one match with someone else and his notes are in `docs/QA.md`. Live since 2026-12-24 at https://papan-juragan.pages.dev, where 130 of the 131 browser tests passed; the other one waited more than 10 seconds for a new room, which matches the fault under "Open items". After the fix the 46 tests that use real rooms or cover the screens pass there |
-| 07 Audio and polish | not started | | |
+| 07 Audio and polish | built, not live yet | 2026-12-24 | 21 effects and 4 pieces of music, all made by code, 1.41 MB together and loaded after the board. 253 unit and asset tests for the page, 103 in the Workers runtime, 153 browser tests. Lanterns, counting money, a camera reaction to big rents, confetti and six emotes. Roni listened to all 25 sounds and kept them. A film of two minutes was reviewed from its pictures and its list of sounds, see "How a match sounds" |
 | 08 Plaza | not started | | |
 | 09 Hardening | not started | | |
 | 10 Release | not started | | |
@@ -33,6 +33,8 @@ A row is `passed` only when its Proof column names a test, a measured number or 
 | Play one match with someone else, and write down what happened in `docs/QA.md`. Also judge the pace and the camera. Phase 06 closes with this | 06 |
 | In a close-up the names on the side rows are sideways, because the camera does not turn with the token. The panel shows the name and all prices. Decide after the match with someone else | 06 |
 | Model name of the Android test phone, for `docs/PERF.md` | 09 |
+| Watch and hear one film or real match with sound. The balance between music and effects was set by measuring loudness, and nobody has judged it in a match yet | 07 |
+| Sound on a real iPhone, iPad and Mac. Music is Opus in WebM. Safari is said to play that from version 17.4 on, which is not tested here. A browser that cannot read it plays the effects without music | 09 |
 
 ## How the board looks
 
@@ -52,6 +54,14 @@ Phase 06 was reviewed on 2026-12-24 from `docs/screenshots/phase-06`: 22 screens
 
 What is still weak: names on the far row are small and upside down, and tall buildings cover part of the names on the side rows. A tile can be read by coming closer, and phase 05 adds a panel for it.
 
+## How a match sounds
+
+`node tools/record.ts` films two minutes of a match with its sound, beside `npm run dev`: 50 seconds of the opening, 45 around nightfall and the last 25. It writes `match.webm` and a list of everything that was heard to `tools/assets/dist`, which is not in git. `node tools/assets/sound/listen.ts` makes a page with every sound.
+
+The first film had 165 hops among 321 effects. In 46 of its 120 seconds at least one token hopped, over cards and debts that mattered more, and 17 seconds had six effects or more. **Removed:** the hops of the other players. Now you only hear your own token, and flights. In the second film 64 hops are left, in 15 seconds, and 9 seconds have six effects or more. The loudest moment is at 0.53 of full.
+
+The confetti was too small and too dark to see at night. It is larger now and shines a little.
+
 ## Technical notes
 
 - The lettering is a KTX2 file with plain pixels, packed with gzip, not block-compressed. Block compression damages the distances the lettering is made of, and its decoder needs `eval`, which our Content Security Policy forbids. It costs 1 MB to download and 5 MB of texture memory, both inside the budget.
@@ -68,6 +78,10 @@ What is still weak: names on the far row are small and upside down, and tall bui
 - Browser tests hold a whole 3D table per page. More than about four pages at once uses up the memory of a computer with 16 GB, so `playwright.config.ts` limits them.
 - `node tools/screenshots.ts` photographs every screen at every size. Run it beside `npm run dev`.
 - An alarm that came early: when a deadline moved after its alarm had been set, the server treated the new deadline as passed. It could delete a match that everyone had lost the connection to for a moment, or decide for a player who had just moved. Found by the full matches of phase 06. The alarm now acts only on what is really due (`apps/server/test/match.test.ts`).
+- Every sound is written as code in `tools/assets/sound`. `npm run assets` makes the files and lists them in `docs/ASSETS.md`. Chromium compresses the music, so another version of it may write slightly different files.
+- There is no `AudioContext` before the first tap or key. A player who comes back after a reload is in the match at once, and hears nothing until they touch something.
+- Settings are the one exception to silence during a pause: there the sound is on, because whoever moves a volume wants to hear it.
+- An emote that comes within two seconds of the last one is left out by the server, without an error.
 - Rapier runs in a worker that prepares one throw ahead, about 3.5 ms each. Without it the dice follow a script. It is in no other file, so the menu does not wait for it.
 
 ## The pace of a turn
@@ -92,6 +106,8 @@ Cases the PRD leaves open. Each takes the simplest reading and has a test in `pa
 - The free upgrade cannot be declined. When the clock runs out the most valuable one is chosen.
 - Half amounts round against the player: sales down, redeeming up.
 - Bankrupt players rank below everyone still in the match, the last to go first.
+- Nightfall in Tuntas, approved by Roni on 2026-12-24 in place of "the share of cities owned": the cities that are sold, without those dealt at the start, bring dusk, and the lead of the richest player brings the night. With the share of cities alone it would be night long before the end. In 200 bot matches each for 2, 3 and 4 players night fell after 87, 87 and 81% of the match (median). In 114, 18 and 7 of them the match ended before, and then night comes with the results.
+- The time of day only moves at the start of a turn, and never backwards within a match. So the lanterns always come on at a moment when everybody looks at the table (`e2e/sound.spec.ts`, "in Tuntas night waits for the next turn, …").
 
 ## Room clarifications
 
@@ -207,12 +223,12 @@ Cases the PRD leaves open. Each takes the simplest reading and has a test in `pa
 
 | ID | Criterion | Phase | Proof type | Status | Proof |
 |---|---|---|---|---|---|
-| AC-7.1 | Music follows state | 07 | review | open | |
-| AC-7.2 | Effects at the right events | 07 | unit | open | |
-| AC-7.3 | Volume configurable | 07 | e2e | open | |
-| AC-7.4 | Autoplay rules respected | 07 | e2e | open | |
-| AC-7.5 | Suspends with the game | 07 | e2e | open | |
-| AC-7.6 | No uncontrolled overlap | 07 | unit | open | |
+| AC-7.1 | Music follows state | 07 | review | passed | Roni heard all four pieces and their loops on 2026-12-24 and kept them. `e2e/sound.spec.ts`, "AC-7.1 the menu, the afternoon, the night and the results have their own music, and it changes without a gap", and two tests of the same ID in `apps/web/test/sound.test.ts` |
+| AC-7.2 | Effects at the right events | 07 | unit | passed | `apps/web/test/sound.test.ts`, "AC-7.2 what happened decides what is heard": each of the 28 events has one sound or is one of five that are silent on purpose. In a real page: `e2e/sound.spec.ts`, "AC-7.2 a match sounds like what happens in it" |
+| AC-7.3 | Volume configurable | 07 | e2e | passed | `e2e/sound.spec.ts`, "AC-7.3 all, music, effects and mute work at once, and are still set after a reload" |
+| AC-7.4 | Autoplay rules respected | 07 | e2e | passed | `e2e/sound.spec.ts`, "AC-7.4 no sound before the first tap or key, and none is loaded before the board", in a browser that insists on a tap |
+| AC-7.5 | Suspends with the game | 07 | e2e | passed | `e2e/sound.spec.ts`, "AC-7.5 it is silent within half a second when the tab is hidden / match is paused, and goes on afterwards". Measured: silent after 225 ms when hidden and 227 ms when paused. The hidden tab is simulated |
+| AC-7.6 | No uncontrolled overlap | 07 | unit | passed | `apps/web/test/sound.test.ts`, "AC-7.6 sounds do not pile up": fifty coins in one second never sound more than five at a time, and there are never more than 16 voices |
 
 ### 8. Loading and assets
 

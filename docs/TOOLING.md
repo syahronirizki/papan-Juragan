@@ -20,7 +20,7 @@ Inventory taken 2026-12-23 on Windows 11: Node 26.15.0, npm 11.21.3, Git 2.53.0,
 | Frame timing and memory | 04, 09 | `chrome-devtools` MCP server, bundled with `ecc` | `mcp__plugin_ecc_chrome-devtools__performance_start_trace`, `take_heapsnapshot` | schemas load on demand |
 | Security review | 03, 09 | `security-guidance` plugin and the built-in `/security-review` | The plugin runs by itself through hooks; run `/security-review` at the end of 03 and in 09 | ~0; its hooks also review diffs with a model |
 | Code review | end of each phase | Built-in `/code-review` | On the local diff, before the phase commit | n/m |
-| Models, images, sound | 07, optional assets | Higgsfield connector | `mcp__0ceea5be-…__generate_3d`, `generate_image`, `generate_audio`. **Spends credits: check the balance and ask Roni first** | tool names only |
+| Models, images, sound | optional assets (07 made its sound with code in `tools/assets/sound`, 0 credits) | Higgsfield connector | `mcp__0ceea5be-…__generate_3d`, `generate_image`, `generate_audio`. **Spends credits: check the balance and ask Roni first** | tool names only |
 | Plot of the leak test | 09 | Built-in `dataviz` skill | Skill `dataviz` | n/m |
 | Trailer | after 10 | `hyperframes`. **Agreed gap**, see Open | | |
 
