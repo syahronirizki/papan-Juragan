@@ -4,7 +4,7 @@ Frames per second count only when measured on a real device (PRD section 6). The
 
 ## Frames per second, measured by Roni
 
-The laptop and the iPhone are measured, the MacBook is not yet. Add `?bench` to the address of the game: for 60 seconds it draws the reference scene of PRD section 6 (4 players, 26 tiles owned, 40 building levels, night, dice in motion), then measures the effects on the graphics card where the browser allows that, asks for five taps, and shows a text to copy. Keep the page in front all the time; if it was hidden, it says so and measures again. Laptops plugged in, window maximised, other programs closed. The screen of the Vivobook has 1920×1200 pixels at 60 Hz, a little more to draw than the 1920×1080 of the PRD.
+All three devices are measured. One number is still open, the first tap on the MacBook. Add `?bench` to the address of the game: for 60 seconds it draws the reference scene of PRD section 6 (4 players, 26 tiles owned, 40 building levels, night, dice in motion), then measures the effects on the graphics card where the browser allows that, asks for five taps, and shows a text to copy. Keep the page in front all the time; if it was hidden, it says so and measures again. Laptops plugged in, window maximised, other programs closed. The screen of the Vivobook has 1920×1200 pixels at 60 Hz, a little more to draw than the 1920×1080 of the PRD.
 
 | Device | Address | For |
 |---|---|---|
@@ -20,16 +20,18 @@ The laptop and the iPhone are measured, the MacBook is not yet. Add `?bench` to 
 | The same after the first two changes for speed | Sedang | 59.9 | 17.1 ms | 17.4 ms | none | 1.2 ms | 24, 23, 18, 24, 20 ms | 2026-12-24 |
 | The same after the first two changes for speed | Tinggi | 59.9 | 17.1 ms | 17.3 ms | none | 2.8 ms | 26, 34, 32, 23, 29 ms | 2026-12-24 |
 | The same after the third change for speed | Tinggi | 59.9 | 17.1 ms | 17.3 ms | none | 1.9 ms | 31, 21, 29, 24, 23 ms | 2026-12-24 |
-| MacBook Air M2/M3, Safari | Tinggi | | | | | | | |
+| MacBook Air M2/M3, Safari 27.2 | Tinggi | 58.8 | 17.0 ms | 18.0 ms | 1 picture | not told | 134, 33, 36, 35, 50 ms | 2026-12-24 |
 | iPhone (model?), iOS 27.2.1, Chrome 159 | Rendah | 58.8 | 17.0 ms | 18.0 ms | none | off | 53, 28, 48, 30, 49 ms | 2026-12-24 |
 
 A screen of 60 Hz shows a picture every 16.67 ms, and browsers round the time of a frame to 0.1 ms. A game that never misses a frame can therefore still measure a p95 above 16.7 ms, which is what AC-2.1 asked for at first. The page also counts how many frames came late, which tells the two apart.
 
 That is what the Vivobook shows. In five minutes and 18,004 pictures one came late. At last a picture took 1.0 ms of the processor and 5.8 ms of the graphics card at Sedang, 1.1 and 6.9 ms at Tinggi, out of 16.7 ms. The heavier level never has the higher p95, so 17.1 ms is the unevenness of the clock and not the work. Roni therefore decided on 2026-12-24 that AC-2.1 counts late frames: at most 1%. `?bench` still shows p95 with the old target.
 
-The iPhone gives times in whole milliseconds, so a picture of 16.7 ms counts as 17 and the median as 58.8. It drew 3,606 pictures in 60 seconds, which is 60 a second. Chrome on an iPhone uses the engine of Safari, but it is not Safari, so AC-9.1 still needs the MacBook. At Rendah a picture counts as late from 50 ms on, because the target there is 33.3 ms. PRD section 6 named an Android phone at first; Roni chose the iPhone on 2026-12-24. No Android phone was measured, and a cheap one can be a good deal slower.
+The iPhone and Safari give times in whole milliseconds, so a picture of 16.7 ms counts as 17 and the median as 58.8. The iPhone drew 3,606 pictures in 60 seconds and the MacBook 3,596, which is 60 a second. On the MacBook five pictures came late, 0.14%. Chrome on an iPhone uses the engine of Safari, but it is not Safari, so AC-9.1 still needs the MacBook. At Rendah a picture counts as late from 50 ms on, because the target there is 33.3 ms. PRD section 6 named an Android phone at first; Roni chose the iPhone on 2026-12-24. No Android phone was measured, and a cheap one can be a good deal slower.
 
-Two numbers were too high at first: the first tap (184 and 178 ms, limit 100), and the effects at Tinggi (2.9 ms, limit 2.5). Both are solved, see "Changes for speed".
+The first tap on the MacBook took 134 ms, limit 100, and the other four 33 to 50. It is a single reading, and the bench does nothing on a tap but wait for two pictures. In Playwright's WebKit on Windows six first taps took 27 to 43 ms, but that browser has no Web Audio, so it proves nothing about Safari. To be repeated on the MacBook.
+
+On the laptop two numbers were too high at first: the first tap (184 and 178 ms, limit 100), and the effects at Tinggi (2.9 ms, limit 2.5). Both are solved, see "Changes for speed".
 
 ## Budgets
 
