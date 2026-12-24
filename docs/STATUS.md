@@ -26,13 +26,11 @@ A row is `passed` only when its Proof column names a test, a measured number or 
 |---|---|
 | Watch whether "Buat ruangan" is ever slow on the live site. On 2026-12-24 Cloudflare sometimes hung for 12 seconds on a new room and then failed, while its status page listed Workers as degraded. Since the same day the page's function takes another code after 2 seconds. Afterwards 177 of 177 rooms were made within 0.8 seconds, but none of them needed a second code, so on the live site the fix is still unproven | 06 |
 | `npm run deploy:web` cannot build while `npm run dev` runs, because Vite allows one build per project at a time. Stop the dev server first, or deploy from a fresh copy | 10 |
-| A script outside a browser can fake `Origin` and create rooms until the free daily quota is used up. Unused rooms delete themselves after 10 minutes. Cloudflare offers a limit per address only for a domain of one's own, not for `pages.dev` | 10 |
 | Players who trade a lot make matches harsher: with bots offering a trade every third turn, 4-player Normal ended with a bankruptcy in 98% of matches instead of 56%. The numbers in `board.json` are unchanged; decide after real matches | 06 |
 | Play one match with someone else, and write down what happened in `docs/QA.md`. Also judge the pace and the camera. Phase 06 closes with this | 06 |
 | In a close-up the names on the side rows are sideways, because the camera does not turn with the token. The panel shows the name and all prices. Decide after the match with someone else | 06 |
 | Model name of the iPhone, for `docs/PERF.md` | 09 |
 | Watch and hear one film or real match with sound. The balance between music and effects was set by measuring loudness, and nobody has judged it in a match yet | 07 |
-| Six known weaknesses (2 high, 4 moderate) in packages that `@preact/preset-vite` brings for rendering pages in advance. The game does not use that, and nothing of it reaches the page or the server: `npm audit --omit=dev` finds none. The offered fix is an older version of the preset, so nothing was changed | 10 |
 
 ## How the board looks
 
@@ -70,7 +68,7 @@ Read and found in order: the page never inserts text as HTML; the session token 
 
 In phase 10, on 2026-12-24, the whole repository was read again with `/security-review`: the server, the functions, the checks of every message, the headers and what the page does with texts of other players. Nothing of high or medium severity was found. The changes since the review by hand touch a shader, the start of the sound, the details for sharing and tests.
 
-What a cheater can still do: open rooms from a script (see "Open items"), and use a bot to decide, which no server can tell from a person.
+What a cheater can still do: open rooms from a script (see "Deferred" in `docs/QA.md`), and use a bot to decide, which no server can tell from a person.
 
 ## Code review
 
@@ -319,19 +317,19 @@ Cases the PRD leaves open. Each takes the simplest reading and has a test in `pa
 | AC-11.7 | Context loss | 09 | e2e | passed | `e2e/hardening.spec.ts`, "AC-9.8 AC-11.7 …" |
 | AC-11.8 | Asset failures and network interruptions | 09 | e2e | passed | `e2e/hardening.spec.ts`, the "AC-11.8" tests: a model that never arrives, 5 and 70 seconds without a network, 70 seconds asleep, the server starting again (with `RESTART=1`), and a second tab with the same seat |
 | AC-11.9 | Keyboard, mouse, touch | 09 | e2e | passed | `e2e/match.spec.ts`, "AC-5.8 AC-3.1 AC-11.1 AC-11.9 …": one whole match each by mouse, keyboard and touch |
-| AC-11.10 | No critical bugs before release | 10 | review | open | |
+| AC-11.10 | No critical bugs before release | 10 | review | passed | No critical or high item is open in `docs/QA.md`. Code and security were reviewed on 2026-12-24, see "Code review" and "Security review"; two items are deferred with Roni's agreement |
 
 ### 12. Definition of done
 
 | ID | Criterion | Phase | Proof type | Status | Proof |
 |---|---|---|---|---|---|
 | AC-12.1 | Core mechanics work | 10 | see spec | passed | All of section 3, AC-11.1 and AC-11.2 are passed; their tests ran again on 2026-12-24 after the last change to the game |
-| AC-12.2 | Visual standard met | 10 | see spec | open | |
+| AC-12.2 | Visual standard met | 10 | see spec | passed | Section 1 is passed, and Roni approved `docs/screenshots/phase-10` on 2026-12-24 |
 | AC-12.3 | Performance targets met | 10 | see spec | passed | AC-2.1, 2.2, 2.11, 2.12 and 2.13 are passed, with numbers from the laptop, the iPhone and the MacBook in `docs/PERF.md` |
 | AC-12.4 | No progressive leaks | 10 | see spec | passed | AC-2.10 is passed: `e2e/soak.spec.ts`, 30 minutes of play and ten matches in one tab. Since that measurement only one line of a shader, the start of the sound and the details for sharing have changed, none of which keeps anything in memory |
 | AC-12.5 | Controls work | 10 | see spec | passed | All of section 4 is passed; its browser tests ran again on 2026-12-24 after the last change to the game |
 | AC-12.6 | Physics and collisions pass QA | 10 | see spec | passed | AC-3.2 to 3.5 and AC-11.3 are passed; their tests ran again on 2026-12-24 |
 | AC-12.7 | Responsive behaviour | 10 | see spec | passed | AC-1.8, 9.4 and 9.7 are passed; their tests ran again on 2026-12-24. Pictures in `docs/screenshots/phase-10` |
 | AC-12.8 | Browser compatibility | 10 | see spec | passed | AC-9.1 is passed; whole matches in Firefox, WebKit and Edge ran again on 2026-12-24, 4 of 4 tests in each |
-| AC-12.9 | No critical or high bugs | 10 | see spec | open | |
+| AC-12.9 | No critical or high bugs | 10 | see spec | passed | AC-11.10 is passed |
 | AC-12.10 | Loading, pause, restart, victory, game over | 10 | see spec | open | |
