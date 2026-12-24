@@ -34,7 +34,7 @@ A PRD and eleven prompts that take this folder from empty to a 3D online board g
 
 - Node 22.19 or newer, and Git
 - A free Cloudflare account. `npx wrangler login` opens a browser window for you to approve.
-- An Android phone for the mobile test in phase 09
+- An iPhone for the mobile test in phase 09
 
 ## Files
 

@@ -230,7 +230,7 @@ Session tokens are 128-bit random and stored hashed. Requests are checked for `O
 |---|---|---|
 | Desktop minimum | ASUS Vivobook M1405YA (integrated Radeon), 1920×1080, Chrome | 60 FPS at Sedang |
 | Safari | MacBook Air M2/M3 | 60 FPS at Tinggi |
-| Phone | Roni's Android phone; write the model in `docs/PERF.md` | 30 FPS or more at Rendah |
+| Phone | Roni's iPhone; write the model in `docs/PERF.md`. Roni chose it on 2026-12-24 in place of an Android phone | 30 FPS or more at Rendah |
 
 **Representative scene:** 4 players, 26 tiles owned, 40 building levels, night lighting, dice in motion. `?scene=stress` must reproduce it. FPS counts only when measured on these devices; headless browsers render in software.
 
