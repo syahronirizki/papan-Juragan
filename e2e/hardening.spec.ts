@@ -1,7 +1,11 @@
 // Phase 09: what a long evening, a bad line and an unusual browser do to the game. Speed is only measured on real devices.
+import { chooseMove, waitingFor, type PublicState } from '@juragan/engine';
 import type { CDPSession, Page } from '@playwright/test';
+import { utimes } from 'node:fs/promises';
 import './debug';
+import { enter, SEATS, snapshotOf } from './fake';
 import { expect, test } from './fixtures';
+import { board, expected, onScreen, pair, press, settled } from './play';
 
 test.use({ viewport: { width: 800, height: 450 } });
 
@@ -90,5 +94,170 @@ test.describe('loading on a line of 10 Mbps with 40 ms of delay', () => {
     expect(menu).toBeLessThan(5000);
     expect(total(sizes)).toBeLessThan(100_000);
     expect(first).toBeGreaterThan(1_000_000); // or nothing was measured
+  });
+});
+
+test.describe('in the middle of a turn', () => {
+  test.describe.configure({ timeout: 180_000 });
+
+  /** Two people in a match. The first page is the one whose turn it is. */
+  async function match(newPlayer: () => Promise<Page>): Promise<{ mine: Page; other: Page; pages: Page[]; state: PublicState }> {
+    const [ani, budi] = [await newPlayer(), await newPlayer()];
+    await pair(ani, budi);
+    const { state, me } = await settled(ani);
+    const pages = me === 0 ? [ani, budi] : [budi, ani];
+    await Promise.all(pages.map((page) => page.evaluate(() => void ((window as unknown as { mark: number }).mark = 1))));
+    return { mine: pages[state.turn]!, other: pages[1 - state.turn]!, pages, state };
+  }
+  /** The page was not loaded again. */
+  const isSame = (page: Page) => page.evaluate(() => (window as unknown as { mark?: number }).mark === 1);
+  const roll = (page: Page) => page.locator('button[data-move=roll]').click();
+  const inTheAir = (page: Page, seat: number) =>
+    page.waitForFunction((seat) => window.__juragan.table.world!.group.getObjectByName(`token-${seat}`)!.position.y > 0.1, seat, { polling: 'raf', timeout: 15_000 });
+  /** Both pages show the same match, exactly, and it can be played on. */
+  async function goesOn(pages: Page[], least: number): Promise<void> {
+    let [first, second] = await Promise.all(pages.map((page) => settled(page, least)));
+    expect(second!.state).toEqual(first!.state);
+    for (let i = 0; i < 3 && first!.state.step.type !== 'over'; i++) {
+      const { state } = first!;
+      const seat = waitingFor(state)[0]!;
+      await press(pages[seat]!, chooseMove(state, seat, 'bold', (limit) => Math.floor(Math.random() * limit)));
+      [first, second] = await Promise.all(pages.map((page) => settled(page, state.revision + 1)));
+      expect(second!.state).toEqual(first!.state);
+    }
+    for (const page of pages) expect(await board(page)).toEqual(expected(first!.state));
+  }
+  const loseCard = (page: Page) =>
+    page.evaluate(async () => {
+      const { renderer } = window.__juragan.stage;
+      renderer.forceContextLoss();
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      renderer.forceContextRestore();
+    });
+
+  test('AC-9.8 AC-11.7 the graphics card is lost while a token hops: the scene is built again, without loading the page again', async ({ newPlayer }) => {
+    const { mine, pages, state } = await match(newPlayer);
+    await roll(mine);
+    await inTheAir(mine, state.turn);
+    await loseCard(mine);
+    await mine.waitForFunction(() => window.__juragan.table.match?.motion && document.querySelector('canvas.ready'), null, { timeout: 45_000 });
+    await goesOn(pages, state.revision + 1);
+    expect(await isSame(mine)).toBe(true);
+  });
+
+  test('AC-9.8 the graphics card is lost on the Plaza: the player can go on, and go there again', async ({ page }) => {
+    await enter(page, snapshotOf(null, { phase: 'lobby', seats: SEATS.map((seat) => ({ ...seat, bot: false })) }));
+    const go = async () => {
+      await page.getByRole('button', { name: 'Ke alun-alun' }).click();
+      await page.waitForFunction(() => window.__juragan.table.plaza, null, { timeout: 30_000 });
+    };
+    await go();
+    await loseCard(page);
+    await expect(page.getByTestId('lobby')).toBeVisible({ timeout: 20_000 });
+    await page.locator('canvas.ready').waitFor({ timeout: 45_000 });
+    await go();
+    const z = () => page.evaluate(() => window.__juragan.table.world!.group.getObjectByName('plaza')!.getObjectByName('token-0')!.position.z);
+    const before = await z();
+    await page.keyboard.down('w');
+    await expect.poll(z).toBeLessThan(before - 0.3);
+    await page.keyboard.up('w');
+  });
+
+  test('AC-11.8 a model that never arrives: a plain shape plays instead of it', async ({ newPlayer, problems }) => {
+    const { mine, pages, state } = await match(async () => {
+      const page = await newPlayer();
+      await page.route(/(becak|angkot|pinisi|gerobak|ayam|kancil|warung).*\.glb/, (route) => route.abort());
+      return page;
+    });
+    await expect(mine.getByRole('alert')).toContainText('Coba lagi');
+    await goesOn(pages, state.revision);
+    expect(problems.length).toBeGreaterThan(0);
+    problems.splice(0);
+  });
+
+  test('AC-11.8 five seconds without a network', async ({ newPlayer }) => {
+    const { mine, pages, state } = await match(newPlayer);
+    await roll(mine);
+    await inTheAir(mine, state.turn);
+    await mine.context().setOffline(true);
+    await expect(mine.getByRole('status').filter({ hasText: 'Mencoba lagi' })).toBeVisible();
+    await mine.waitForTimeout(5000);
+    await mine.context().setOffline(false);
+    await expect(mine.getByRole('status').filter({ hasText: 'Mencoba lagi' })).toBeHidden({ timeout: 10_000 });
+    await goesOn(pages, state.revision + 1);
+    expect(await isSame(mine)).toBe(true);
+  });
+
+  for (const asleep of [false, true])
+    test(`AC-11.8 seventy seconds ${asleep ? 'asleep' : 'without a network'}: a bot plays in the meantime, and then the player again`, async ({ newPlayer, problems }) => {
+      const { mine, other, pages, state } = await match(newPlayer);
+      const session = await mine.context().newCDPSession(mine);
+      await mine.context().setOffline(true);
+      if (asleep) await session.send('Page.setWebLifecycleState', { state: 'frozen' });
+      const start = Date.now();
+      // The other player sees it, and does not have to wait for ever.
+      await other.waitForFunction((seat) => window.__juragan.room.value!.seats.find(({ id }) => id === window.__juragan.shown.value!.players[seat]!.id)!.standIn, state.turn, { timeout: 90_000 });
+      expect(Date.now() - start).toBeGreaterThan(40_000);
+      await settled(other, state.revision + 1);
+      await other.waitForTimeout(Math.max(0, 70_000 - (Date.now() - start)));
+      if (asleep) await session.send('Page.setWebLifecycleState', { state: 'active' });
+      await mine.context().setOffline(false);
+      await expect(mine.getByRole('status').filter({ hasText: 'Mencoba lagi' })).toBeHidden({ timeout: 20_000 });
+      await mine.waitForFunction(() => window.__juragan.room.value!.seats.every(({ standIn, connected }) => connected && !standIn), null, { timeout: 20_000 });
+      await goesOn(pages, state.revision + 1);
+      expect(await isSame(mine)).toBe(true);
+      // The browser itself writes this down for every try without a network.
+      problems.splice(0, problems.length, ...problems.filter((problem) => !problem.includes('ERR_INTERNET_DISCONNECTED')));
+    });
+
+  // Alone and only when asked for, because every room on the server loses its players for a moment:
+  //   RESTART=1 npx playwright test e2e/hardening.spec.ts -g "starts again"       beside `npm run dev`
+  test('AC-11.8 the server starts again: everyone comes back by themselves, and nothing is lost', async ({ newPlayer, baseURL, problems }) => {
+    test.skip(!process.env.RESTART || !baseURL!.includes('localhost'), 'only with RESTART=1, on this computer');
+    const { mine, pages, state } = await match(newPlayer);
+    const sockets = Promise.all(pages.map((page) => page.getByRole('status').filter({ hasText: 'Mencoba lagi' }).waitFor({ timeout: 30_000 })));
+    await roll(mine);
+    await settled(mine, state.revision + 1);
+    // To wrangler a touched file is a new version, so it stops the old server and starts a new one.
+    await utimes('apps/server/src/index.ts', new Date(), new Date());
+    await sockets;
+    await goesOn(pages, state.revision + 1);
+    for (const page of pages) expect(await isSame(page)).toBe(true);
+    problems.splice(0, problems.length, ...problems.filter((problem) => !problem.includes('WebSocket connection')));
+  });
+
+  test('AC-11.8 the same seat in a second tab: that one plays on, and the first one says so and keeps quiet', async ({ newPlayer }) => {
+    const { mine, pages, state } = await match(newPlayer);
+    const second = await mine.context().newPage();
+    await second.goto(mine.url().replace(/\?.*/, '?debug&quality=rendah'));
+    await second.locator('canvas.ready').waitFor({ timeout: 45_000 });
+    await settled(second);
+    await expect(mine.getByText('Kamu masuk dari tab atau perangkat lain')).toBeVisible();
+    await second.waitForTimeout(3000);
+    await expect(second.getByRole('status').filter({ hasText: 'Mencoba lagi' })).toBeHidden();
+    await goesOn(pages.map((page) => (page === mine ? second : page)), state.revision);
+  });
+
+  test('AC-11.6 another size and shape of the window while a token hops', async ({ newPlayer }) => {
+    const { mine, pages, state } = await match(newPlayer);
+    await roll(mine);
+    await inTheAir(mine, state.turn);
+    for (const [width, height] of [[450, 800], [1366, 768], [360, 640], [800, 450], [640, 360]] as const) {
+      await mine.setViewportSize({ width, height });
+      await mine.waitForTimeout(150);
+    }
+    await goesOn(pages, state.revision + 1);
+    const { width, height, drawn, position } = await mine.evaluate(() => {
+      const { stage, shown } = window.__juragan;
+      const { clientWidth: width, clientHeight: height, width: drawn } = stage.renderer.domElement;
+      return { width, height, drawn: drawn / stage.metrics.pixelRatio, position: shown.value!.players[shown.value!.turn]!.position };
+    });
+    expect([width, height, drawn]).toEqual([640, 360, 640]);
+    await mine.waitForTimeout(1500); // the camera is on its way
+    const { x, y } = await onScreen(mine, position);
+    expect(x).toBeGreaterThan(0);
+    expect(x).toBeLessThan(640);
+    expect(y).toBeGreaterThan(0);
+    expect(y).toBeLessThan(360);
   });
 });
