@@ -4,7 +4,7 @@ Frames per second count only when measured on a real device (PRD section 6). The
 
 ## Frames per second, measured by Roni
 
-Not measured yet. Add `?bench` to the address of the game: for 60 seconds it draws the reference scene of PRD section 6 (4 players, 26 tiles owned, 40 building levels, night, dice in motion), then measures the effects on the graphics card where the browser allows that, asks for five taps, and shows a text to copy. Keep the page in front all the time; if it was hidden, it says so and measures again. Laptops plugged in, window maximised, other programs closed.
+Not measured yet. Add `?bench` to the address of the game: for 60 seconds it draws the reference scene of PRD section 6 (4 players, 26 tiles owned, 40 building levels, night, dice in motion), then measures the effects on the graphics card where the browser allows that, asks for five taps, and shows a text to copy. Keep the page in front all the time; if it was hidden, it says so and measures again. Laptops plugged in, window maximised, other programs closed. The screen of the Vivobook has 1920×1200 pixels at 60 Hz, a little more to draw than the 1920×1080 of the PRD.
 
 | Device | Address | For |
 |---|---|---|

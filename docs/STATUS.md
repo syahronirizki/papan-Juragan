@@ -284,7 +284,7 @@ Cases the PRD leaves open. Each takes the simplest reading and has a test in `pa
 
 | ID | Criterion | Phase | Proof type | Status | Proof |
 |---|---|---|---|---|---|
-| AC-9.1 | Chrome, Firefox, Edge, Safari | 09 | e2e, device | open | Whole Cepat matches from the menu to the results (`e2e/match.spec.ts`, "AC-5.8 …"): Chromium and WebKit 27.2 by mouse, keyboard and touch, Firefox 162 by mouse and keyboard, Edge 159 by mouse. Still to be played in real Safari |
+| AC-9.1 | Chrome, Firefox, Edge, Safari | 09 | e2e, device | open | Whole Cepat matches from the menu to the results (`e2e/match.spec.ts`, "AC-5.8 …"): Chromium and WebKit 27.2 by mouse, keyboard and touch, Firefox 162 by mouse and keyboard, Edge 159 by mouse. Played again in Firefox, WebKit and Edge on the live site on 2026-12-24, after the fix from the code review. Still to be played in real Safari |
 | AC-9.2 | Detect WebGL | 04 | e2e | passed | `e2e/scene.spec.ts`, "AC-9.2 AC-9.3 without WebGL 2 the page explains what to do and downloads no scene" |
 | AC-9.3 | Fallback message | 04 | e2e | passed | `e2e/scene.spec.ts`, "AC-9.2 AC-9.3 without WebGL 2 the page explains what to do and downloads no scene" |
 | AC-9.4 | Resize updates renderer and camera | 04 | e2e | passed | `e2e/scene.spec.ts`, "AC-9.4 a new window size reaches the renderer and the camera" |
