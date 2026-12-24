@@ -4,7 +4,7 @@ Frames per second count only when measured on a real device (PRD section 6). The
 
 ## Frames per second, measured by Roni
 
-Not measured yet. Add `?bench` to the address of the game: for 60 seconds it draws the reference scene of PRD section 6 (4 players, 26 tiles owned, 40 building levels, night, dice in motion), then measures the effects on the graphics card where the browser allows that, asks for five taps, and shows a text to copy. Keep the page in front all the time; if it was hidden, it says so and measures again. Laptops plugged in, window maximised, other programs closed. The screen of the Vivobook has 1920×1200 pixels at 60 Hz, a little more to draw than the 1920×1080 of the PRD.
+The laptop is measured, the MacBook and the phone are not yet. Add `?bench` to the address of the game: for 60 seconds it draws the reference scene of PRD section 6 (4 players, 26 tiles owned, 40 building levels, night, dice in motion), then measures the effects on the graphics card where the browser allows that, asks for five taps, and shows a text to copy. Keep the page in front all the time; if it was hidden, it says so and measures again. Laptops plugged in, window maximised, other programs closed. The screen of the Vivobook has 1920×1200 pixels at 60 Hz, a little more to draw than the 1920×1080 of the PRD.
 
 | Device | Address | For |
 |---|---|---|
@@ -15,12 +15,16 @@ Not measured yet. Add `?bench` to the address of the game: for 60 seconds it dra
 
 | Device | Level | Median FPS | p95 | p99 | Longest slow run | Effects | Taps | Date |
 |---|---|---|---|---|---|---|---|---|
-| ASUS Vivobook M1405YA, Chrome | Sedang | | | | | | | |
-| ASUS Vivobook M1405YA, Chrome | Tinggi | | | | | | | |
+| ASUS Vivobook M1405YA, Chrome 159 | Sedang | 59.9 | 17.2 ms | 17.4 ms | none | 1.5 ms | 184, 24, 30, 17, 31 ms | 2026-12-24 |
+| ASUS Vivobook M1405YA, Chrome 159 | Tinggi | 59.9 | 17.1 ms | 17.3 ms | none | 2.9 ms | 178, 14, 31, 25, 20 ms | 2026-12-24 |
 | MacBook Air M2/M3, Safari | Tinggi | | | | | | | |
 | Android phone (model?) | Rendah | | | | | | | |
 
 A screen of 60 Hz shows a picture every 16.67 ms, and browsers round the time of a frame to 0.1 ms. A game that never misses a frame can therefore still measure a p95 of 16.8 ms, just above the 16.7 ms of AC-2.1. The page also counts how many frames came late, which tells the two apart.
+
+That is what the Vivobook shows. In 3,601 pictures at each level none came late. A picture took 1.1 ms of the processor and 6.3 ms of the graphics card at Sedang, 1.2 and 8.1 ms at Tinggi, out of 16.7 ms. The heavier level even has the lower p95, so 17.2 ms is the unevenness of the clock and not the work.
+
+Two numbers were too high: the effects at Tinggi (2.9 ms, limit 2.5) and the first tap (184 and 178 ms, limit 100). Both are changed since, see "Changes for speed", and have to be measured again.
 
 ## Budgets
 
@@ -99,8 +103,11 @@ In the last five minutes memory stayed between 10.60 and 10.62 MB. Two snapshots
 
 ## Changes for speed
 
-None yet. They wait for the numbers from the real devices: the largest cost first, one change at a time.
+The largest cost first, one change at a time. "Bench" is `?bench` on the device. "Compared" are readings of an automated browser on the graphics card of the Vivobook: they tell two versions apart and prove no target.
 
 | Change | Before | After |
 |---|---|---|
-| | | |
+| Edges are smoothed without the depth of the scene. The effects package copied it for every picture, the whole screen, and nothing read it. The picture is the same in all of its 840,000 points at both levels | Bench 2.9 ms. Compared 6.8 ms | Compared 5.5 ms, a fifth less. Bench to be repeated |
+| The sound is set up half a second after the last press, not in the middle of the first. Making an `AudioContext` stops the page for 0.16 to 0.22 s | Bench 184 and 178 ms. Compared 159 to 224 ms | Compared 27 to 29 ms. Bench to be repeated |
+
+Tried and not used: simpler smoothing, fewer steps of the glow and a glow from half as many points save next to nothing. The page still stops once for up to 0.2 s, now at a moment when nobody has pressed anything for half a second. Making the sound before the first press would avoid that, but then Firefox warns in its console, which AC-7.4 rules out.
