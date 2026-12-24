@@ -19,16 +19,17 @@ The laptop and the iPhone are measured, the MacBook is not yet. Add `?bench` to 
 | ASUS Vivobook M1405YA, Chrome 159 | Tinggi | 59.9 | 17.1 ms | 17.3 ms | none | 2.9 ms | 178, 14, 31, 25, 20 ms | 2026-12-24 |
 | The same after the first two changes for speed | Sedang | 59.9 | 17.1 ms | 17.4 ms | none | 1.2 ms | 24, 23, 18, 24, 20 ms | 2026-12-24 |
 | The same after the first two changes for speed | Tinggi | 59.9 | 17.1 ms | 17.3 ms | none | 2.8 ms | 26, 34, 32, 23, 29 ms | 2026-12-24 |
+| The same after the third change for speed | Tinggi | 59.9 | 17.1 ms | 17.3 ms | none | 1.9 ms | 31, 21, 29, 24, 23 ms | 2026-12-24 |
 | MacBook Air M2/M3, Safari | Tinggi | | | | | | | |
 | iPhone (model?), iOS 27.2.1, Chrome 159 | Rendah | 58.8 | 17.0 ms | 18.0 ms | none | off | 53, 28, 48, 30, 49 ms | 2026-12-24 |
 
 A screen of 60 Hz shows a picture every 16.67 ms, and browsers round the time of a frame to 0.1 ms. A game that never misses a frame can therefore still measure a p95 above 16.7 ms, which is what AC-2.1 asked for at first. The page also counts how many frames came late, which tells the two apart.
 
-That is what the Vivobook shows. In four minutes and 14,403 pictures one came late. At last a picture took 1.0 ms of the processor and 5.8 ms of the graphics card at Sedang, 1.2 and 7.7 ms at Tinggi, out of 16.7 ms. The heavier level never has the higher p95, so 17.1 ms is the unevenness of the clock and not the work. Roni therefore decided on 2026-12-24 that AC-2.1 counts late frames: at most 1%. `?bench` still shows p95 with the old target.
+That is what the Vivobook shows. In five minutes and 18,004 pictures one came late. At last a picture took 1.0 ms of the processor and 5.8 ms of the graphics card at Sedang, 1.1 and 6.9 ms at Tinggi, out of 16.7 ms. The heavier level never has the higher p95, so 17.1 ms is the unevenness of the clock and not the work. Roni therefore decided on 2026-12-24 that AC-2.1 counts late frames: at most 1%. `?bench` still shows p95 with the old target.
 
 The iPhone gives times in whole milliseconds, so a picture of 16.7 ms counts as 17 and the median as 58.8. It drew 3,606 pictures in 60 seconds, which is 60 a second. Chrome on an iPhone uses the engine of Safari, but it is not Safari, so AC-9.1 still needs the MacBook. At Rendah a picture counts as late from 50 ms on, because the target there is 33.3 ms. PRD section 6 named an Android phone at first; Roni chose the iPhone on 2026-12-24. No Android phone was measured, and a cheap one can be a good deal slower.
 
-Two numbers were too high at first: the first tap (184 and 178 ms, limit 100), which is solved, and the effects at Tinggi (2.9 ms and then 2.8, limit 2.5). The glow is changed since, see "Changes for speed", so Tinggi has to be measured again.
+Two numbers were too high at first: the first tap (184 and 178 ms, limit 100), and the effects at Tinggi (2.9 ms, limit 2.5). Both are solved, see "Changes for speed".
 
 ## Budgets
 
@@ -92,18 +93,20 @@ The ten largest files, as downloaded:
 
 ## Nothing is left behind
 
-`SOAK=30 npx playwright test e2e/soak.spec.ts`, in Chromium against the live site on 2026-12-24. Memory is read after the browser was made to clean up. The numbers are in `docs/perf`.
+`SOAK=30 npx playwright test e2e/soak.spec.ts`, in Chromium against the live site on 2026-12-24, after the last change for speed. Memory is read after the browser was made to clean up. The numbers are in `docs/perf`.
 
 ![Memory over thirty minutes and ten matches](perf/leaks.svg)
 
 | | Start | End | Limit |
 |---|---|---|---|
-| 30 minutes, four players at normal speed, 3 matches: memory of the page | 9.86 MB | 10.60 MB, 7.5% more | under 10% |
-| The same: geometries, textures, shader programs | at most 42, 30, 19 in the first ten minutes | 42, 30, 19 | no more |
-| Ten matches in one tab: memory after the 2nd and the 10th | 10.46 MB | 10.82 MB, 3.4% more | under 10% |
-| The same: geometries, textures, shader programs | 33, 30, 19 | 33, 30, 19 | no more |
+| 30 minutes, four players at normal speed, 3 matches: memory of the page | 10.24 MB | 10.90 MB, 6.4% more | under 10% |
+| The same: geometries, textures, shader programs | at most 43, 25, 30 in the first ten minutes | 43, 25, 30 | no more |
+| Ten matches in one tab: memory after the 2nd and the 10th | 10.21 MB | 10.59 MB, 3.7% more | under 10% |
+| The same: geometries, textures, shader programs | 34, 25, 30 | 34, 25, 30 | no more |
 
-In the last five minutes memory stayed between 10.60 and 10.62 MB. Two snapshots of a match, five minutes apart, show what the growth is: 230 of 270 kB are code that the browser compiled to run faster. Nothing that belongs to the game had piled up.
+In the last five minutes memory stayed between 10.84 and 10.95 MB. Two snapshots of a match, five minutes apart, taken before the changes for speed, show what the growth is: 230 of 270 kB are code that the browser compiled to run faster. Nothing that belongs to the game had piled up.
+
+The first run after the changes failed: the ten matches ended with 33 geometries instead of 31. Nothing was left behind. A building goes to the graphics card when somebody builds the first one of its kind, and nobody had built every kind in the first two matches. Since then the test draws everything on the table once before it counts, which also adds the shader programs for that one picture. With one die left behind on purpose after every match it fails.
 
 ## Changes for speed
 
@@ -113,7 +116,7 @@ The largest cost first, one change at a time. "Bench" is `?bench` on the device.
 |---|---|---|
 | Edges are smoothed without the depth of the scene. The effects package copied it for every picture, the whole screen, and nothing read it. The picture is the same in all of its 840,000 points at both levels | Bench 2.9 ms. Compared 6.8 ms | Compared 5.5 ms, a fifth less. Bench 2.8 ms, and the card works 0.4 ms less for a whole picture |
 | The sound is set up half a second after the last press, not in the middle of the first. Making an `AudioContext` stops the page for 0.16 to 0.22 s | Bench 184 and 178 ms. Compared 159 to 224 ms | Compared 27 to 29 ms. Bench 24 and 26 ms |
-| The glow of the lamps is made from half as many points each way. The finest rim of light around lit windows gets a little thinner: 0.8% of the points of a picture at night change by more than 3% | Bench 2.8 ms. Compared 3.4 ms | Compared 2.0 ms. Bench to be repeated |
+| The glow of the lamps is made from half as many points each way. The finest rim of light around lit windows gets a little thinner: 0.8% of the points of a picture at night change by more than 3% | Bench 2.8 ms. Compared 3.4 ms | Compared 2.0 ms. Bench 1.9 ms |
 
 The readings compared in the first two rows and in the third come from different moments, when the card ran at a different speed. Only the two in one row belong together.
 
