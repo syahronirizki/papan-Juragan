@@ -41,7 +41,7 @@ Inventory taken 2026-12-23 on Windows 11: Node 26.15.0, npm 11.21.3, Git 2.53.0,
 | Library docs | `context7` | `threejs-skills`: sits one folder too deep to load, and its examples target three r160 while we pin 0.187.0. `ecc` docs skills: they call `context7` anyway |
 | Browser | `@playwright/test`, browser pane | `agent-browser` 0.45.1, `playwright` plugin, Claude in Chrome, computer use: same job again |
 | Design | `frontend-design` | `ui-ux-pro-max`: ~709 always-on, general style catalogue, and the PRD already fixes palette and type. `impeccable`: only the command-line tool is present, no skill. `ecc` design skills |
-| Code review | `/code-review` | `code-review` plugin: only handles GitHub pull requests, and this repo has no remote. `pr-review-toolkit`: not installed, same job. Reviewers in `ecc`, `caveman` and `ponytail` |
+| Code review | `/code-review` | `code-review` plugin: only handles GitHub pull requests, and work here goes straight to `main`. `pr-review-toolkit`: not installed, same job. Reviewers in `ecc`, `caveman` and `ponytail` |
 | Testing method | `superpowers` | `ecc` TDD skills and agents |
 | Memory between sessions | `docs/STATUS.md` | `claude-mem`: its packages are not installed, and progress belongs in the repo |
 
@@ -103,7 +103,7 @@ Total always-on: about 34,400 tokens, or about 6,000 without `ecc`.
 | `.graft` | Two small state files, no program | Not used: nothing to run |
 | `.headroom` | `headroom` 0.46.0, context compression | Not used: it does not serve any job above |
 | `.agent-browser` | `agent-browser` 0.45.1 with its own Chrome 159 | Not used: see Overlaps |
-| `gh` | GitHub command line | Not used until the repo has a remote |
+| `gh` | GitHub command line | Used once to publish the repository; signs in to GitHub over HTTPS |
 | `bun`, `uvx` | Other runtimes | Not used: the project uses Node and npm workspaces |
 | `claude-code-router`, `opencode`, `9router` | Other coding agents and routers | Not used: unrelated |
 | Chrome, Edge | Installed | Used for manual checks. Firefox is not installed |
