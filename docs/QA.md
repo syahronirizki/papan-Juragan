@@ -35,7 +35,7 @@ Roni agreed on 2026-12-24 to release with these. Neither is critical or high for
 | What | Why it can wait | When to look again |
 |---|---|---|
 | A script outside a browser can create rooms until the free daily quota is used up. Then no rooms work until 00:00 UTC, 07:00 in Jakarta | Nobody can cheat, read anything or cause costs with it, and unused rooms delete themselves after 10 minutes. Cloudflare limits visitors only on a domain of one's own, not on `pages.dev` | When it happens, or when the game gets its own domain |
-| Six known weaknesses (2 high, 4 moderate) in packages that `@preact/preset-vite` brings for rendering pages in advance | They are used only while building, if at all. Nothing of them reaches the page or the server: `npm audit --omit=dev` finds none. The offered fix is an older version of the preset | With the first patch update |
+| Six known weaknesses (2 high, 4 moderate) in packages that `@preact/preset-vite` brings for rendering pages in advance | They are used only while building, if at all. Nothing of them reaches the page or the server: `npm audit --omit=dev` finds none. The offered fix is an older version of the preset | Settled in patch 1.0.1 on 2026-12-24: the preset is removed, all 93 files of the page are the same as before, and `npm audit` finds nothing |
 
 ## Problems found
 
