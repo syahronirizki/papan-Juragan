@@ -82,6 +82,18 @@ test('AC-4.6 the first press is answered before the sound is set up, because tha
   await expect.poll(() => page.evaluate(() => (window as { pictures?: number }).pictures)).toBeGreaterThanOrEqual(2);
 });
 
+test('AC-7.4 a key that is held down does not keep the sound from starting', async ({ page }) => {
+  await listen(page);
+  await page.goto('/?quality=rendah');
+  await ready(page);
+  // Pressing a key that is already down is what the keyboard does by itself while it is held.
+  for (let i = 0; i < 30; i++) {
+    await page.keyboard.down('w');
+    await page.waitForTimeout(50);
+  }
+  expect(await page.evaluate(() => window.__ears.contexts.length)).toBe(1);
+});
+
 test('AC-7.1 the menu, the afternoon, the night and the results have their own music, and it changes without a gap', async ({ page }) => {
   await listen(page);
   await enter(page, playing);

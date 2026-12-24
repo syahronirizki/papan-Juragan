@@ -167,7 +167,8 @@ document.addEventListener('visibilitychange', () => (hidden.value = document.hid
 let setUp: ReturnType<typeof setTimeout> | undefined;
 
 /** Browsers allow sound from the first tap or key on. Some take it away again, for a phone call for example. */
-function wake(): void {
+function wake(event: Event): void {
+  if ('repeat' in event && event.repeat) return; // a key that is held is one press, or it would put the sound off again and again
   if (navigator.userActivation?.isActive === false) return; // Escape, or a finger that has only just come down
   if (!mixer) {
     clearTimeout(setUp);
