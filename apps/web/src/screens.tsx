@@ -2,7 +2,7 @@
 import { RULES, worthOf, type PublicState, type Seat } from '@juragan/engine';
 import { MAX_SEATS, PIECES } from '@juragan/protocol';
 import type { ComponentChildren } from 'preact';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { PLAYER_COLORS } from './colors';
 import { money, t, type TextKey } from './i18n';
 import { usePanel } from './panels';
@@ -18,7 +18,8 @@ let first = true;
 function Plate({ title, name, children }: { title: ComponentChildren; name: string; children: ComponentChildren }) {
   const panel = usePanel<HTMLElement>();
   const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => {
+  // Before anything is drawn, or it takes the focus from whoever is quick to type.
+  useLayoutEffect(() => {
     if (!first) heading.current!.focus();
     first = false;
   }, []);
@@ -446,7 +447,10 @@ export function ControlsSheet() {
                     type="button"
                     data-binds={action}
                     aria-labelledby={`does-${action} key-${action}`}
-                    onClick={() => ask(asking === action ? null : action)}
+                    onClick={({ currentTarget }) => {
+                      currentTarget.focus(); // Safari does not do that for a click, and the key would go unheard
+                      ask(asking === action ? null : action);
+                    }}
                     onKeyDown={(event) => answer(event, action)}
                     onBlur={() => ask(null)}
                   >

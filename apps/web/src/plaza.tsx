@@ -1,5 +1,5 @@
 // What lies over the Plaza: the way back, and for fingers a stick to walk with and a button to jump.
-import { useEffect, useRef } from 'preact/hooks';
+import { useLayoutEffect, useRef } from 'preact/hooks';
 import { t } from './i18n';
 import { keyName, Notice } from './parts';
 import { jump, leavePlaza, strolling, walk } from './room';
@@ -42,7 +42,7 @@ function Stick() {
 
 export function Plaza() {
   const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => heading.current!.focus(), []);
+  useLayoutEffect(() => heading.current!.focus(), []);
   return (
     <main class="hud walk" data-testid="plaza">
       <h1 class="spoken" ref={heading} tabIndex={-1}>
