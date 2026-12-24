@@ -17,7 +17,7 @@ A row is `passed` only when its Proof column names a test, a measured number or 
 | 06 Interface and controls | built, waits for Roni's match | 2026-12-24 | 191 unit and asset tests for the page, 131 browser tests. Whole Cepat matches by mouse, keyboard and touch, using only what can be seen; one test for each of the 21 actions and 9 kinds of tile; no accessibility problem on any of the 22 screens. Closes when Roni has played one match with someone else and his notes are in `docs/QA.md`. Live since 2026-12-24 at https://papan-juragan.pages.dev, where 130 of the 131 browser tests passed; the other one waited more than 10 seconds for a new room, which matches the fault under "Open items". After the fix the 46 tests that use real rooms or cover the screens pass there |
 | 07 Audio and polish | done | 2026-12-24 | 21 effects and 4 pieces of music, all made by code, 1.41 MB together and loaded after the board. 253 unit and asset tests for the page, 103 in the Workers runtime, 153 browser tests. Lanterns, counting money, a camera reaction to big rents, confetti and six emotes. Roni listened to all 25 sounds and kept them. A film of two minutes was reviewed from its pictures and its list of sounds, see "How a match sounds". Live since 2026-12-24 at https://papan-juragan.pages.dev, where 151 of the 153 browser tests passed. The other two expected a busy page to draw faster than it did; they were corrected and then passed there five times in a row |
 | 08 Plaza | done | 2026-12-24 | A fenced square with a banyan, two food carts, a ramp, five crates and coins, for the time in the lobby. 358 unit and asset tests for the page, 73 in the Workers runtime, all 168 browser tests pass. At most 60 draw calls. Four browsers with 150 ms of added delay each way see each other move without leaps; the longest standstill was 118 ms. Pictures in `docs/screenshots/phase-08`. Live since 2026-12-24 at https://papan-juragan.pages.dev, where 167 of the 168 browser tests passed. The other one compared where a token stands down to a millionth of a unit; it was corrected and then passed there five times in a row |
-| 09 Hardening | not started | | |
+| 09 Hardening | in progress, waits for numbers from real devices | 2026-12-24 | Done: leak tests, loading, failures in the middle of a turn, whole matches in Chromium, Edge, Firefox and WebKit, five window sizes, security review with a cheating client. Open: `?bench` on the laptop, the MacBook and the phone, a match in real Safari, then the speed fixes and the code review |
 | 10 Release | not started | | |
 
 ## Open items
@@ -27,15 +27,16 @@ A row is `passed` only when its Proof column names a test, a measured number or 
 | Watch whether "Buat ruangan" is ever slow on the live site. On 2026-12-24 Cloudflare sometimes hung for 12 seconds on a new room and then failed, while its status page listed Workers as degraded. Since the same day the page's function takes another code after 2 seconds. Afterwards 177 of 177 rooms were made within 0.8 seconds, but none of them needed a second code, so on the live site the fix is still unproven | 06 |
 | `npm run deploy:web` cannot build while `npm run dev` runs, because Vite allows one build per project at a time. Stop the dev server first, or deploy from a fresh copy | 10 |
 | A script outside a browser can fake `Origin` and create rooms until the free daily quota is used up. Unused rooms delete themselves after 10 minutes. A limit per address needs a Cloudflare setting | 10 |
-| `/security-review` needs a git remote, which this repository does not have. Phase 03 was reviewed by hand with the same checklist instead | 09 |
+| `/security-review` needs a git remote, which this repository does not have. Phases 03 and 09 were reviewed by hand instead, see "Security review" | 10 |
 | Players who trade a lot make matches harsher: with bots offering a trade every third turn, 4-player Normal ended with a bankruptcy in 98% of matches instead of 56%. The numbers in `board.json` are unchanged; decide after real matches | 06 |
-| Frames per second on the laptop: open the three addresses in `docs/PERF.md` and fill in the table. Also look for flickering shadows (AC-1.4) | 09 |
+| Frames per second on the laptop, the MacBook and the phone: open the addresses in `docs/PERF.md` and copy the results. Also look for flickering shadows (AC-1.4) | 09 |
 | Play one match with someone else, and write down what happened in `docs/QA.md`. Also judge the pace and the camera. Phase 06 closes with this | 06 |
 | In a close-up the names on the side rows are sideways, because the camera does not turn with the token. The panel shows the name and all prices. Decide after the match with someone else | 06 |
 | Model name of the Android test phone, for `docs/PERF.md` | 09 |
 | Watch and hear one film or real match with sound. The balance between music and effects was set by measuring loudness, and nobody has judged it in a match yet | 07 |
 | Walk on the Plaza with a real phone: whether the stick and the jump button are where thumbs are, and whether the camera turns at a pleasant speed (AC-4.3). So far fingers are only simulated | 09 |
-| Sound on a real iPhone, iPad and Mac. Music is Opus in WebM. Safari is said to play that from version 17.4 on, which is not tested here. A browser that cannot read it plays the effects without music | 09 |
+| One whole match in real Safari on the MacBook (AC-9.1). Also listen: music is Opus in WebM. Safari is said to play that from version 17.4 on, which is not tested here. A browser that cannot read it plays the effects without music | 09 |
+| Six known weaknesses (2 high, 4 moderate) in packages that `@preact/preset-vite` brings for rendering pages in advance. The game does not use that, and nothing of it reaches the page or the server: `npm audit --omit=dev` finds none. The offered fix is an older version of the preset, so nothing was changed | 10 |
 
 ## How the board looks
 
@@ -63,12 +64,33 @@ The first film had 165 hops among 321 effects. In 46 of its 120 seconds at least
 
 The confetti was too small and too dark to see at night. It is larger now and shines a little.
 
+## Security review
+
+By hand on 2026-12-24, over the page, the functions and the server, because `/security-review` needs a git remote.
+
+`node tools/cheat.ts` is a modified client that goes through the same door as the page, beside `npm run dev`. It tries 195 things: dice and seats of its own, tiles and money it does not have, moves out of turn or with an old revision, the rights of the host, names with markup or invisible letters, broken and oversized messages, a flood, made-up tokens, and other websites. After each it checks that nothing changed for the honest player and that they are still connected. Nothing got through, and an honest move still works afterwards.
+
+Read and found in order: the page never inserts text as HTML; the session token is 128 random bits, is stored on the server only as a hash and is told to its owner only; the order of the cards never leaves the server; an unknown room code stores nothing; crates and coins on the Plaza touch nothing in a match. No secrets are in the files or in the history. No package that reaches the page or the server has a known weakness.
+
+What a cheater can still do: open rooms from a script (see "Open items"), and use a bot to decide, which no server can tell from a person.
+
+## Browsers
+
+Beside the whole matches, the 115 other browser tests of that time ran in Firefox and WebKit on 2026-12-24. That found, now fixed:
+
+- The page tried `eval` once, inside the package that checks messages. The security policy blocked it, and Firefox reported an error.
+- Without Web Audio the page failed instead of staying silent.
+- In Safari a clicked button does not get the focus, so choosing another key for an action heard nothing.
+- In a narrow window with a mouse the round was cut off on the left.
+
+What remains are differences of the test tools: only Chromium lets a test use several fingers or change the screen, and the first Escape after reloading in Firefox does not arrive at the page. `E2E_BROWSER=firefox` or `webkit` runs the tests there.
+
 ## Technical notes
 
 - The lettering is a KTX2 file with plain pixels, packed with gzip, not block-compressed. Block compression damages the distances the lettering is made of, and its decoder needs `eval`, which our Content Security Policy forbids. It costs 1 MB to download and 5 MB of texture memory, both inside the budget.
 - Tools that PRD 5.3 does not list, pinned to exact versions: `@gltf-transform/core`, `extensions` and `functions` 4.5.1, `meshoptimizer` 1.3.0, `gltf-validator` 2.0.0-dev.3.10, `ktx-parse` 1.1.0. They build and check the assets and are not part of the page.
 - `disposeTree()` from the acceptance list is `World.dispose()` plus the reference-counted asset cache.
-- When the browser loses the graphics context and gets it back, the board is built again (`e2e/scene.spec.ts`, "after the graphics card lost everything, the board comes back as it was"). AC-9.8 and AC-11.7 also want a running match to survive it, which is phase 09.
+- When the browser loses the graphics context and gets it back, the board is built again (`e2e/scene.spec.ts`, "after the graphics card lost everything, the board comes back as it was"). A running match survives it too.
 - On Windows the browser tests draw on the graphics card. They still never report frames per second.
 
 - The board shows a state of its own (`shown`) that trails the server (`room`) while events play. Buttons follow what is shown. After every message the scene is compared with the state; a difference is put right and counted in `MatchView.corrections`, which the tests keep at 0.
@@ -151,16 +173,16 @@ Cases the PRD leaves open. Each takes the simplest reading and has a test in `pa
 | AC-1.5 | PBR materials where appropriate | 04 | review | passed | `docs/screenshots/phase-04/tile.png`, `docs/screenshots/phase-04/dice.png`: Standard for wood and buildings, Physical with clearcoat for enamel and dice |
 | AC-1.6 | Correct perspective, FOV and clipping planes | 04 | review | passed | `apps/web/test/scene.test.ts`, "fits the whole board in view on a phone and on a wide screen (AC-1.6)"; near 0.1, far 160 for a table of 160 |
 | AC-1.7 | Consistent position, rotation and scale | 04 | unit | passed | `npm run assets:check`, "AC-1.7 stands on the ground in tile units, with nothing scaled or turned" |
-| AC-1.8 | Consistent look across resolutions | 09 | e2e | open | |
-| AC-1.9 | Post-processing without significant slowdown | 09 | device | open | |
+| AC-1.8 | Consistent look across resolutions | 09 | e2e | passed | `e2e/hardening.spec.ts`, "AC-1.8 at …": at each of the five sizes no panel covers a tile, nothing is cut off and the picture is as sharp as the screen. Pictures in `docs/screenshots/phase-09` |
+| AC-1.9 | Post-processing without significant slowdown | 09 | device | open | Waits for `?bench` on the real devices, see `docs/PERF.md` |
 | AC-1.10 | No z-fighting, clipping or stretched textures | 04 | review | passed | `docs/screenshots/phase-04/table.png`, `docs/screenshots/phase-04/tile.png`; closest and farthest zoom looked at on 2026-12-23, nothing flickers |
 
 ### 2. Performance
 
 | ID | Criterion | Phase | Proof type | Status | Proof |
 |---|---|---|---|---|---|
-| AC-2.1 | Stable 60 FPS on desktop | 09 | device | open | |
-| AC-2.2 | 30–60 FPS on mobile | 09 | device | open | |
+| AC-2.1 | Stable 60 FPS on desktop | 09 | device | open | Waits for `?bench` on the real devices, see `docs/PERF.md` |
+| AC-2.2 | 30–60 FPS on mobile | 09 | device | open | Waits for `?bench` on the real devices, see `docs/PERF.md` |
 | AC-2.3 | Delta time, not per-frame movement | 04 | unit | passed | `apps/web/test/scene.test.ts`, "moves the same way at 30, 60 and 144 frames per second (AC-2.3)" |
 | AC-2.4 | No unnecessary draw calls | 04 | e2e | passed | `e2e/scene.spec.ts`, "AC-2.4 AC-9.5 the stress scene fits the budget of level …"; numbers in `docs/PERF.md` |
 | AC-2.5 | InstancedMesh for repeated objects | 04 | review | passed | `apps/web/src/scene/world.ts`: tiles, buildings, flags, palms, lanterns, coins and soft shadows are instanced; 74 draw calls with 16 buildings |
@@ -168,10 +190,10 @@ Cases the PRD leaves open. Each takes the simplest reading and has a test in `pa
 | AC-2.7 | Optimised geometry and textures | 04 | unit | passed | `npm run assets:check`, "AC-2.7 stays inside its triangle budget" |
 | AC-2.8 | Texture size fits viewing distance | 04 | unit | passed | `npm run assets:check`, "AC-2.8 AC-8.6 the lettering is 1024 pixels of KTX2" |
 | AC-2.9 | Dispose unused resources | 04 | e2e | passed | `e2e/scene.spec.ts`, "AC-2.9 AC-8.8 opening and closing 20 times leaves nothing behind": 30 geometries and 4 textures each time it opens, 0 and 1 each time it closes |
-| AC-2.10 | No progressive leaks | 09 | e2e | open | |
-| AC-2.11 | Stable in intensive scenes | 09 | device | open | |
-| AC-2.12 | Initial load 5 s or less | 09 | e2e | open | |
-| AC-2.13 | No sustained severe drops | 09 | device | open | |
+| AC-2.10 | No progressive leaks | 09 | e2e | passed | `e2e/soak.spec.ts`: 7.5% more memory after 30 minutes, geometries and textures flat; 3.4% more after ten matches in one tab. Plot and numbers in `docs/PERF.md` |
+| AC-2.11 | Stable in intensive scenes | 09 | device | open | Waits for `?bench` on the real devices, see `docs/PERF.md` |
+| AC-2.12 | Initial load 5 s or less | 09 | e2e | passed | `e2e/hardening.spec.ts`, "AC-2.12 AC-8.7 …": usable after 0.7 to 0.9 s on the live site |
+| AC-2.13 | No sustained severe drops | 09 | device | open | Waits for `?bench` on the real devices, see `docs/PERF.md` |
 
 ### 3. Mechanics and physics
 
@@ -196,7 +218,7 @@ Cases the PRD leaves open. Each takes the simplest reading and has a test in `pa
 | AC-4.3 | Touch | 06, 08 | e2e, device | open | Browser half passes: `e2e/controls.spec.ts`, "AC-4.3 one finger turns the camera, two come closer, a tap opens a deed"; `e2e/look.spec.ts` measures every target at 44 px or more; `e2e/plaza.spec.ts`, "AC-4.3 a thumb on the stick walks while another one jumps or looks around", upright and lying down. A real phone is still to come |
 | AC-4.4 | No stuck input after focus loss | 06 | e2e | passed | `e2e/controls.spec.ts`, "AC-4.4 nothing stays held when the window loses the focus" |
 | AC-4.5 | Shortcuts do not fight the browser | 06 | e2e | passed | `e2e/controls.spec.ts`, "AC-4.5 shortcuts of the browser and typing are left alone" |
-| AC-4.6 | Responsive under heavy rendering | 09 | device | open | |
+| AC-4.6 | Responsive under heavy rendering | 09 | device | open | Waits for `?bench` on the real devices, see `docs/PERF.md` |
 | AC-4.7 | Configurable | 06 | e2e | passed | `e2e/controls.spec.ts`, "AC-4.7 keys, camera speed and direction can be chosen, and stay chosen"; `apps/web/test/settings.test.ts` |
 | AC-4.8 | Clear instructions | 06 | review | passed | `e2e/interface.spec.ts`, "AC-4.8 a hint appears when it is about something, once, and there are five at most"; `docs/screenshots/phase-06`: hints, the Kontrol page and the keys on the buttons |
 
@@ -248,21 +270,21 @@ Cases the PRD leaves open. Each takes the simplest reading and has a test in `pa
 | AC-8.4 | Progress reflects real status | 04 | unit | passed | `apps/web/test/scene.test.ts`, "reports progress by bytes and never says 100% early (AC-8.4)" |
 | AC-8.5 | Failed requests handled | 04 | e2e | passed | `e2e/scene.spec.ts`, "AC-8.5 a file that will not load is tried three times, replaced by a plain shape, and can be asked for again" |
 | AC-8.6 | Compression where useful | 04 | unit | passed | `npm run assets:check`, "AC-8.6 …". The KTX2 file holds plain pixels and is packed with gzip, see "Technical notes" |
-| AC-8.7 | Caching | 01, 09 | e2e | open | First half passes locally and on the live site: `e2e/skeleton.spec.ts`, "AC-8.7 hashed files are cached for a year, HTML is revalidated". The size of a second visit is phase 09 |
+| AC-8.7 | Caching | 01, 09 | e2e | passed | `e2e/skeleton.spec.ts`, "AC-8.7 hashed files are cached for a year, HTML is revalidated"; `e2e/hardening.spec.ts`, "AC-2.12 AC-8.7 …": a second visit to the live site downloads 0.6 kB |
 | AC-8.8 | Release unused assets | 04, 08 | e2e | passed | `e2e/scene.spec.ts`, "AC-2.9 AC-8.8 opening and closing 20 times leaves nothing behind"; `e2e/plaza.spec.ts`, "AC-8.8 leaving the Plaza gives back all it took, and a match begins as if nobody had been there": geometries, textures and assets are back at what the lobby had |
 
 ### 9. Compatibility
 
 | ID | Criterion | Phase | Proof type | Status | Proof |
 |---|---|---|---|---|---|
-| AC-9.1 | Chrome, Firefox, Edge, Safari | 09 | e2e, device | open | |
+| AC-9.1 | Chrome, Firefox, Edge, Safari | 09 | e2e, device | open | Whole Cepat matches from the menu to the results (`e2e/match.spec.ts`, "AC-5.8 …"): Chromium and WebKit 27.2 by mouse, keyboard and touch, Firefox 162 by mouse and keyboard, Edge 159 by mouse. Still to be played in real Safari |
 | AC-9.2 | Detect WebGL | 04 | e2e | passed | `e2e/scene.spec.ts`, "AC-9.2 AC-9.3 without WebGL 2 the page explains what to do and downloads no scene" |
 | AC-9.3 | Fallback message | 04 | e2e | passed | `e2e/scene.spec.ts`, "AC-9.2 AC-9.3 without WebGL 2 the page explains what to do and downloads no scene" |
 | AC-9.4 | Resize updates renderer and camera | 04 | e2e | passed | `e2e/scene.spec.ts`, "AC-9.4 a new window size reaches the renderer and the camera" |
 | AC-9.5 | Pixel ratio managed | 04 | unit | passed | `apps/web/test/scene.test.ts`, "steps down only after three slow seconds, first the pixels, then the level (AC-9.5)"; `e2e/scene.spec.ts`, "AC-9.5 a window moved to a sharper screen is drawn sharper" |
 | AC-9.6 | Fullscreen | 06 | e2e | passed | `e2e/controls.spec.ts`, "AC-9.6 fullscreen can be switched on and off, and is not offered where it does not exist" |
 | AC-9.7 | Orientation changes | 06 | e2e | passed | `e2e/interface.spec.ts`, "AC-9.7 turning the phone in the middle of a match keeps everything" |
-| AC-9.8 | Context loss and restore | 09 | e2e | open | |
+| AC-9.8 | Context loss and restore | 09 | e2e | passed | `e2e/hardening.spec.ts`, "AC-9.8 AC-11.7 the graphics card is lost while a token hops …" and "AC-9.8 the graphics card is lost on the Plaza …" |
 
 ### 10. Security and stability
 
@@ -284,12 +306,12 @@ Cases the PRD leaves open. Each takes the simplest reading and has a test in `pa
 | AC-11.1 | From first load to completion | 06 | e2e | passed | `e2e/match.spec.ts`, "AC-5.8 AC-3.1 AC-11.1 AC-11.9 two browsers go from the menu to the results of a Cepat match by mouse / keyboard / touch …" |
 | AC-11.2 | All movement and interaction | 06 | e2e | passed | `e2e/moves.spec.ts`: one test for each of the 21 actions and 9 kinds of tile |
 | AC-11.3 | Collision edge cases | 08 | unit | passed | `apps/web/test/square.test.ts`, "AC-3.2 AC-11.3 crates and other tokens": a crate in a corner, stacked crates, and four tokens pushing one crate in the open, at the fence and in a corner, each with 30, 150 and 300 ms of delay. Two dice stacked: `apps/web/test/dice.test.ts`, "never pass through each other (AC-3.2)" |
-| AC-11.4 | High object counts | 09 | device | open | |
-| AC-11.5 | 30-minute sessions | 09 | e2e | open | |
-| AC-11.6 | Resize and orientation | 09 | e2e | open | |
-| AC-11.7 | Context loss | 09 | e2e | open | |
-| AC-11.8 | Asset failures and network interruptions | 09 | e2e | open | |
-| AC-11.9 | Keyboard, mouse, touch | 09 | e2e | open | |
+| AC-11.4 | High object counts | 09 | device | open | Waits for `?bench` on the real devices, see `docs/PERF.md` |
+| AC-11.5 | 30-minute sessions | 09 | e2e | passed | `e2e/soak.spec.ts`, "AC-2.10 AC-11.5 30 minutes with four players at normal speed leave nothing behind" |
+| AC-11.6 | Resize and orientation | 09 | e2e | passed | `e2e/hardening.spec.ts`, "AC-11.6 another size and shape of the window while a token hops" |
+| AC-11.7 | Context loss | 09 | e2e | passed | `e2e/hardening.spec.ts`, "AC-9.8 AC-11.7 …" |
+| AC-11.8 | Asset failures and network interruptions | 09 | e2e | passed | `e2e/hardening.spec.ts`, the "AC-11.8" tests: a model that never arrives, 5 and 70 seconds without a network, 70 seconds asleep, the server starting again (with `RESTART=1`), and a second tab with the same seat |
+| AC-11.9 | Keyboard, mouse, touch | 09 | e2e | passed | `e2e/match.spec.ts`, "AC-5.8 AC-3.1 AC-11.1 AC-11.9 …": one whole match each by mouse, keyboard and touch |
 | AC-11.10 | No critical bugs before release | 10 | review | open | |
 
 ### 12. Definition of done

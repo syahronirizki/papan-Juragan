@@ -2,21 +2,25 @@
 
 Frames per second count only when measured on a real device (PRD section 6). The numbers under "Budgets" come from the browser tests and say nothing about speed.
 
-## Frames per second, to be measured by Roni
+## Frames per second, measured by Roni
 
-Open each address while `npm run dev` runs, wait ten seconds, and read `frame` (milliseconds for one frame) and `p95` (95 of 100 frames are at least this fast) in the panel at the top right. 16.7 ms is 60 FPS, 33.3 ms is 30 FPS. The window should be maximised and the laptop plugged in.
+Not measured yet. Add `?bench` to the address of the game: for 60 seconds it draws the reference scene of PRD section 6 (4 players, 26 tiles owned, 40 building levels, night, dice in motion), then measures the effects on the graphics card where the browser allows that, asks for five taps, and shows a text to copy. Keep the page in front all the time; if it was hidden, it says so and measures again. Laptops plugged in, window maximised, other programs closed.
 
-- http://localhost:8788/?scene=stress&quality=tinggi
-- http://localhost:8788/?scene=stress&quality=sedang
-- http://localhost:8788/?scene=stress&quality=rendah
+| Device | Address | For |
+|---|---|---|
+| ASUS Vivobook M1405YA, Chrome | `/?bench&quality=sedang` | AC-2.1, 2.11, 2.13, 4.6, 11.4 |
+| ASUS Vivobook M1405YA, Chrome | `/?bench&quality=tinggi` | AC-1.9: effects cost 2.5 ms or less |
+| MacBook Air M2/M3, Safari | `/?bench&quality=tinggi` | PRD section 6: 60 FPS |
+| Android phone, Chrome | `/?bench&quality=rendah` | AC-2.2, 2.13, 4.6 |
 
-| Device | Screen | Level | frame | p95 | Target | Date |
-|---|---|---|---|---|---|---|
-| ASUS Vivobook M1405YA, Chrome | 1920×1080 | Tinggi | | | none | |
-| ASUS Vivobook M1405YA, Chrome | 1920×1080 | Sedang | | | 60 FPS | |
-| ASUS Vivobook M1405YA, Chrome | 1920×1080 | Rendah | | | none | |
-| MacBook Air M2/M3, Safari | | Tinggi | | | 60 FPS | |
-| Roni's Android phone (model?) | | Rendah | | | 30 FPS | |
+| Device | Level | Median FPS | p95 | p99 | Longest slow run | Effects | Taps | Date |
+|---|---|---|---|---|---|---|---|---|
+| ASUS Vivobook M1405YA, Chrome | Sedang | | | | | | | |
+| ASUS Vivobook M1405YA, Chrome | Tinggi | | | | | | | |
+| MacBook Air M2/M3, Safari | Tinggi | | | | | | | |
+| Android phone (model?) | Rendah | | | | | | | |
+
+A screen of 60 Hz shows a picture every 16.67 ms, and browsers round the time of a frame to 0.1 ms. A game that never misses a frame can therefore still measure a p95 of 16.8 ms, just above the 16.7 ms of AC-2.1. The page also counts how many frames came late, which tells the two apart.
 
 ## Budgets
 
@@ -50,3 +54,53 @@ Four browsers on one computer walk at the same time, each with 150 ms added in b
 ## Quality levels
 
 The game starts at Tinggi, measures two seconds, and picks a level: up to 22 ms for 95 of 100 frames keeps Tinggi, up to 40 ms gives Sedang, more gives Rendah. Later it steps down after three slow seconds, first by drawing fewer pixels, then by a level. Before any step it stops drawing for a quarter of a second. If the display ticks no faster then, it is the display that is slow, as in a battery saver, and the level stays.
+
+## Loading over a slow line
+
+A line of 10 Mbps with 40 ms of delay, simulated by Chromium, against the live site on 2026-12-24 (`e2e/hardening.spec.ts`, "AC-2.12 AC-8.7 …").
+
+| | First visit | Second visit |
+|---|---|---|
+| The menu can be used after | 0.7 to 0.9 s, limit 5 s | |
+| The board can be seen after | 3.5 to 4.0 s | about 3 s |
+| Downloaded, with everything that follows in the background | 4.98 MB in 62 files | 0.6 kB, limit 100 kB |
+
+4.98 MB includes all sounds, which are not needed for the first roll. That leaves room below the limit of 5 MB before the first roll, but not much for more music.
+
+The ten largest files, as downloaded:
+
+| File | Size |
+|---|---|
+| Physics engine for the dice (`dice.worker.js`) | 1,577 kB |
+| Lettering of the tiles (`atlas.ktx2`) | 999 kB |
+| Music at night (`malam.webm`) | 351 kB |
+| Music by day (`siang.webm`) | 348 kB |
+| Music in the menu (`menu.webm`) | 183 kB |
+| three.js (`camera.js`) | 148 kB |
+| Music for the results (`hasil.webm`) | 144 kB |
+| Jar on the table (`jar.glb`) | 88 kB |
+| Interface (`index.js`) | 83 kB |
+| Board (`stage.js`) | 75 kB |
+
+## Nothing is left behind
+
+`SOAK=30 npx playwright test e2e/soak.spec.ts`, in Chromium against the live site on 2026-12-24. Memory is read after the browser was made to clean up. The numbers are in `docs/perf`.
+
+![Memory over thirty minutes and ten matches](perf/leaks.svg)
+
+| | Start | End | Limit |
+|---|---|---|---|
+| 30 minutes, four players at normal speed, 3 matches: memory of the page | 9.86 MB | 10.60 MB, 7.5% more | under 10% |
+| The same: geometries, textures, shader programs | at most 42, 30, 19 in the first ten minutes | 42, 30, 19 | no more |
+| Ten matches in one tab: memory after the 2nd and the 10th | 10.46 MB | 10.82 MB, 3.4% more | under 10% |
+| The same: geometries, textures, shader programs | 33, 30, 19 | 33, 30, 19 | no more |
+
+In the last five minutes memory stayed between 10.60 and 10.62 MB. Two snapshots of a match, five minutes apart, show what the growth is: 230 of 270 kB are code that the browser compiled to run faster. Nothing that belongs to the game had piled up.
+
+## Changes for speed
+
+None yet. They wait for the numbers from the real devices: the largest cost first, one change at a time.
+
+| Change | Before | After |
+|---|---|---|
+| | | |
