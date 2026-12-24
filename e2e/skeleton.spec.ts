@@ -10,10 +10,16 @@ async function open(page: Page, name = 'Ani'): Promise<void> {
   await page.getByLabel('Nama panggilan').fill(name);
 }
 
+/** The entrance, with a code typed in. */
+async function knock(page: Page, room: string): Promise<void> {
+  await page.getByLabel('Kode ruangan').fill(room);
+  await page.getByRole('button', { name: 'Masuk', exact: true }).click();
+}
+
 async function join(page: Page, room: string, name: string): Promise<void> {
   await open(page, name);
-  await page.getByLabel('Kode ruangan').fill(room);
-  await page.getByRole('button', { name: 'Masuk' }).click();
+  await page.getByRole('button', { name: 'Masuk ruangan' }).click();
+  await knock(page, room);
   await expect(code(page)).toHaveText(room);
 }
 
@@ -28,8 +34,8 @@ test('two browsers in one room see the same server roll', async ({ newPlayer, ba
   const room = await code(ani).innerText();
   await join(budi, room, 'Budi');
 
-  await budi.getByRole('button', { name: 'Siap' }).click();
-  await expect(ani.getByText('Budi ✓')).toBeVisible();
+  await budi.getByRole('button', { name: 'Siap', exact: true }).click();
+  await expect(ani.getByText('Menunggu')).toBeHidden();
   await ani.getByRole('button', { name: 'Mulai main' }).click();
   // The server decides who starts, and only that player gets the button.
   const rollers = async () => (await Promise.all([ani, budi].map(async (page) => ((await rollButton(page).isVisible()) ? [page] : [])))).flat();
@@ -39,14 +45,14 @@ test('two browsers in one room see the same server roll', async ({ newPlayer, ba
   for (const page of [ani, budi]) await expect(dice(page)).toHaveText(/^[1-6] \+ [1-6]$/);
   expect(await dice(budi).innerText()).toBe(await dice(ani).innerText());
 
-  // Joining again from the same browser gives the same seat, not a new one.
-  await join(budi, room, 'Budi');
-  await expect(budi.getByRole('listitem')).toHaveCount(2);
+  // Coming back from the same browser gives the same seat, not a new one, and without asking for anything.
+  await budi.goto(`/r/${room}`);
+  await expect(budi.getByRole('list', { name: 'Pemain' }).getByRole('listitem')).toHaveCount(2);
   // A stranger cannot enter a running match.
   const citra = await newPlayer();
   await open(citra, 'Citra');
-  await citra.getByLabel('Kode ruangan').fill(room);
-  await citra.getByRole('button', { name: 'Masuk' }).click();
+  await citra.getByRole('button', { name: 'Masuk ruangan' }).click();
+  await knock(citra, room);
   await expect(citra.getByRole('status')).toContainText('sudah dimulai');
 
   // Same host as the page, and encrypted wherever the page is.
@@ -69,11 +75,10 @@ test('AC-10.5 other websites cannot create or open a room', async ({ request, ba
 
 test('an unknown or malformed code explains what to do', async ({ page }) => {
   await open(page);
-  await page.getByLabel('Kode ruangan').fill('22222');
-  await page.getByRole('button', { name: 'Masuk' }).click();
+  await page.getByRole('button', { name: 'Masuk ruangan' }).click();
+  await knock(page, '22222');
   await expect(page.getByRole('status')).toContainText('Ruangan tidak ditemukan');
-  await page.getByLabel('Kode ruangan').fill('ab');
-  await page.getByRole('button', { name: 'Masuk' }).click();
+  await knock(page, 'ab');
   await expect(page.getByRole('status')).toContainText('Kode terdiri dari 5 huruf atau angka');
 });
 
@@ -152,10 +157,10 @@ test('the page works when the browser blocks storage', async ({ page }) => {
 test('a server message the page cannot read ends the connection instead of hanging', async ({ page }) => {
   await page.routeWebSocket(/\/ws$/, (socket) => socket.send('{"t":"from-a-newer-server"}'));
   await open(page);
-  await page.getByLabel('Kode ruangan').fill('22222');
-  await page.getByRole('button', { name: 'Masuk' }).click();
+  await page.getByRole('button', { name: 'Masuk ruangan' }).click();
+  await knock(page, '22222');
   await expect(page.getByRole('status')).toContainText('Muat ulang halaman');
-  await expect(page.getByRole('button', { name: 'Masuk' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Masuk', exact: true })).toBeEnabled();
 });
 
 test.describe('AC-10.8 the shared fixture', () => {

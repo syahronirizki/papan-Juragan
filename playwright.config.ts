@@ -7,8 +7,13 @@ const baseURL = running ?? 'http://localhost:8788';
 export default defineConfig({
   testDir: 'e2e',
   fullyParallel: true,
+  // Every page holds and draws a whole 3D table. More at once than this and a computer with 16 GB runs out of memory.
+  workers: 4,
+  expect: { timeout: 10_000 },
   reporter: 'list',
-  use: { baseURL, trace: 'retain-on-failure' },
+  // No recordings: over a whole match one grows to 500 MB, and the test takes ten times as long. To look into a failure,
+  // run that test alone with --trace retain-on-failure.
+  use: { baseURL },
   // The 3D table is drawn in every test. On Windows, use the graphics card for it: drawing on the processor starves the tests.
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], launchOptions: { args: process.platform === 'win32' ? ['--use-angle=d3d11'] : [] } } }],
   // No `url` here: Playwright would start as soon as it answers, which is before rooms work.

@@ -1,128 +1,34 @@
 // Whole matches through the page itself: real server, real buttons, and the real scene compared with what the server says.
-import { chooseMove, createMatch, legalActions, playOut, publicView, type GameEvent, type Move, type PublicState } from '@juragan/engine';
-import { PIECES, type ServerMessage } from '@juragan/protocol';
-import type { Page } from '@playwright/test';
-import { Color, type InstancedMesh, type Material, type Object3D } from 'three';
-import { PLAYER_COLORS } from '../apps/web/src/colors';
-import { tileAt } from '../apps/web/src/scene/layout';
-import { seeded } from '../packages/engine/test/helpers';
+import { chooseMove, legalActions, waitingFor, type PublicState } from '@juragan/engine';
+import type { ServerMessage } from '@juragan/protocol';
+import type { BrowserContextOptions, Page } from '@playwright/test';
+import type { InstancedMesh, Material } from 'three';
 import './debug';
+import { ME, meIn, record, say, serve, snapshotOf } from './fake';
 import { expect, test } from './fixtures';
+import { board, create, expected, offered, onScreen, open, pair, press, settled, still, type Hands } from './play';
 
 test.use({ viewport: { width: 1000, height: 560 } });
 
-const COLORS = PLAYER_COLORS.map((color) => new Color(color).toArray());
-
-/** Opens the game and waits for the board. `speed` is how fast the board plays what happened. */
-async function open(page: Page, name: string, speed = 1): Promise<void> {
-  await page.goto('/?debug&quality=rendah');
-  await page.getByLabel('Nama panggilan').fill(name);
-  await page.locator('canvas.ready').waitFor({ timeout: 45_000 });
-  if (speed > 1) await page.evaluate((fast) => void Object.defineProperty(window.__juragan.table.match!.motion, 'speed', { get: () => fast, set: () => {} }), speed);
+/** Joins as s0, in the middle of a match. */
+async function enter(page: Page, match: PublicState): Promise<void> {
+  await serve(page);
+  await open(page, 'Roni', { speed: 10, path: '/r/ABCDE' });
+  await page.getByRole('button', { name: 'Masuk', exact: true }).click();
+  await say(page, { t: 'welcome', seat: ME, token: '0'.repeat(32), snapshot: snapshotOf(match) });
 }
 
-async function create(page: Page, bots = 0): Promise<string> {
-  await page.getByRole('button', { name: 'Buat ruangan' }).click();
-  for (let i = 0; i < bots; i++) {
-    await page.getByRole('button', { name: 'Tambah bot' }).click();
-    await expect(page.getByRole('listitem')).toHaveCount(i + 2);
-  }
-  return page.getByTestId('room-code').innerText();
-}
+const DEVICES: Record<Hands, BrowserContextOptions> = {
+  mouse: { viewport: { width: 1000, height: 560 } },
+  keyboard: { viewport: { width: 1000, height: 560 } },
+  touch: { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true },
+};
 
-/** Two people in one match that has started. */
-async function pair(ani: Page, budi: Page, speed = 1): Promise<void> {
-  await Promise.all([open(ani, 'Ani', speed), open(budi, 'Budi', speed)]);
-  const room = await create(ani);
-  await budi.getByLabel('Kode ruangan').fill(room);
-  await budi.getByRole('button', { name: 'Masuk' }).click();
-  await budi.getByRole('button', { name: 'Siap' }).click();
-  await expect(ani.getByText('Budi ✓')).toBeVisible();
-  await ani.getByRole('button', { name: 'Mulai main' }).click();
-}
-
-/** What the page knows, once the board has shown everything up to this revision. */
-async function settled(page: Page, revision = 0): Promise<{ state: PublicState; me: number }> {
-  await page.waitForFunction(
-    (least) => {
-      const { room, shown } = window.__juragan;
-      return shown.value && shown.value.revision >= least && shown.value.revision === room.value!.match!.revision;
-    },
-    revision,
-    { timeout: 30_000, polling: 'raf' },
-  );
-  return page.evaluate(() => {
-    const { room, shown } = window.__juragan;
-    const mine = room.value!.seats.find(({ name }) => name === localStorage.getItem('name'))!;
-    return { state: shown.value!, me: shown.value!.players.findIndex(({ id }) => id === mine.id) };
-  });
-}
-
-/** Reads the picture itself: where the tokens stand, and which flags and buildings are drawn where. */
-async function board(page: Page) {
-  const seen = await page.evaluate(() => {
-    const { world, match } = window.__juragan.table;
-    const tokens: (number[] | null)[] = [];
-    const copies: Record<string, { x: number; z: number; size: number; tint: number[] }[]> = {};
-    world!.group.traverse((object: Object3D) => {
-      const seat = /^token-(\d)$/.exec(object.name)?.[1];
-      if (seat) tokens[Number(seat)] = object.visible ? [object.position.x, object.position.z] : null;
-      const mesh = object as InstancedMesh;
-      if (!mesh.isInstancedMesh || !['flag', 'plate', 'warung', 'ruko', 'pasar', 'mal'].includes(mesh.name)) return;
-      const tint = mesh.geometry.getAttribute('tint');
-      copies[mesh.name] = Array.from({ length: mesh.visible ? mesh.count : 0 }, (_, i) => {
-        const m = mesh.instanceMatrix.array.slice(i * 16, i * 16 + 16);
-        return { x: m[12]!, z: m[14]!, size: Math.hypot(m[4]!, m[5]!, m[6]!), tint: [tint.getX(i), tint.getY(i), tint.getZ(i)] };
-      });
-    });
-    return { tokens, copies, corrections: match!.corrections };
-  });
-  const near = (a: number[], b: number[]) => a.every((value, i) => Math.abs(value - b[i]!) < 0.01);
-  const owners: (number | null)[] = Array(36).fill(null);
-  for (const { x, z, size, tint } of seen.copies.flag!) if (size > 0.99) owners[tileAt(x, z)!] = COLORS.findIndex((color) => near(color, tint));
-  const levels: number[] = Array(36).fill(0);
-  ['warung', 'ruko', 'pasar', 'mal'].forEach((name, i) => {
-    for (const { x, z, size } of seen.copies[name]!) if (size > 0.99) levels[tileAt(x, z)!] = i + 1;
-  });
-  const grey = new Color('#8A8F9C').toArray();
-  return {
-    tokens: seen.tokens.map((at) => at && tileAt(at[0]!, at[1]!)),
-    owners,
-    levels,
-    mortgaged: seen.copies.plate!.flatMap(({ tint }, tile) => (near(grey, tint) ? [tile] : [])),
-    corrections: seen.corrections,
-  };
-}
-
-/** The same description, made from the state. */
-const expected = ({ players, tiles }: PublicState, corrections = 0) => ({
-  tokens: players.map(({ position, out }) => (out === null ? position : null)),
-  owners: tiles.map(({ owner }) => owner),
-  levels: tiles.map(({ level }) => level),
-  mortgaged: tiles.flatMap(({ mortgaged }, tile) => (mortgaged ? [tile] : [])),
-  corrections,
-});
-
-/** Does a move the way a person would. */
-async function press(page: Page, move: Move): Promise<void> {
-  if ('tile' in move) await page.locator(`select[data-tiles=${move.type}]`).selectOption(String(move.tile));
-  if (move.type === 'bid') await page.locator('#bid').fill(String(move.amount));
-  if (move.type === 'offerTrade') {
-    await page.locator('summary').click();
-    await page.locator('#partner').selectOption(String(move.to));
-    for (const side of ['give', 'get'] as const) {
-      await page.locator(`#${side}-cash`).fill(String(move[side].cash));
-      for (const tile of move[side].tiles) await page.locator(`[name=${side}-tiles][value="${tile}"]`).check();
-      if (move[side].passes) await page.locator(`#${side}-passes`).fill(String(move[side].passes));
-    }
-  }
-  await page.locator(`button[data-move=${move.type}]`).click();
-}
-
-test('AC-5.8 AC-3.1 two browsers play a full Cepat match, and the board always shows what the server says', async ({ newPlayer }) => {
+for (const hands of ['mouse', 'keyboard', 'touch'] as const)
+test(`AC-5.8 AC-3.1 AC-11.1 AC-11.9 two browsers go from the menu to the results of a Cepat match by ${hands}, and the board always shows what the server says`, async ({ newPlayer }) => {
   test.setTimeout(300_000);
-  const [ani, budi] = [await newPlayer(), await newPlayer()];
-  await pair(ani, budi, 25);
+  const [ani, budi] = [await newPlayer(DEVICES[hands]), await newPlayer(DEVICES[hands])];
+  await pair(ani, budi, { speed: 25, hands });
   const pages: Page[] = [];
   let { state, me } = await settled(ani);
   pages[me] = ani;
@@ -134,12 +40,12 @@ test('AC-5.8 AC-3.1 two browsers play a full Cepat match, and the board always s
     const seat = [0, 1].find((one) => legalActions(state, one).some(({ type }) => type !== 'cancelTrade'))!;
     let move = chooseMove(state, seat, seat === 0 ? 'bold' : 'careful', (limit) => Math.floor(Math.random() * limit));
     // Bots seldom trade, so make sure that it happens once in every match.
-    const trading = legalActions(state, seat).find((option) => option.type === 'offerTrade');
+    const trading = offered(state, seat, 'offerTrade');
     if (!done.has('offerTrade') && trading?.type === 'offerTrade' && trading.have.tiles.length > 0) {
       move = { type: 'offerTrade', to: 1 - seat, give: { cash: 0, tiles: [trading.have.tiles[0]!], passes: 0 }, get: { cash: 1, tiles: [], passes: 0 } };
     }
     if (state.step.type === 'trade' && !done.has('acceptTrade')) move = { type: 'acceptTrade' };
-    await press(pages[seat]!, move);
+    await press(pages[seat]!, move, hands);
     done.add(move.type);
     moves++;
     const before = state;
@@ -153,55 +59,11 @@ test('AC-5.8 AC-3.1 two browsers play a full Cepat match, and the board always s
       for (const page of pages) expect(await board(page), `turn ${turns}, revision ${state.revision}`).toEqual(expected(state));
     }
   }
-  for (const page of pages) await expect(page.getByTestId('results')).toContainText('Juragannya');
+  for (const page of pages) await expect(page.getByTestId('results').getByRole('heading', { level: 1 })).toHaveText(/^(Juragannya (Ani|Budi)!|Kamu juragannya!)$/);
   test.info().annotations.push({ type: 'played', description: `${turns} turns, ${moves} moves, ended by ${state.step.reason}, kinds: ${[...done].join(' ')}` });
   expect(seen.size).toBeGreaterThan(8); // tokens really went around
   expect([...done]).toEqual(expect.arrayContaining(['roll', 'buy', 'endTurn', 'offerTrade', 'acceptTrade']));
 });
-
-/** A match of four bots, as the server would have sent it. */
-function record(seed: number) {
-  const start = createMatch({ mode: 'cepat', players: ['s0', 's1', 's2', 's3'] }, seeded(seed));
-  const batches: { events: GameEvent[]; match: PublicState }[] = [];
-  playOut(start, ['bold', 'careful', 'bold', 'careful'], seeded(seed + 1), (state, events) => batches.push({ events, match: publicView(state) }));
-  return { start: publicView(start), batches, kinds: new Set(batches.flatMap(({ events }) => events.map(({ type }) => type))) };
-}
-
-const SEATS = ['s0', 's1', 's2', 's3'].map((id, i) => ({ id, name: `Pemain ${i + 1}`, piece: PIECES[i]!, bot: i > 0, ready: true, connected: true, standIn: false }));
-
-/** From here on the test is the server: `say` sends the page a message. */
-async function serve(page: Page): Promise<void> {
-  await page.addInitScript(() => {
-    class Socket extends EventTarget {
-      static OPEN = 1;
-      readyState = 0;
-      constructor() {
-        super();
-        Object.assign(window, { say: (message: unknown) => this.dispatchEvent(new MessageEvent('message', { data: JSON.stringify(message) })) });
-        setTimeout(() => {
-          this.readyState = 1;
-          this.dispatchEvent(new Event('open'));
-        });
-      }
-      send() {}
-      close() {}
-    }
-    Object.assign(window, { WebSocket: Socket });
-  });
-}
-
-const say = (page: Page, message: ServerMessage) => page.evaluate((message) => (window as unknown as { say(message: ServerMessage): void }).say(message), message);
-
-const snapshotOf = (match: PublicState) => ({ phase: 'playing' as const, mode: 'cepat' as const, host: 's0', seats: SEATS, match, highlights: null, pausesLeft: 3, clock: null, now: 0 });
-
-/** Joins as s0, in the middle of a match. */
-async function enter(page: Page, match: PublicState): Promise<void> {
-  await serve(page);
-  await open(page, 'Pemain 1', 10);
-  await page.getByLabel('Kode ruangan').fill('ABCDE');
-  await page.getByRole('button', { name: 'Masuk' }).click();
-  await say(page, { t: 'welcome', seat: 's0', token: '0'.repeat(32), snapshot: snapshotOf(match) });
-}
 
 test('AC-5.8 every kind of event leaves the board as the server says, without a correction', async ({ page }) => {
   test.setTimeout(240_000);
@@ -221,15 +83,9 @@ test('AC-5.8 every kind of event leaves the board as the server says, without a 
 
   await serve(page);
   for (const { start, batches } of matches) {
-    await open(page, 'Pemain 1', 40);
-    await page.getByLabel('Kode ruangan').fill('ABCDE');
-    await page.getByRole('button', { name: 'Masuk' }).click();
-    const welcome: ServerMessage = {
-      t: 'welcome',
-      seat: 's0',
-      token: '0'.repeat(32),
-      snapshot: snapshotOf(start),
-    };
+    await open(page, 'Roni', { speed: 40, path: '/r/ABCDE' });
+    await page.getByRole('button', { name: 'Masuk', exact: true }).click();
+    const welcome: ServerMessage = { t: 'welcome', seat: ME, token: '0'.repeat(32), snapshot: snapshotOf(start) };
     const wrong = await page.evaluate(
       async ({ welcome, batches }) => {
         const { say } = window as unknown as { say(message: ServerMessage): void };
@@ -290,12 +146,10 @@ test('AC-10.6 losing the network in the middle of a hop: the scene goes on, the 
   await expect(mine.getByRole('status')).toContainText('Mencoba lagi');
   const frames = () => mine.evaluate(() => window.__juragan.stage.renderer.info.render.frame);
   const before = await frames();
-  // The move goes on without a network, and so do the buttons after it.
-  const next = mine.locator('[data-testid=controls] button.primary').or(mine.locator('button[data-move=skipFlight]')).first();
-  await expect(next).toBeVisible({ timeout: 15_000 });
+  // The move goes on to its end without a network, and then the buttons work again.
+  const { state } = await settled(mine, start.state.revision + 1);
   expect(await frames()).toBeGreaterThan(before);
-  const { state } = await settled(mine);
-  await next.click();
+  await mine.locator('[data-testid=controls] .main').or(mine.locator('button[data-move=skipFlight]')).first().click();
   await mine.waitForTimeout(5000);
   expect((await settled(other)).state.revision).toBe(state.revision); // nothing arrived yet
   await mine.context().setOffline(false);
@@ -315,7 +169,7 @@ test('AC-10.7 a tab hidden for 60 s comes back to the present, without playing w
   /** Presses the first button there is, or waits for someone else to do something. */
   const step = async () => {
     const { state, me } = await settled(page);
-    if (legalActions(state, me).length > 0) await page.locator('[data-testid=controls] button[data-move]').first().click();
+    if (waitingFor(state).includes(me)) await press(page, chooseMove(state, me, 'careful', (limit) => limit - 1));
     return settled(page, state.revision + 1);
   };
   // Until all three bots are about to play, so that a lot happens in the meantime.
@@ -363,17 +217,17 @@ test("everything on the board has the game's own material, also what only appear
   expect(plain).toEqual([]);
 });
 
-test('on a phone the button to press is on the screen, below the board', async ({ page }) => {
+test('on a phone the button to press is on the screen, and nothing sticks out', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 667 });
   await open(page, 'Ani');
   await create(page, 3);
   await page.getByRole('button', { name: 'Mulai main' }).click();
   const roll = page.locator('button[data-move=roll]');
   await roll.waitFor({ timeout: 45_000 });
-  const [button, canvas] = [(await roll.boundingBox())!, (await page.locator('canvas').boundingBox())!];
-  expect(button.y).toBeGreaterThan(canvas.y + canvas.height);
+  const button = (await roll.boundingBox())!;
+  expect(button.y).toBeGreaterThan(667 / 2); // where a thumb is
   expect(button.y + button.height).toBeLessThan(667);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375); // nothing sticks out
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
 });
 
 test('a tile that is clicked is marked, and its deed opens', async ({ page }) => {
@@ -381,15 +235,9 @@ test('a tile that is clicked is marked, and its deed opens', async ({ page }) =>
   await create(page, 1);
   await page.getByRole('button', { name: 'Mulai main' }).click();
   await settled(page);
-  await page.waitForTimeout(1200); // until the camera stands still
   const click = async (tile: number) => {
-    const [x, y] = await page.evaluate((index) => {
-      const { stage, table } = window.__juragan;
-      const e = table.world!.onTile(index, 0, 0.07, 0).elements;
-      const point = stage.camera.position.clone().set(e[12]!, e[13]!, e[14]!).project(stage.camera);
-      const { clientWidth, clientHeight } = stage.renderer.domElement;
-      return [((point.x + 1) / 2) * clientWidth, ((1 - point.y) / 2) * clientHeight] as const;
-    }, tile);
+    await still(page); // the camera makes room for every panel that opens
+    const { x, y } = await onScreen(page, tile);
     await page.mouse.click(x, y);
   };
   const deed = page.getByTestId('deed');
@@ -442,7 +290,7 @@ test('a match survives a lost graphics card', async ({ page }) => {
 
 test('a typed bid stays when somebody else bids', async ({ page }) => {
   // A moment in which s0 may bid, somebody else does, and s0 may bid again.
-  const offer = (match: PublicState) => legalActions(match, match.players.findIndex(({ id }) => id === 's0')).find((option) => option.type === 'bid');
+  const offer = (match: PublicState) => legalActions(match, meIn(match)).find((option) => option.type === 'bid');
   const mayBid = (match: PublicState) => { const { min, max } = offer(match) ?? { min: 1, max: 0 }; return min <= max && max >= 333; };
   const { batches, i } = Array.from({ length: 50 }, (_, seed) => record(seed * 2 + 1).batches)
     .map((batches) => ({ batches, i: batches.findIndex(({ events }, i) => i > 0 && events[0]?.type === 'bidPlaced' && mayBid(batches[i - 1]!.match) && mayBid(batches[i]!.match)) }))

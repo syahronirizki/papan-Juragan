@@ -1,10 +1,10 @@
-import { test as base, expect, type BrowserContext, type Page } from '@playwright/test';
+import { test as base, expect, type BrowserContext, type BrowserContextOptions, type Page } from '@playwright/test';
 
 interface Fixtures {
   /** Every uncaught exception and console.error so far. A test that provokes one on purpose must empty this. */
   problems: string[];
   /** Opens a separate browser context, as if on another device. */
-  newPlayer: () => Promise<Page>;
+  newPlayer: (options?: BrowserContextOptions) => Promise<Page>;
 }
 
 function watch(context: BrowserContext, problems: string[]): void {
@@ -30,8 +30,8 @@ export const test = base.extend<Fixtures>({
   },
   newPlayer: async ({ browser, problems }, use) => {
     const contexts: BrowserContext[] = [];
-    await use(async () => {
-      const context = await browser.newContext();
+    await use(async (options) => {
+      const context = await browser.newContext(options);
       contexts.push(context);
       watch(context, problems);
       return context.newPage();
