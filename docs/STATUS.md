@@ -18,7 +18,7 @@ A row is `passed` only when its Proof column names a test, a measured number or 
 | 07 Audio and polish | done | 2026-12-24 | 21 effects and 4 pieces of music, all made by code, 1.41 MB together and loaded after the board. 253 unit and asset tests for the page, 103 in the Workers runtime, 153 browser tests. Lanterns, counting money, a camera reaction to big rents, confetti and six emotes. Roni listened to all 25 sounds and kept them. A film of two minutes was reviewed from its pictures and its list of sounds, see "How a match sounds". Live since 2026-12-24 at https://papan-juragan.pages.dev, where 151 of the 153 browser tests passed. The other two expected a busy page to draw faster than it did; they were corrected and then passed there five times in a row |
 | 08 Plaza | done | 2026-12-24 | A fenced square with a banyan, two food carts, a ramp, five crates and coins, for the time in the lobby. 358 unit and asset tests for the page, 73 in the Workers runtime, all 168 browser tests pass. At most 60 draw calls. Four browsers with 150 ms of added delay each way see each other move without leaps; the longest standstill was 118 ms. Pictures in `docs/screenshots/phase-08`. Live since 2026-12-24 at https://papan-juragan.pages.dev, where 167 of the 168 browser tests passed. The other one compared where a token stands down to a millionth of a unit; it was corrected and then passed there five times in a row |
 | 09 Hardening | done | 2026-12-24 | Done: leak tests, loading, failures in the middle of a turn, whole matches in Chromium, Edge, Firefox and WebKit, five window sizes, security review with a cheating client, code review. All 192 browser tests pass, among them the restart test, which runs alone; the two leak tests passed separately. All 539 unit and asset tests pass. The page is live since 2026-12-24 with `?bench` and the fix from the code review; 50 browser tests pass on the live site after the third speed fix. `?bench` on the laptop led to three speed fixes, see `docs/PERF.md`; laptop, iPhone and MacBook now meet every target. Roni checked Safari on the MacBook, the Plaza on the iPhone and the shadows on all three, and reported that everything is good |
-| 10 Release | not started | | |
+| 10 Release | in progress | 2026-12-24 | Plan approved by Roni on 2026-12-24 |
 
 ## Open items
 
@@ -171,7 +171,7 @@ Cases the PRD leaves open. Each takes the simplest reading and has a test in `pa
 | ID | Criterion | Phase | Proof type | Status | Proof |
 |---|---|---|---|---|---|
 | AC-1.1 | Render with Three.js WebGLRenderer | 04 | review | passed | `docs/screenshots/phase-04/table.png`; the only renderer is in `apps/web/src/scene/stage.ts` |
-| AC-1.2 | No missing textures, broken materials or artifacts | 04 | e2e, review | passed | `e2e/scene.spec.ts`, "AC-1.2 AC-8.3 the gallery shows every asset without a missing file or a shader error" |
+| AC-1.2 | No missing textures, broken materials or artifacts | 04 | e2e, review | passed | `e2e/scene.spec.ts`, "AC-1.2 AC-8.3 the gallery shows every asset without a missing file or a shader error"; "AC-1.2 no row of black dots runs along the rim of a tile at night", found and repaired in the audit of phase 10 |
 | AC-1.3 | Ambient, directional and point lighting | 04 | review | passed | `docs/screenshots/phase-04/table.png`, `docs/screenshots/phase-04/night.png`: hemisphere light, sun or moon with shadows, two lamps at Pasar Malam |
 | AC-1.4 | Shadows without flicker or acne | 04 | device, review | passed | Review passed: `docs/screenshots/phase-04/tile.png`, `docs/screenshots/phase-04/table.png` show no acne. The shadow frame does not move with the camera, so it needs no texel snapping. Roni looked at them on the laptop, the MacBook and the iPhone on 2026-12-24 and found nothing wrong |
 | AC-1.5 | PBR materials where appropriate | 04 | review | passed | `docs/screenshots/phase-04/tile.png`, `docs/screenshots/phase-04/dice.png`: Standard for wood and buildings, Physical with clearcoat for enamel and dice |
@@ -179,7 +179,7 @@ Cases the PRD leaves open. Each takes the simplest reading and has a test in `pa
 | AC-1.7 | Consistent position, rotation and scale | 04 | unit | passed | `npm run assets:check`, "AC-1.7 stands on the ground in tile units, with nothing scaled or turned" |
 | AC-1.8 | Consistent look across resolutions | 09 | e2e | passed | `e2e/hardening.spec.ts`, "AC-1.8 at …": at each of the five sizes no panel covers a tile, nothing is cut off and the picture is as sharp as the screen. Pictures in `docs/screenshots/phase-09` |
 | AC-1.9 | Post-processing without significant slowdown | 09 | device | passed | Laptop at Tinggi: 1.9 ms, limit 2.5, after 2.9 ms at first; off at Rendah. `docs/PERF.md`, "Changes for speed"; `e2e/scene.spec.ts`, "AC-1.9 …", two tests |
-| AC-1.10 | No z-fighting, clipping or stretched textures | 04 | review | passed | `docs/screenshots/phase-04/table.png`, `docs/screenshots/phase-04/tile.png`; closest and farthest zoom looked at on 2026-12-23, nothing flickers |
+| AC-1.10 | No z-fighting, clipping or stretched textures | 04 | review | passed | `docs/screenshots/phase-04/table.png`, `docs/screenshots/phase-04/tile.png`; closest and farthest zoom looked at again on 2026-12-24 with the final effects, by day and by night: nothing flickers, cuts through or is stretched |
 
 ### 2. Performance
 
@@ -189,7 +189,7 @@ Cases the PRD leaves open. Each takes the simplest reading and has a test in `pa
 | AC-2.2 | 30–60 FPS on mobile | 09 | device | passed | iPhone at Rendah: p95 17 ms, limit 33.3, and 60 pictures a second, `docs/PERF.md` |
 | AC-2.3 | Delta time, not per-frame movement | 04 | unit | passed | `apps/web/test/scene.test.ts`, "moves the same way at 30, 60 and 144 frames per second (AC-2.3)" |
 | AC-2.4 | No unnecessary draw calls | 04 | e2e | passed | `e2e/scene.spec.ts`, "AC-2.4 AC-9.5 the stress scene fits the budget of level …"; numbers in `docs/PERF.md` |
-| AC-2.5 | InstancedMesh for repeated objects | 04 | review | passed | `apps/web/src/scene/world.ts`: tiles, buildings, flags, palms, lanterns, coins and soft shadows are instanced; 74 draw calls with 16 buildings |
+| AC-2.5 | InstancedMesh for repeated objects | 04 | review | passed | `apps/web/src/scene/world.ts`: tiles, buildings, flags, palms, lanterns, coins and soft shadows are instanced; 72 draw calls with 16 buildings |
 | AC-2.6 | Frustum culling | 04 | unit | passed | `e2e/scene.spec.ts`, "AC-2.6 whatever is instanced has a bounding sphere around all its copies". In the browser instead of a unit test, because it needs the real scene |
 | AC-2.7 | Optimised geometry and textures | 04 | unit | passed | `npm run assets:check`, "AC-2.7 stays inside its triangle budget" |
 | AC-2.8 | Texture size fits viewing distance | 04 | unit | passed | `npm run assets:check`, "AC-2.8 AC-8.6 the lettering is 1024 pixels of KTX2" |
@@ -249,7 +249,7 @@ Cases the PRD leaves open. Each takes the simplest reading and has a test in `pa
 | AC-6.4 | Pause suspends gameplay | 06 | e2e | passed | `e2e/interface.spec.ts`, the two "AC-6.4 …" tests: against bots, and with a host and a guest |
 | AC-6.5 | Correct results screens | 06 | e2e | passed | `e2e/interface.spec.ts`, "AC-6.5 the results after the round cap …" and "… after the last one standing are what the engine counts" |
 | AC-6.6 | Meaningful loading progress | 04 | e2e | passed | `e2e/scene.spec.ts`, "AC-6.6 AC-8.1 the menu works while the board loads, and the progress is honest" |
-| AC-6.7 | Settings | 06 | e2e | passed | `e2e/interface.spec.ts`, "AC-6.7 every setting works at once and is still there after a reload". The volumes are saved; the sound itself is phase 07 |
+| AC-6.7 | Settings | 06 | e2e | passed | `e2e/interface.spec.ts`, "AC-6.7 every setting works at once and is still there after a reload"; what the volumes do is under AC-7.3 |
 | AC-6.8 | Readable, not obstructing | 06 | e2e | passed | `e2e/interface.spec.ts`, "AC-6.8 no panel covers the token that plays at …", seven sizes from 360×640, also beside a hint; `e2e/look.spec.ts`: contrast, nothing cut off, no panel over another and the main button always whole, for 22 screens, panels and dialogs in both languages; reviewed in `docs/screenshots/phase-06` |
 | AC-6.9 | UI does not trigger gameplay | 06 | e2e | passed | `e2e/controls.spec.ts`, "AC-6.9 what happens on a panel stays there" |
 
