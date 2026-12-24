@@ -37,6 +37,21 @@ class Smoothing extends SMAAEffect {
   }
 }
 
+/**
+ * The glow of lamps, from half as many points each way: it is soft, so that hardly shows, and costs about a fifth.
+ * From there seven steps reach as far as the usual eight.
+ */
+class Glow extends BloomEffect {
+  constructor() {
+    super({ mipmapBlur: true, luminanceThreshold: 1, luminanceSmoothing: 0.3, radius: 0.7, levels: 7 });
+  }
+
+  override setSize(width: number, height: number): void {
+    super.setSize(width, height);
+    for (const pass of [this.luminancePass, this.mipmapBlurPass]) pass.setSize(Math.round(width / 2), Math.round(height / 2));
+  }
+}
+
 export class Stage {
   readonly renderer: WebGLRenderer;
   readonly scene = new Scene();
@@ -132,7 +147,7 @@ export class Stage {
     this.renderer.toneMapping = post === 'none' ? NeutralToneMapping : NoToneMapping;
     if (post !== 'none') {
       const tone = new ToneMappingEffect({ mode: ToneMappingMode.NEUTRAL });
-      if (post === 'full') this.#bloom = new BloomEffect({ mipmapBlur: true, luminanceThreshold: 1, luminanceSmoothing: 0.3, radius: 0.7 });
+      if (post === 'full') this.#bloom = new Glow();
       this.setGlow(this.#glow);
       const effects = this.#bloom
         ? [new Smoothing(), this.#bloom, new VignetteEffect({ offset: 0.3, darkness: 0.42 }), tone]

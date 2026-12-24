@@ -99,6 +99,24 @@ for (const level of ['tinggi', 'sedang'])
     expect(copies).toBe(0);
   });
 
+test('AC-1.9 only the scene and the smoothing of its edges are drawn at full size, and the glow is not', async ({ page }) => {
+  await page.goto('/?scene=stress&quality=tinggi');
+  await shown(page);
+  const full = await page.evaluate(async () => {
+    const { renderer } = window.__juragan.stage;
+    const { width, height } = renderer.domElement;
+    const names = new Set<string>();
+    const { setRenderTarget } = renderer;
+    renderer.setRenderTarget = (target, ...rest) => {
+      if (target?.width === width && target.height === height) names.add([target.texture].flat()[0]!.name);
+      setRenderTarget.call(renderer, target, ...rest);
+    };
+    for (let i = 0; i < 5; i++) await new Promise(requestAnimationFrame);
+    return [...names].sort();
+  });
+  expect(full).toEqual(['EffectComposer.Buffer', 'SMAA.Edges', 'SMAA.Weights']);
+});
+
 test('AC-2.6 whatever is instanced has a bounding sphere around all its copies', async ({ page }) => {
   await page.goto('/?scene=stress&quality=rendah');
   await shown(page);
