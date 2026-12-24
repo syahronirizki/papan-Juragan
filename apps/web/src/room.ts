@@ -2,13 +2,14 @@
 import { waitingFor } from '@juragan/engine';
 import type { GameEvent, Move, PublicState } from '@juragan/engine';
 import { CLOCK, CLOSE, createdRoomSchema, MAX_SEATS, nicknameSchema, parseServerMessage, PIECES, roomCodeSchema } from '@juragan/protocol';
-import type { ClientMessageInput, Piece, ServerMessage, Snapshot } from '@juragan/protocol';
+import type { ClientMessageInput, Emote, Piece, ServerMessage, Snapshot } from '@juragan/protocol';
 import { batch, computed, effect, signal } from '@preact/signals';
 import { Connection } from './connection';
 import { t, type TextKey } from './i18n';
 import { EventQueue } from './queue';
 import { go, view as place } from './screen';
 import type { MatchView } from './scene/match';
+import { hear } from './speaker';
 import { recall, remember } from './storage';
 
 type ActionMessage = Extract<ClientMessageInput, { t: 'action' }>;
@@ -39,6 +40,10 @@ export const lastCard = signal<string | null>(null);
 export const log = signal<readonly { id: number; event: GameEvent }[]>([]);
 const LOG_LENGTH = 8;
 let logged = 0;
+/** Night has fallen on the table. */
+export const night = signal(false);
+/** The last emote, for whoever cannot see the bubble. */
+export const said = signal('');
 /** The tile the player picked on the board: its deed is open. */
 export const selected = signal<number | null>(null);
 /** The tile that is marked on the board: the picked one, or the one that is for sale. */
@@ -102,6 +107,8 @@ export function attach(next: MatchView | null): void {
   queue.skip();
   if (!next) return;
   next.onPick = (tile) => (selected.value = shown.value && tile !== selected.value ? tile : null);
+  next.hear = hear;
+  next.onNight = (dark) => (night.value = dark);
   next.highlight(focused.value);
   settle(false);
 }
@@ -274,10 +281,20 @@ function receive(message: ServerMessage): void {
       if (view) view.motion.speed = queue.behind > 6 ? 2 : queue.behind > 3 ? 1.4 : 1;
       return;
     }
+    case 'emote':
+      return say(message.seat, message.emote);
     case 'error':
       if (message.id !== null && message.id === unanswered.value?.id) unanswered.value = null;
       if (message.code !== 'stale') problem.value = message.code === 'pieceTaken' ? 'pieceTaken' : 'refused'; // after `stale` the newest state follows by itself
   }
+}
+
+function say(id: string, emote: Emote): void {
+  const name = room.value?.seats.find((seat) => seat.id === id)?.name;
+  const seat = shown.value?.players.findIndex((player) => player.id === id) ?? -1;
+  if (name === undefined || seat < 0) return;
+  said.value = t('said', { name, text: t(emote) });
+  view?.say(seat, t(emote));
 }
 
 /** A complete description. It only moves the board when it is about another moment than the last message. */
@@ -324,6 +341,16 @@ effect(() => {
   const over = shown.value?.step.type === 'over' && !playing.value;
   const to = phase === 'lobby' ? 'lobby' : phase === 'results' && over ? 'results' : 'match';
   if (place.peek().screen !== to) go(to);
+});
+
+/** How many seconds before the end of a decision the clock starts to tick. */
+const TICKS = 5;
+const pressed = computed(() => room.value?.phase === 'playing' && isMine(room.value.match) ? deadline.value : null);
+effect(() => {
+  const at = pressed.value;
+  if (at === null) return;
+  const timers = Array.from({ length: TICKS }, (_, i) => at - (i + 1) * 1000 - Date.now()).flatMap((wait) => (wait > 0 ? [setTimeout(() => hear('tick'), wait)] : []));
+  return () => timers.forEach(clearTimeout);
 });
 
 /** One person among bots: nobody else waits when they stop. */

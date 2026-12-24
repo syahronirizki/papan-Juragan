@@ -11,6 +11,23 @@ export const FACES = [new Vector3(0, 1, 0), new Vector3(1, 0, 0), new Vector3(0,
 
 export const secondsOf = ({ frames }: Throw): number => (frames.length / STRIDE - 1) * STEP;
 
+/** Slower than this, in units a second, a die only rolls. */
+const SOFTEST = 0.35;
+/** As hard as a die ever hits the tray. */
+const HARDEST = 3.5;
+
+/** The moments when a die falls on the tray and comes up again, and how loud that is. In order of time. */
+export function knocksOf({ frames }: Throw): { at: number; loudness: number }[] {
+  const knocks: { at: number; loudness: number }[] = [];
+  const height = (frame: number, die: number) => frames[frame * STRIDE + die * 7 + 1]!;
+  for (let frame = 2; frame < frames.length / STRIDE; frame++)
+    for (const die of [0, 1]) {
+      const down = (height(frame - 2, die) - height(frame - 1, die)) / STEP;
+      if (down > SOFTEST && height(frame, die) >= height(frame - 1, die)) knocks.push({ at: (frame - 1) * STEP, loudness: Math.min(down / HARDEST, 1) });
+    }
+  return knocks;
+}
+
 /** Turns the picture inside the die: the face `wanted` moves to where the face `landed` is. */
 export const turnFor = (landed: number, wanted: number, out: Quaternion): Quaternion => out.setFromUnitVectors(FACES[wanted - 1]!, FACES[landed - 1]!);
 

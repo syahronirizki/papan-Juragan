@@ -136,9 +136,8 @@ describe('light', () => {
       expect(steps[i]!.height).toBeGreaterThan(2);
     }
     expect(steps[0]!.windows).toBe(0);
-    expect(steps[0]!.lanterns).toBe(0);
     expect(steps[100]!.windows).toBeGreaterThan(0.5); // dusk: the first windows
-    expect(steps[150]!.lanterns).toBeGreaterThan(steps[100]!.lanterns);
+    expect(steps[150]!.windows).toBeGreaterThan(steps[100]!.windows);
     expect(lightAt(-1).sun).toBe(steps[0]!.sun);
     expect(lightAt(2).sun).toBe(steps[200]!.sun);
   });

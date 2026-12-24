@@ -68,6 +68,7 @@ export function stress(stage: Stage, world: World, files: ReadonlyMap<string, As
     if (level) world.setLevel(tile, level);
   });
   world.setTime(1);
+  world.setLanterns(1);
 
   const tokens = ['becak', 'pinisi', 'angkot', 'gerobak'].map((piece, i) => {
     const { scene, clips } = files.get(`${piece}.glb`)!;

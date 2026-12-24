@@ -22,6 +22,9 @@ const LOWEST = 1.2;
 /** Above the tallest building, which is 0.86 high on its plate. */
 const CLEARANCE = 0.95;
 const FOLLOW_SPEED = 4;
+/** How long a jolt takes, in seconds, and which part of the way to the table it goes. */
+const JOLT = 0.55;
+const JOLT_DEPTH = 0.06;
 
 /** Narrow screens need a wider angle to keep the board from becoming tiny. */
 export const fovFor = (aspect: number): number => MathUtils.clamp(56 - aspect * 12, 35, 50);
@@ -62,6 +65,8 @@ export class CameraRig {
   #duration = 0;
   #followed: Point | null = null;
   #orders = 0;
+  /** Seconds that are left of the jolt. */
+  #jolt = 0;
 
   /** `calm` tells whether the player asked for less motion: then the camera cuts, and never follows. */
   constructor(camera: PerspectiveCamera, calm: () => boolean) {
@@ -108,6 +113,11 @@ export class CameraRig {
     this.#followed = point;
   }
 
+  /** Starts towards the table and comes back. It is added to wherever the camera is, and changes nothing about that. */
+  jolt(): void {
+    if (!this.#calm()) this.#jolt = JOLT;
+  }
+
   orbit(sideways: number, upwards: number): void {
     this.#stop();
     this.#now.azimuth += sideways;
@@ -122,6 +132,8 @@ export class CameraRig {
   }
 
   update(delta: number): void {
+    const jolted = this.#jolt > 0;
+    this.#jolt = Math.max(this.#jolt - delta, 0);
     if (this.#followed) {
       this.#goal.x = this.#followed.x;
       this.#goal.y = this.#followed.y;
@@ -133,7 +145,7 @@ export class CameraRig {
       for (const part of PARTS) this.#now[part] = MathUtils.lerp(this.#from[part], this.#goal[part], mix);
     } else if (this.#followed) {
       for (const part of PARTS) this.#now[part] = MathUtils.damp(this.#now[part], this.#goal[part], FOLLOW_SPEED, delta);
-    } else return;
+    } else if (!jolted) return;
     this.#apply();
   }
 
@@ -153,7 +165,7 @@ export class CameraRig {
   /** The player takes over. */
   #stop(): void {
     this.#orders++;
-    this.#time = this.#duration = 0;
+    this.#time = this.#duration = this.#jolt = 0;
     this.#followed = null;
   }
 
@@ -171,7 +183,9 @@ export class CameraRig {
   }
 
   #place(): void {
-    const { x, y, z, distance, polar, azimuth } = this.#now;
+    const { x, y, z, polar, azimuth } = this.#now;
+    // Quickly there, slowly back.
+    const distance = this.#now.distance * (1 - JOLT_DEPTH * Math.sin(Math.PI * Math.sqrt(1 - this.#jolt / JOLT)));
     const out = Math.sin(polar) * distance;
     this.#camera.position.set(x + Math.sin(azimuth) * out, y + Math.cos(polar) * distance, z + Math.cos(azimuth) * out);
   }

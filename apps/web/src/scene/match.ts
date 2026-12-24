@@ -1,10 +1,13 @@
 // A match on the board. It plays what happened, and afterwards makes sure that the board shows what the server says.
-import type { GameEvent, PublicState } from '@juragan/engine';
-import { BoxGeometry, CylinderGeometry, Group, MathUtils, Matrix4, Mesh, MeshBasicMaterial, Quaternion, Raycaster, RingGeometry, Vector2, Vector3, type InstancedBufferAttribute, type InstancedMesh } from 'three';
+import { RULES, type GameEvent, type PublicState } from '@juragan/engine';
+import { BoxGeometry, Color, CylinderGeometry, Group, InstancedBufferAttribute, InstancedMesh, MathUtils, Matrix4, Mesh, MeshBasicMaterial, Quaternion, Raycaster, RingGeometry, Vector2, Vector3 } from 'three';
 import { PLAYER_COLORS, tileColor } from '../colors.ts';
+import { soundOf, type Effect } from '../sound.ts';
 import type { Asset } from './assets.ts';
+import { Bubbles } from './bubbles.ts';
 import { diceView, tileView } from './camera.ts';
-import { poseOf, secondsOf, tumble, turnFor, type Throw } from './dice.ts';
+import { daytime, NIGHT } from './daytime.ts';
+import { knocksOf, poseOf, secondsOf, tumble, turnFor, type Throw } from './dice.ts';
 import { pointOn, PLATE_TOP, tileAt, TILES } from './layout.ts';
 import { dyed } from './materials.ts';
 import { arc, Motion, pop, smooth } from './motion.ts';
@@ -28,9 +31,12 @@ const LAMP = '#F6B73C';
 const MARKET = 18;
 const JAM = 9;
 const MIDDLE = new Vector3(0, 0.4, 0);
-
-/** How far the match is, from 0 to 1. It decides the time of day. */
-const progressOf = ({ round, cap, turn, players }: PublicState): number => MathUtils.clamp((round - 1 + turn / players.length) / cap, 0, 1);
+const FLAKES = 110;
+/** As much as two laps around the board bring in. About one rent in ten is that high. */
+const BIG_RENT = RULES.salary * 2;
+/** Heard when something lands, and not when it sets off. */
+const HEARD_LATER = new Set<GameEvent['type']>(['diceRolled', 'tokenMoved', 'salaryPaid', 'received', 'paid', 'potCollected', 'bought', 'auctionEnded', 'built', 'sold', 'mortgaged', 'redeemed']);
+type Hear = (loudness?: number) => void;
 
 /** Keeps one throw ready. Until the physics engine is there, or if it never comes, the dice follow a script. */
 class Thrower {
@@ -62,6 +68,10 @@ export class MatchView {
   corrections = 0;
   /** Called with the tile someone clicked, or null for a click beside the ring. */
   onPick: ((tile: number | null) => void) | null = null;
+  /** Called for every sound, at the moment it belongs to. */
+  hear: (name: Effect, loudness?: number) => void = () => {};
+  /** Called when night falls, and when it is day again because another match began. */
+  onNight: ((night: boolean) => void) | null = null;
 
   readonly #stage: Stage;
   readonly #world: World;
@@ -71,6 +81,8 @@ export class MatchView {
   readonly #coins: InstancedMesh;
   readonly #stamp: Mesh;
   readonly #card: Group;
+  readonly #confetti: InstancedMesh;
+  readonly #bubbles: Bubbles;
   readonly #lamp = new MeshBasicMaterial({ color: LAMP });
   readonly #frame: Mesh;
   readonly #ring: Mesh;
@@ -81,6 +93,7 @@ export class MatchView {
   #state: PublicState | null = null;
   #active = -1;
   #time = 0;
+  #night = false;
   /** The last thing this class told the camera. Any other order since then came from the player. */
   #order = -1;
 
@@ -99,6 +112,8 @@ export class MatchView {
     this.#coins.frustumCulled = false; // on the move whenever there are any
     this.#stamp = this.#prop(new Group().add(new Mesh(dyed(new CylinderGeometry(0.3, 0.34, 0.12, 28).translate(0, 0.06, 0), LAMP)), new Mesh(dyed(new CylinderGeometry(0.06, 0.09, 0.4, 14).translate(0, 0.32, 0), '#7A4A28')))).children[0] as Mesh;
     this.#card = this.#prop(new Group().add(new Mesh(dyed(new BoxGeometry(0.6, 0.02, 0.84), LAMP)), new Mesh(dyed(new BoxGeometry(0.5, 0.004, 0.74).translate(0, 0.012, 0), '#F3F7F5'))));
+    this.#confetti = this.#makeConfetti();
+    this.#bubbles = new Bubbles(world.group, () => stage.rig.calm);
     this.#frame = this.#mark(new RingGeometry(0.655, 0.715, 4, 1, Math.PI / 4));
     this.#ring = this.#mark(new RingGeometry(0.25, 0.31, 40));
     stage.onTap = (x, y) => this.onPick?.(this.#tileUnder(x, y));
@@ -110,49 +125,57 @@ export class MatchView {
     if (!tokens) return;
     const { rig } = this.#stage;
     const wait = (seconds: number) => this.motion.run(seconds, () => undefined, signal);
+    const name = soundOf(event, this.#cast.me);
+    const hear: Hear = (loudness) => void (name && this.hear(name, loudness));
+    if (!HEARD_LATER.has(event.type)) hear();
     switch (event.type) {
       case 'turnStarted': {
         this.#active = event.seat;
         if (event.seat === this.#cast.me) this.#order = rig.orders; // on your own turn the camera always comes to you
         this.#comeTo(event.seat);
         const from = this.#time;
-        const to = progressOf({ ...this.#state!, round: event.round, turn: event.seat });
-        return this.motion.run(0.5, (t) => this.#setTime(from + (to - from) * t), signal);
+        const to = Math.max(from, daytime({ ...this.#state!, round: event.round, turn: event.seat }));
+        await this.motion.run(0.5, (t) => this.#setTime(from + (to - from) * t), signal);
+        return to >= NIGHT && !this.#night ? this.#nightfall(signal) : undefined;
       }
       case 'diceRolled':
         this.#look(event.seat, () => rig.go(diceView(), 0.5));
-        await this.#throw(event.seat, event.dice, signal);
+        await this.#throw(event.seat, event.dice, signal, hear);
         return wait(0.3);
       case 'tokenMoved':
         this.#active = event.seat;
         this.#look(event.seat, () => rig.follow(this.#focus));
         if (event.seat === this.#cast.me) await wait(0.2); // for the camera to be there before the token goes
-        if (event.by === 'flight') return tokens.fly(event.seat, event.to, 2.4, 1.5, signal);
+        if (event.by === 'flight') {
+          hear();
+          return tokens.fly(event.seat, event.to, 2.4, 1.5, signal);
+        }
         if (event.by === 'jam') return tokens.fly(event.seat, event.to, 1.1, 1, signal);
-        return tokens.walk(event.seat, event.steps, signal);
+        return tokens.walk(event.seat, event.steps, signal, hear);
 
       case 'salaryPaid':
-        return this.#pay(this.#overTile(0), this.#overToken(event.seat), event.amount, signal);
+        return this.#pay(this.#overTile(0), this.#overToken(event.seat), event.amount, signal, hear);
       case 'received':
-        return this.#pay(MIDDLE, this.#overToken(event.seat), event.amount, signal);
+        return this.#pay(MIDDLE, this.#overToken(event.seat), event.amount, signal, hear);
       case 'paid':
-        return this.#pay(this.#overToken(event.seat), event.to === null ? this.#overTile(MARKET) : this.#overToken(event.to), event.amount, signal);
+        if (event.reason === 'rent' && event.amount >= BIG_RENT) rig.jolt();
+        return this.#pay(this.#overToken(event.seat), event.to === null ? this.#overTile(MARKET) : this.#overToken(event.to), event.amount, signal, hear);
       case 'potCollected':
         tokens.act(event.seat, 'cheer');
-        await this.#pay(this.#overTile(MARKET), this.#overToken(event.seat), event.amount, signal);
+        await this.#pay(this.#overTile(MARKET), this.#overToken(event.seat), event.amount, signal, hear);
         await wait(0.6);
         return tokens.act(event.seat, 'idle');
 
       case 'bought':
-        return this.#sell(event.tile, event.seat, signal);
+        return this.#sell(event.tile, event.seat, signal, hear);
       case 'auctionEnded':
-        return event.seat === null ? undefined : this.#sell(event.tile, event.seat, signal);
+        return event.seat === null ? undefined : this.#sell(event.tile, event.seat, signal, hear);
       case 'built':
       case 'sold':
-        return this.#build(event.tile, event.level, signal);
+        return this.#build(event.tile, event.level, signal, hear);
       case 'mortgaged':
       case 'redeemed':
-        return this.#flip(event.tile, event.type === 'mortgaged', signal);
+        return this.#flip(event.tile, event.type === 'mortgaged', signal, hear);
       case 'tradeAccepted': {
         const { from, to, give, get } = event.trade;
         await Promise.all([this.#handOver(give.tiles, to, signal), this.#handOver(get.tiles, from, signal)]);
@@ -183,21 +206,32 @@ export class MatchView {
           if (event.to === null) this.#world.setOwner(tile, null);
         }
         return event.to === null ? undefined : this.#handOver(event.tiles, event.to, signal);
-      case 'matchEnded':
+      case 'matchEnded': {
         this.#look(-1, () => undefined);
-        tokens.act(event.ranking[0]!.seat, 'cheer');
-        return wait(1.4);
+        const winner = event.ranking[0]!.seat;
+        tokens.act(winner, 'cheer');
+        // Falls on while the results are already there.
+        if (!rig.calm) this.#celebrate(winner, signal).catch(() => undefined);
+        const from = this.#time;
+        return this.motion.run(1.4, (t) => {
+          this.#setTime(from + (1 - from) * t);
+          if (!this.#night) this.#world.setLanterns(t);
+        }, signal);
+      }
     }
   }
 
   /** Shows this state, whatever was going on. The state always wins. `played` tells that it should be there already. */
   settle(state: PublicState | null, cast: Cast, played: boolean): void {
     const world = this.#world;
+    /** Within one match it never gets lighter again. */
+    let since = state && this.#state && state.revision >= this.#state.revision ? this.#time : 0;
     if (state && (!this.#tokens || cast.pieces.join() !== this.#cast.pieces.join())) {
       this.#tokens?.dispose();
       this.#tokens = new Tokens(world, this.#files, this.motion, cast.pieces);
       this.#order = this.#stage.rig.orders;
       played = false;
+      since = 0;
     } else if (!state) {
       this.#tokens?.dispose();
       this.#tokens = null;
@@ -232,16 +266,26 @@ export class MatchView {
       });
     }
     if (!played) {
-      this.#coins.visible = this.#stamp.parent!.visible = this.#card.visible = false;
+      this.#coins.visible = this.#stamp.parent!.visible = this.#card.visible = this.#confetti.visible = false;
+      this.#bubbles.clear();
       if (cast.dice) this.#rest(cast.dice);
     }
     for (const die of this.#dice) die.visible = cast.dice !== null;
     this.#active = state && state.step.type !== 'over' ? state.turn : -1;
     if (!played && this.#active === cast.me && tokens) this.#comeTo(cast.me);
-    this.#setTime(state ? progressOf(state) : 0);
+    this.#setTime(state ? Math.max(since, daytime(state)) : 0);
+    const night = this.#time >= NIGHT;
+    if (night !== this.#night) this.onNight?.(night);
+    if (night !== this.#night || !played) world.setLanterns(night ? 1 : 0);
+    this.#night = night;
     if (!state) this.#stage.showTable(0.8);
     if (played) this.corrections += wrong;
     this.#stage.touch();
+  }
+
+  /** A bubble above the token. */
+  say(seat: number, text: string): void {
+    if (this.#tokens?.list[seat]?.root.visible) this.#bubbles.say(seat, text);
   }
 
   /** The player asks to see whoever is playing. */
@@ -273,6 +317,8 @@ export class MatchView {
     if (this.motion.busy) this.#stage.touch();
     this.motion.update(delta);
     this.#tokens?.update(delta * this.motion.speed);
+    const { height, pixelRatio } = this.#stage.metrics;
+    this.#bubbles.update(delta, this.#place, this.#stage.camera, height / pixelRatio);
     const token = this.#tokens?.list[this.#active];
     this.#ring.visible = token !== undefined && token.root.visible;
     if (!token) return;
@@ -282,8 +328,15 @@ export class MatchView {
     this.#beside(token.root.position); // over the board, not up and down with every hop
   }
 
+  /** Where a token is, as long as it is on the board. */
+  readonly #place = (seat: number): Vector3 | null => {
+    const root = this.#tokens?.list[seat]?.root;
+    return root?.visible ? root.position : null;
+  };
+
   dispose(): void {
     this.#stage.onTap = null;
+    this.#bubbles.dispose();
     this.#thrower.dispose();
     this.#tokens?.dispose();
     for (const die of this.#dice) this.#world.group.remove(die);
@@ -292,7 +345,15 @@ export class MatchView {
 
   // ---------------------------------------------------------------- What happens on the table
 
-  async #throw(seat: number, dice: Dice, signal: AbortSignal): Promise<void> {
+  /** The lanterns of the night market come on, one after another but all in one moment. */
+  async #nightfall(signal: AbortSignal): Promise<void> {
+    this.#night = true;
+    this.hear('lamps');
+    this.onNight?.(true);
+    await this.motion.run(0.65, (t) => this.#world.setLanterns(t), signal);
+  }
+
+  async #throw(seat: number, dice: Dice, signal: AbortSignal, hear: Hear): Promise<void> {
     const thrown = this.#thrower.take();
     const hand = this.#overToken(seat);
     const starts = this.#dice.map((die, i) => poseOf(thrown, i as 0 | 1, 0, new Vector3(), die.quaternion));
@@ -308,7 +369,12 @@ export class MatchView {
       }
     }, signal);
     const seconds = secondsOf(thrown);
-    await this.motion.run(seconds, (t) => this.#showDice(thrown, dice, t * seconds), signal);
+    const knocks = knocksOf(thrown);
+    let heard = 0;
+    await this.motion.run(seconds, (t) => {
+      this.#showDice(thrown, dice, t * seconds);
+      for (; heard < knocks.length && knocks[heard]!.at <= t * seconds; heard++) hear(0.3 + 0.7 * knocks[heard]!.loudness);
+    }, signal);
   }
 
   #showDice(thrown: Throw, dice: Dice, seconds: number): void {
@@ -329,10 +395,11 @@ export class MatchView {
   }
 
   /** Coins fly from one place to another; more money, more coins. */
-  async #pay(from: Vector3, to: Vector3, amount: number, signal: AbortSignal): Promise<void> {
+  async #pay(from: Vector3, to: Vector3, amount: number, signal: AbortSignal, hear: Hear = () => {}): Promise<void> {
     const count = MathUtils.clamp(Math.ceil(amount / 20), 2, COINS);
     const [each, gap] = [0.5, 0.035];
     const seconds = each + gap * (count - 1);
+    let landed = 0;
     this.#coins.count = count;
     this.#coins.visible = true;
     try {
@@ -344,6 +411,7 @@ export class MatchView {
           this.#coins.setMatrixAt(i, this.#matrix.compose(this.#at, this.#spin, this.#size.setScalar(part > 0 && part < 1 ? 1.5 : 0.001)));
         }
         this.#coins.instanceMatrix.needsUpdate = true;
+        for (; landed < count && (t === 1 || t * seconds >= landed * gap + each); landed++) hear();
       }, signal);
     } finally {
       this.#coins.visible = false;
@@ -355,7 +423,7 @@ export class MatchView {
   readonly #matrix = new Matrix4();
 
   /** A stamp in the buyer's colour comes down, and leaves their flag. */
-  async #sell(tile: number, seat: number, signal: AbortSignal): Promise<void> {
+  async #sell(tile: number, seat: number, signal: AbortSignal, hear: Hear): Promise<void> {
     const color = PLAYER_COLORS[seat]!;
     const stamp = this.#stamp.parent!;
     dyed(this.#stamp.geometry, color);
@@ -363,6 +431,7 @@ export class MatchView {
     stamp.visible = true;
     try {
       await this.motion.run(0.26, (t) => stamp.position.set(x, PLATE_TOP + 1.7 * (1 - t * t), z), signal);
+      hear();
       this.#world.setOwner(tile, color);
       this.#world.setSize('flag', tile, 0);
       await this.motion.run(0.12, () => undefined, signal);
@@ -388,20 +457,22 @@ export class MatchView {
     }, signal);
   }
 
-  async #build(tile: number, level: number, signal: AbortSignal): Promise<void> {
+  async #build(tile: number, level: number, signal: AbortSignal, hear: Hear): Promise<void> {
     if (this.#world.levelOf(tile)) await this.motion.run(0.12, (t) => this.#world.setSize('building', tile, 1 - t), signal);
+    hear();
     this.#world.setLevel(tile, level);
     if (level) await this.motion.run(0.4, (t) => this.#world.setSize('building', tile, pop(t)), signal);
   }
 
   /** The plate turns over once, and comes back without its colour, or with it. */
-  async #flip(tile: number, mortgaged: boolean, signal: AbortSignal): Promise<void> {
+  async #flip(tile: number, mortgaged: boolean, signal: AbortSignal, hear: Hear): Promise<void> {
     await this.motion.run(0.6, (t) => {
       const angle = smooth(t) * Math.PI * 2;
       if (t >= 0.5 && this.#world.isMortgaged(tile) !== mortgaged) this.#world.setMortgaged(tile, mortgaged);
       this.#world.flip(tile, t < 1 ? angle : 0);
       this.#world.setSize('flag', tile, Math.abs(Math.cos(angle)));
     }, signal);
+    hear();
   }
 
   /** A card rises from the tile, turns its face up, and goes to whoever drew it. */
@@ -425,6 +496,48 @@ export class MatchView {
     } finally {
       this.#card.visible = false;
     }
+  }
+
+  /** Confetti in the winner's colour shoots up from their token, and flutters down over the board. */
+  async #celebrate(seat: number, signal: AbortSignal): Promise<void> {
+    const flakes = this.#confetti;
+    const { x, z } = this.#tokens!.at(seat);
+    const tint = flakes.geometry.getAttribute('tint') as InstancedBufferAttribute;
+    const colors = [PLAYER_COLORS[seat]!, LAMP, '#F3F7F5'].map((color) => new Color(color));
+    for (let i = 0; i < FLAKES; i++) colors[i % 3]!.toArray(tint.array, i * 3);
+    tint.needsUpdate = true;
+    flakes.visible = true;
+    const seconds = 4;
+    try {
+      await this.motion.run(seconds, (t) => {
+        const time = t * seconds;
+        const burst = 1 - Math.exp(-2.6 * time);
+        for (let i = 0; i < FLAKES; i++) {
+          const far = 0.4 + 2.4 * part(i, 0.618);
+          const high = 1.5 + 2 * part(i, 0.414);
+          const side = i * 2.4 + 0.25 * Math.sin(time * 3 + i);
+          const y = PLATE_TOP + 0.4 + high * burst - (0.35 + 0.25 * part(i, 0.732)) * time * time * 0.6;
+          this.#at.set(x * (1 - 0.4 * burst) + Math.sin(side) * far * burst, Math.max(y, PLATE_TOP + 0.01), z * (1 - 0.4 * burst) + Math.cos(side) * far * burst);
+          this.#spin.setFromAxisAngle(ACROSS, y > PLATE_TOP + 0.01 ? time * (4 + 4 * part(i, 0.236)) + i : 0);
+          flakes.setMatrixAt(i, this.#matrix.compose(this.#at, this.#spin, this.#size.setScalar(Math.max(Math.min((1 - t) * 8, 1), 0.001))));
+        }
+        flakes.instanceMatrix.needsUpdate = true;
+      }, signal);
+    } finally {
+      flakes.visible = false;
+    }
+  }
+
+  #makeConfetti(): InstancedMesh {
+    const shape = dyed(new BoxGeometry(0.09, 0.004, 0.06), LAMP, 0.6);
+    const surface = shape.getAttribute('_surface');
+    for (let i = 0; i < surface.count; i++) surface.setY(i, 1); // all of its colour comes from the tint
+    shape.setAttribute('tint', new InstancedBufferAttribute(new Float32Array(FLAKES * 3), 3));
+    const flakes = new InstancedMesh(shape, undefined, FLAKES);
+    flakes.name = 'confetti';
+    this.#world.adopt(flakes);
+    flakes.castShadow = flakes.frustumCulled = flakes.visible = false;
+    return flakes;
   }
 
   // ---------------------------------------------------------------- Helpers
@@ -488,3 +601,5 @@ export class MatchView {
 }
 
 const ACROSS = new Vector3(1, 0, 0);
+/** A number from 0 to 1 that looks random, and is the same every time. */
+const part = (i: number, step: number): number => (i * step) % 1;

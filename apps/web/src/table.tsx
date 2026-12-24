@@ -1,5 +1,5 @@
 // The 3D table behind the interface: loading, trouble, and the link between the page and the scene.
-import { computed, signal } from '@preact/signals';
+import { computed, effect, signal } from '@preact/signals';
 import { useEffect, useRef } from 'preact/hooks';
 import { t, type TextKey } from './i18n';
 import { listenPointers } from './input';
@@ -10,6 +10,7 @@ import type { MatchView } from './scene/match';
 import type { LevelName } from './scene/quality';
 import type { Stage } from './scene/stage';
 import { calm, settings } from './settings';
+import { loadSounds } from './speaker';
 
 const params = new URLSearchParams(location.search);
 export const debugScene = params.get('scene');
@@ -32,6 +33,11 @@ function hasWebgl(): boolean {
     return false;
   }
 }
+
+// Sound comes after the board, or after it is known that there will be none.
+effect(() => {
+  if (loading.value === null && debugScene === null) void loadSounds();
+});
 
 let retry = () => {};
 let stage: Stage | null = null;

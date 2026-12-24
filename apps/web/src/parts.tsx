@@ -3,11 +3,11 @@ import { TILES, type PublicState, type Seat } from '@juragan/engine';
 import type { Piece, SeatInfo } from '@juragan/protocol';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { t } from './i18n';
+import { money, t } from './i18n';
 import { allowed, deadline, mySeat, problem, room, status } from './room';
 import { PATTERNS, REGIONS as REGION_IDS, type Region } from './scene/layout';
 import { close } from './screen';
-import { settings, type Action } from './settings';
+import { calm, settings, type Action } from './settings';
 import ayam from './pictures/ayam.webp';
 import angkot from './pictures/angkot.webp';
 import becak from './pictures/becak.webp';
@@ -71,6 +71,24 @@ export const keyName = (key: string): string => (key === ' ' ? t('space') : (NAM
 
 /** Which key does the same as this button. Shown where there is a keyboard. */
 export const Key = ({ action }: { action: Action }) => <kbd aria-hidden="true">{keyName(settings.value.keys[action])}</kbd>;
+
+/** Money counts to its new amount, green on the way up and red on the way down. */
+export function Cash({ amount }: { amount: number }) {
+  const [shown, show] = useState(amount);
+  const now = useRef(amount);
+  useEffect(() => {
+    const [from, start] = [now.current, performance.now()];
+    let frame = 0;
+    const step = (time: number) => {
+      const t = calm.value ? 1 : Math.min(Math.max((time - start) / 700, 0), 1);
+      show((now.current = Math.round(amount - (amount - from) * (1 - t) ** 3)));
+      if (t < 1) frame = requestAnimationFrame(step);
+    };
+    if (from !== amount) frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, [amount]);
+  return <p class={`cash ${shown < amount ? 'up' : shown > amount ? 'down' : ''}`}>{money(shown)}</p>;
+}
 
 // ---------------------------------------------------------------- Time
 

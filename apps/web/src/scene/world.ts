@@ -69,7 +69,8 @@ export class World {
   readonly #sky = new HemisphereLight();
   readonly #fog = new Fog(0, 1, 100);
   readonly #back = new Color();
-  readonly #lanterns: PointLight[] = [];
+  readonly #lanterns: InstancedMesh;
+  readonly #lamps: PointLight[] = [];
   readonly #room: WebGLRenderTarget;
 
   constructor(stage: Stage, files: ReadonlyMap<string, Asset>) {
@@ -116,12 +117,13 @@ export class World {
     this.#put('coffee.glb', 'glass', 'glass', [cup.x, TABLE_Y, cup.z], { cast: false });
     this.#put('jar.glb', 'body', 'gloss', [jar.x, TABLE_Y, jar.z]);
     this.#put('jar.glb', 'glass', 'glass', [jar.x, TABLE_Y, jar.z], { cast: false });
-    this.#market();
+    this.#lanterns = this.#market();
 
     this.#blobs = this.#makeBlobs();
     stage.scene.add(this.group);
     this.setQuality(stage.level);
     this.setTime(0);
+    this.setLanterns(0);
   }
 
   /** How far the match is, from 0 to 1. */
@@ -138,9 +140,20 @@ export class World {
     this.#stage.scene.environmentIntensity = light.reflections;
     this.#stage.renderer.toneMappingExposure = light.exposure;
     this.materials.windows.set('#FFAE35').multiplyScalar(light.windows);
-    this.materials.lanterns.set('#FF5A14').multiplyScalar(0.05 + light.windows * 0.9);
-    for (const lamp of this.#lanterns) lamp.intensity = light.lanterns;
     this.#stage.setGlow(Math.min(light.windows, 1));
+    this.#stage.touch();
+  }
+
+  /** Which part of the lanterns on the night market burns: 0 is none, 1 is all. They come on one after another. */
+  setLanterns(part: number): void {
+    const tint = this.#lanterns.geometry.getAttribute('tint') as InstancedBufferAttribute;
+    const burning = Math.round(part * this.#lanterns.count);
+    for (let i = 0; i < this.#lanterns.count; i++) {
+      const light = i < burning ? 1 : 0.025;
+      tint.setXYZ(i, light, light, light);
+    }
+    tint.needsUpdate = true;
+    for (const lamp of this.#lamps) lamp.intensity = part * 3.4;
     this.#stage.touch();
   }
 
@@ -364,7 +377,7 @@ export class World {
   }
 
   /** The night market in the corner: stalls, strings of lanterns, and the only lamps in the scene. */
-  #market(): void {
+  #market(): InstancedMesh {
     const tile = board.tiles.findIndex(({ id }) => id === 'pasar-malam');
     const stalls = new Mesh(partOf(this.#files.get('market.glb')!));
     stalls.applyMatrix4(this.onTile(tile, 0, PLATE_TOP, 0));
@@ -383,9 +396,10 @@ export class World {
     for (const [x, z] of [[-0.3, -0.3], [0.3, 0.3]] as const) {
       const lamp = new PointLight('#FF9B45', 0, 3.4, 1.6);
       lamp.position.setFromMatrixPosition(this.onTile(tile, x, 0.75, z));
-      this.#lanterns.push(lamp);
+      this.#lamps.push(lamp);
       this.group.add(lamp);
     }
+    return lanterns;
   }
 
   #makeBlobs(): InstancedMesh {

@@ -10,6 +10,7 @@ import { BackButton, keyName, Main, myself, nameOf, Notice, Picture, seatInfo, S
 import { alone, choosePiece, createRoom, giveUp, joinRoom, leave, mySeat, nickname, practise, problem, room, roomCode, send, status } from './room';
 import { close, go, open } from './screen';
 import { ACTIONS, bind, change, DEFAULT_KEYS, settings, type Action, type Settings } from './settings';
+import { hear } from './speaker';
 import { Trouble } from './table';
 
 /** A plate beside the board. The keyboard and a screen reader start at its title, except on the very first one. */
@@ -342,7 +343,7 @@ function Slider({ name, max, min = 0 }: { name: 'master' | 'music' | 'effects' |
   return (
     <div class="slider">
       <label for={name}>{t(name)}</label>
-      <input id={name} type="range" min={min} max={max} step={0.05} value={settings.value[name]} aria-valuetext={`${Math.round(settings.value[name] * 100)}%`} onInput={(event) => change({ [name]: Number(event.currentTarget.value) })} />
+      <input id={name} type="range" min={min} max={max} step={0.05} value={settings.value[name]} aria-valuetext={`${Math.round(settings.value[name] * 100)}%`} onInput={(event) => change({ [name]: Number(event.currentTarget.value) })} onChange={() => (name === 'master' || name === 'effects') && hear('coin')} />
       <output for={name}>{Math.round(settings.value[name] * 100)}%</output>
     </div>
   );
@@ -365,10 +366,13 @@ export function SettingsSheet() {
         </section>
         <section>
           <h3>{t('sound')}</h3>
-          <p>{t('soundLater')}</p>
           <Slider name="master" max={1} />
           <Slider name="music" max={1} />
           <Slider name="effects" max={1} />
+          <label class="pick">
+            <input type="checkbox" name="mute" checked={settings.value.mute} onChange={(event) => change({ mute: event.currentTarget.checked })} />
+            {t('mute')}
+          </label>
         </section>
       </div>
       <BackButton>{t('close')}</BackButton>
@@ -385,6 +389,8 @@ const DOES: Record<Action, TextKey> = {
   trade: 'doTrade',
   map: 'doMap',
   full: 'doFull',
+  emote: 'doEmote',
+  mute: 'doMute',
   menu: 'doMenu',
   next: 'doNext',
   previous: 'doPrevious',

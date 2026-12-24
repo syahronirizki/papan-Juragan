@@ -92,7 +92,7 @@ export class Tokens {
   }
 
   /** Hops from tile to tile along the ring, backwards when `steps` is negative. */
-  async walk(seat: number, steps: number, signal: AbortSignal): Promise<void> {
+  async walk(seat: number, steps: number, signal: AbortSignal, landed: () => void = () => {}): Promise<void> {
     const token = this.list[seat]!;
     if (steps === 0 || token.tile === null) return;
     const [way, count] = [Math.sign(steps), Math.abs(steps)];
@@ -109,6 +109,7 @@ export class Tokens {
 
     const hop = MathUtils.clamp(LONG_WAY / count, FASTEST_HOP, HOP);
     this.act(seat, 'hop', token.actions.hop.getClip().duration / hop);
+    let done = 0;
     await Promise.all([
       this.#motion.run(count * hop, (t) => {
         const hops = Math.min(Math.floor(t * count), count - 1);
@@ -119,6 +120,7 @@ export class Tokens {
         const nextX = path[hops * 2 + 2]!;
         const nextZ = path[hops * 2 + 3]!;
         token.yaw = Math.atan2(nextX - x, nextZ - z);
+        for (; done < (t < 1 ? hops : count); done++) landed();
         this.#move(seat, x + (nextX - x) * mix, PLATE_TOP + arc(part) * 0.12, z + (nextZ - z) * mix, from + (token.goal.size - from) * t);
       }, signal),
       this.#makeRoom(token, signal),

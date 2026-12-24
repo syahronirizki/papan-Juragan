@@ -79,9 +79,10 @@ const FACE = `
 `;
 
 export class Materials {
-  /** Light that comes from inside: windows and lanterns, brighter as the evening goes on. */
+  /** Light that comes from inside the houses, brighter as the evening goes on. */
   readonly windows = new Color(0, 0, 0);
-  readonly lanterns = new Color(0, 0, 0);
+  /** The light of a lantern. How much of it each one gives is in its tint. */
+  readonly lanterns = new Color('#FF5A14').multiplyScalar(2.2);
   // The tile numbers in `mark` are flat varyings: interpolated, 6 / 3 can come out just under 2 and pick the wrong name.
   readonly #made = new Map<string, MeshStandardMaterial>();
   readonly #atlas: Texture;
@@ -157,7 +158,7 @@ float within(vec2 cell) {
     } else {
       // The sun may glint on the sea, not bleach it.
       if (kind === 'water') fragment = swap(fragment, 'lights_physical_fragment', 'material.specularColor *= 0.35;\nmaterial.specularColorBlended *= 0.35;\n#ifdef USE_CLEARCOAT\n  material.clearcoat *= 0.35;\n#endif');
-      fragment = swap(fragment, 'emissivemap_fragment', 'totalEmissiveRadiance += vSurface.z * uWindows + vSurface.w * uLanterns;');
+      fragment = swap(fragment, 'emissivemap_fragment', 'totalEmissiveRadiance += vSurface.z * uWindows + vSurface.w * uLanterns * vTint;');
     }
     shader.fragmentShader = fragment;
   }

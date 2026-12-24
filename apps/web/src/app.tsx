@@ -4,10 +4,12 @@ import { PropertySheet, TradeSheet } from './dialogs';
 import { closeDeed, Hud } from './hud';
 import { listenKeys } from './input';
 import { myself } from './parts';
-import { followLink, selected, shown } from './room';
+import { followLink, night, room, selected, shown } from './room';
 import { view, type Sheet } from './screen';
 import { ControlsSheet, HelpSheet, Join, Lobby, Menu, PauseSheet, Results, SettingsSheet } from './screens';
-import { calm, type Action } from './settings';
+import { calm, change, settings, type Action } from './settings';
+import { pieceFor } from './sound';
+import { piece, quiet } from './speaker';
 import { debugScene, lookAt, Table3D, Trouble } from './table';
 
 /** From tile to tile around the board, starting at the own token. */
@@ -24,9 +26,12 @@ function browse(by: number): void {
  * the other screens a stray Space would create a room, or start the next match for everyone.
  */
 function perform(action: Action): void {
+  if (action === 'mute') return change({ mute: !settings.value.mute });
   if (view.value.screen !== 'match') return;
   if (action === 'next') return browse(1);
   if (action === 'previous') return browse(-1);
+  const emotes = document.querySelector<HTMLElement>('.emotes:popover-open');
+  if (action === 'menu' && emotes) return emotes.hidePopover();
   if (action === 'menu' && selected.value !== null) return closeDeed();
   for (const button of document.querySelectorAll<HTMLElement>(`[data-key=${action}]`)) {
     if (button.checkVisibility({ visibilityProperty: true }) && button.ariaDisabled !== 'true') return button.click();
@@ -36,6 +41,11 @@ function perform(action: Action): void {
 listenKeys(perform);
 followLink();
 effect(() => void document.documentElement.classList.toggle('calm', calm.value));
+if (debugScene === null) {
+  effect(() => void (piece.value = pieceFor(view.value.screen, night.value)));
+  // The settings are the exception: whoever moves a volume there wants to hear it.
+  effect(() => void (quiet.value = room.value?.phase === 'paused' && view.value.sheets.at(-1) !== 'settings'));
+}
 
 function Screen() {
   const state = shown.value;

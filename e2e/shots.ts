@@ -2,7 +2,7 @@
 import { legalActions, publicView, type PublicState } from '@juragan/engine';
 import type { Snapshot } from '@juragan/protocol';
 import type { Page } from '@playwright/test';
-import { enter, ending, moment, SEATS, serve, show, snapshotOf } from './fake.ts';
+import { enter, ending, moment, say, SEATS, serve, show, snapshotOf } from './fake.ts';
 
 const can = (state: PublicState, me: number, type: string) => legalActions(state, me).some((option) => option.type === type);
 const mine = (state: PublicState, me: number) => state.turn === me;
@@ -47,6 +47,14 @@ export const SHOTS: Record<string, Shot> = {
   debt: { snapshot: playing('debt') },
   flight: { snapshot: playing('flight') },
   others: { snapshot: playing('others') },
+  emotes: {
+    snapshot: playing('roll'),
+    then: async (page) => {
+      await say(page, { t: 'emote', seat: 's1', emote: 'makasih' });
+      await say(page, { t: 'emote', seat: 's0', emote: 'mantap' });
+      await page.keyboard.press('e');
+    },
+  },
   offer: { snapshot: snapshotOf(trading, { ...clock(), seats: people }) },
   deed: { snapshot: playing('buy'), then: key('ArrowLeft') },
   build: { snapshot: playing('end'), then: key('b') },

@@ -11,6 +11,8 @@ export const DEFAULT_KEYS = {
   trade: 't',
   map: 'm',
   full: 'f',
+  emote: 'e',
+  mute: 'u',
   menu: 'Escape',
   next: 'ArrowLeft',
   previous: 'ArrowRight',
@@ -26,7 +28,7 @@ const keys = z.object(Object.fromEntries(ACTIONS.map((action) => [action, key(DE
 const schema = z.object({
   language: z.enum(['id', 'en']).catch('id'),
   quality: z.enum(['auto', 'tinggi', 'sedang', 'rendah']).catch('auto'),
-  /** Volumes. Phase 07 brings the sound itself. */
+  mute: z.boolean().catch(false),
   master: share(0.8),
   music: share(0.6),
   effects: share(0.8),

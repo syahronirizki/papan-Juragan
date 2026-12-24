@@ -1,0 +1,136 @@
+// What makes a match feel alive besides sound: emotes, counting money, the camera and the confetti.
+import { publicView } from '@juragan/engine';
+import type { Page } from '@playwright/test';
+import type { Sprite } from 'three';
+import { EMOTES } from '@juragan/protocol';
+import { enter, heard, ME, meIn, moment, record, say, show, snapshotOf } from './fake';
+import { expect, test } from './fixtures';
+import { pair, settled } from './play';
+
+test.use({ viewport: { width: 1000, height: 560 } });
+
+const DAY = publicView(moment((state, me) => state.turn === me && state.step.type === 'end' && state.round === 3));
+const list = (page: Page) => page.locator('.emotes');
+/** How many bubbles are drawn over the board. */
+const bubbles = (page: Page) =>
+  page.evaluate(() => {
+    let seen = 0;
+    window.__juragan.table.world!.group.traverse((object) => 'isSprite' in object && object.visible && seen++);
+    return seen;
+  });
+
+test('emotes are chosen with the mouse or the keyboard, and appear above the token of whoever sends them', async ({ page }) => {
+  await enter(page, snapshotOf(DAY));
+  await settled(page);
+  await heard(page);
+  await page.locator('[data-key=emote]').click();
+  await expect(list(page).getByRole('button')).toHaveText(['Halo!1', 'Mantap!2', 'Aduh!3', 'Ayo!4', 'Wkwk5', 'Makasih!6']);
+  await list(page).getByRole('button', { name: 'Mantap!' }).click();
+  await expect(list(page)).toBeHidden();
+  expect(await heard(page)).toEqual([{ t: 'emote', emote: 'mantap' }]);
+
+  // For two seconds the server would leave out another one, and the list says so.
+  await page.keyboard.press('e');
+  await expect(list(page).locator('[aria-disabled=true]')).toHaveCount(EMOTES.length);
+  await page.keyboard.press('3');
+  expect(await heard(page)).toEqual([]);
+  await expect(list(page).locator('[aria-disabled=true]')).toHaveCount(0);
+  await page.keyboard.press('3');
+  await expect(list(page)).toBeHidden();
+  expect(await heard(page)).toEqual([{ t: 'emote', emote: 'aduh' }]);
+
+  // Escape closes the list and nothing else.
+  await page.keyboard.press('e');
+  await expect(list(page)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(list(page)).toBeHidden();
+  await expect(page.locator('dialog')).toHaveCount(0);
+  expect(await bubbles(page)).toBe(0);
+
+  await say(page, { t: 'emote', seat: 's1', emote: 'wkwk' });
+  await say(page, { t: 'emote', seat: ME, emote: 'halo' });
+  await expect.poll(() => bubbles(page)).toBe(2);
+  await expect(page.getByTestId('said')).toHaveText('Roni: Halo!');
+  await expect.poll(() => bubbles(page), { timeout: 5000 }).toBe(0);
+});
+
+test('players on the same tile do not cover what the other one says', async ({ page }) => {
+  const players = DAY.players.map((player) => ({ ...player, position: 9 }));
+  await enter(page, snapshotOf({ ...DAY, players }));
+  await settled(page);
+  for (const seat of ['s0', 's1', 's2', 's3']) await say(page, { t: 'emote', seat, emote: 'makasih' });
+  await expect.poll(() => bubbles(page)).toBe(4);
+  await page.waitForTimeout(300);
+  const floors = await page.evaluate(() => {
+    const found: number[] = [];
+    window.__juragan.table.world!.group.traverse((object) => 'isSprite' in object && object.visible && found.push(-(object as Sprite).center.y));
+    return found.sort();
+  });
+  expect(floors).toEqual([0, 1, 2, 3]);
+});
+
+test('an emote reaches the other players of a real room', async ({ newPlayer }) => {
+  const [ani, budi] = [await newPlayer(), await newPlayer()];
+  await pair(ani, budi);
+  await Promise.all([ani, budi].map((page) => settled(page)));
+  await budi.keyboard.press('e');
+  await budi.keyboard.press('6');
+  for (const page of [ani, budi]) {
+    await expect(page.getByTestId('said')).toHaveText('Budi: Makasih!');
+    await expect.poll(() => bubbles(page)).toBe(1);
+  }
+});
+
+for (const calm of [false, true])
+  test(`money ${calm ? 'changes at once with less motion' : 'counts to its new amount'}`, async ({ page }) => {
+    if (calm) await page.emulateMedia({ reducedMotion: 'reduce' });
+    await enter(page, snapshotOf(DAY));
+    await settled(page);
+    const me = meIn(DAY);
+    const before = DAY.players[me]!.cash;
+    await page.evaluate((seat) => {
+      const seen: string[] = [];
+      const plate = document.querySelectorAll('.players .cash')[seat]!;
+      new MutationObserver(() => seen.push(plate.textContent!)).observe(plate, { childList: true, characterData: true, subtree: true });
+      Object.assign(window, { seen });
+    }, me);
+    const players = DAY.players.map((player, seat) => (seat === me ? { ...player, cash: before + 400 } : player));
+    await show(page, snapshotOf({ ...DAY, players, revision: DAY.revision + 1 }));
+    const cash = page.locator('.players .cash').nth(me);
+    await expect(cash).toHaveText(`Rp${(before + 400).toLocaleString('id-ID')} jt`);
+    const seen = await page.evaluate(() => (window as unknown as { seen: string[] }).seen.map((text) => Number(text.replace(/\D/g, ''))));
+    expect(seen).toEqual([...seen].sort((a, b) => a - b));
+    if (calm) expect(seen).toEqual([before + 400]);
+    else expect(seen.length).toBeGreaterThan(5);
+    await expect(cash).toHaveClass('cash '); // and has its own colour again
+  });
+
+for (const calm of [false, true])
+  test(`the end of a match ${calm ? 'has no confetti with less motion' : 'has confetti, and night has fallen'}`, async ({ page }) => {
+    if (calm) await page.emulateMedia({ reducedMotion: 'reduce' });
+    const { batches } = record(5);
+    const [before, last] = batches.slice(-2);
+    await enter(page, snapshotOf(before!.match));
+    await settled(page);
+    await page.evaluate(() => {
+      const { world } = window.__juragan.table;
+      const flakes = world!.group.getObjectByName('confetti')!;
+      let most = 0;
+      const look = () => {
+        if (flakes.visible) most++;
+        Object.assign(window, { flakes: most });
+        requestAnimationFrame(look);
+      };
+      look();
+    });
+    const flakes = () => page.evaluate(() => (window as unknown as { flakes: number }).flakes);
+    expect(await flakes()).toBe(0);
+    await say(page, { t: 'events', events: last!.events, match: last!.match, clock: null, now: 0 });
+    await settled(page, last!.match.revision);
+    if (calm) {
+      await page.waitForTimeout(500);
+      expect(await flakes()).toBe(0);
+    } else await expect.poll(flakes).toBeGreaterThan(10);
+    // It is gone again after a few seconds, whatever is on the screen by then.
+    await expect.poll(() => page.evaluate(() => window.__juragan.table.world!.group.getObjectByName('confetti')!.visible), { timeout: 8000 }).toBe(false);
+  });

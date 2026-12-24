@@ -578,6 +578,55 @@ input[type='checkbox'],
   stroke-linejoin: round;
 }
 
+/* Four buttons beside it leave the smallest phones little room. */
+@media (max-width: 24rem) {
+  .top {
+    gap: 0.375rem;
+  }
+
+  .round {
+    padding-inline: 0.625rem;
+    font-size: 0.75rem;
+    white-space: nowrap;
+  }
+}
+
+/* ---- What a player says. The list hangs under its button, and the board stays in sight. */
+.emotes {
+  top: calc(var(--top) + 3.25rem);
+  right: var(--right);
+  bottom: auto;
+  left: auto;
+  width: min(19rem, calc(100vw - var(--left) - var(--right)));
+  margin: 0;
+  padding: 0.5rem;
+  border: 0;
+  border-radius: 10px;
+  background: var(--glass);
+}
+
+.emotes:popover-open {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+}
+
+.emotes button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  min-height: 2.75rem;
+  padding: 0 0.25rem;
+  border: 0;
+  border-radius: 0.5rem;
+  color: var(--night);
+  background: var(--enamel);
+  font: inherit;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
 .hud :focus-visible {
   outline-color: var(--night);
   box-shadow: 0 0 0 7px #fff;
@@ -625,6 +674,14 @@ input[type='checkbox'],
   font-weight: 750;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+.cash.up {
+  color: var(--pandan);
+}
+
+.cash.down {
+  color: var(--sambal);
 }
 
 .note {
@@ -879,13 +936,13 @@ input[type='checkbox'],
   .hint {
     position: fixed;
     top: var(--top);
-    right: calc(var(--right) + 19.5rem);
+    right: calc(var(--right) + 22.75rem);
     left: calc(var(--left) + 11rem);
   }
 }
 
 /* The smallest phones have no room there, so under the round and beside what to do now. */
-@media (orientation: landscape) and (max-height: 32rem) and (max-width: 46rem) {
+@media (orientation: landscape) and (max-height: 32rem) and (max-width: 52rem) {
   .hint {
     top: calc(var(--top) + 3.25rem);
     right: calc(var(--right) + 17.75rem);

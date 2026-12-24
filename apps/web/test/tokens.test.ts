@@ -211,3 +211,15 @@ describe('tokens', () => {
     expect(weights(0)).toEqual({ idle: 1 });
   });
 });
+
+describe('sound of a walk', () => {
+  it('has one landing for every hop, also when frames are slow', async () => {
+    for (const hz of [60, 12]) {
+      const { tokens, play } = table();
+      tokens.place([0, 0, 0, 0]);
+      let landed = 0;
+      await play(tokens.walk(0, 9, never, () => landed++), hz);
+      expect(landed).toBe(9);
+    }
+  });
+});

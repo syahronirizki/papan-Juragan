@@ -2,16 +2,17 @@
 // What is offered comes from legalActions, so nothing here knows the rules.
 import { buildingSale, CARDS, legalActions, mortgageValue, redeemCost, REGIONS, rentFor, RULES, TILES, waitingFor } from '@juragan/engine';
 import type { Goods, Move, Option, PublicState, Seat, Trade } from '@juragan/engine';
+import { EMOTE_GAP, EMOTES, type Emote } from '@juragan/protocol';
 import { Fragment, type ComponentChildren } from 'preact';
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { PLAYER_COLORS, tileColor } from './colors';
 import { startProperty, type PropertyKind } from './dialogs';
 import { language, money, t, type TextKey } from './i18n';
 import { sentence } from './news';
 import { usePanel } from './panels';
-import { Amount, Band, Countdown, Key, Main, myself, nameOf, Notice, Picture, seatInfo, tileName } from './parts';
+import { Amount, Band, Cash, Countdown, Key, Main, myself, nameOf, Notice, Picture, seatInfo, tileName } from './parts';
 import { after, afterTrade, gains } from './preview';
-import { act, alone, lastCard, lastRoll, log, mySeat, playing, room, selected, send, unanswered } from './room';
+import { act, alone, lastCard, lastRoll, log, mySeat, playing, room, said, selected, send, unanswered } from './room';
 import { open } from './screen';
 import { change, settings, type Action } from './settings';
 import { lookAround, lookBack, Trouble } from './table';
@@ -36,7 +37,53 @@ const TOOLS = [
   { action: 'menu', name: 'menu', path: 'M4 7h16M4 12h16M4 17h16', run: () => open('pause'), shown: true },
 ] as const;
 
-function Top({ state }: { state: PublicState }) {
+/** Six things to say. They appear above the token of whoever says them. */
+function Emotes() {
+  const list = useRef<HTMLDivElement>(null);
+  const [wait, setWait] = useState(false);
+  useEffect(() => {
+    if (!wait) return;
+    const timer = setTimeout(() => setWait(false), EMOTE_GAP);
+    return () => clearTimeout(timer);
+  }, [wait]);
+  const choose = (emote: Emote) => {
+    if (wait) return;
+    send({ t: 'emote', emote });
+    setWait(true);
+    list.current?.hidePopover();
+  };
+  useEffect(() => {
+    // While they are open the digits choose, before any other key is looked at.
+    const listen = (event: KeyboardEvent) => {
+      const emote = EMOTES[Number(event.key) - 1];
+      if (!emote || !list.current?.matches(':popover-open')) return;
+      event.stopImmediatePropagation();
+      event.preventDefault();
+      choose(emote);
+    };
+    addEventListener('keydown', listen, { capture: true });
+    return () => removeEventListener('keydown', listen, { capture: true });
+  });
+  return (
+    <>
+      <button type="button" class="tool" data-key="emote" title={t('emote')} popovertarget="emotes">
+        <Icon path="M4 5h16v11h-9l-4 4v-4H4zM9 10h.01M15 10h.01" />
+        <span class="spoken">{t('emote')}</span>
+        <Key action="emote" />
+      </button>
+      <div id="emotes" class="emotes" popover="auto" ref={list} role="group" aria-label={t('emote')}>
+        {EMOTES.map((emote, i) => (
+          <button key={emote} type="button" aria-disabled={wait || undefined} onClick={() => choose(emote)}>
+            {t(emote)}
+            <kbd aria-hidden="true">{i + 1}</kbd>
+          </button>
+        ))}
+      </div>
+    </>
+  );
+}
+
+function Top({ state, me }: { state: PublicState; me: Seat }) {
   const panel = usePanel<HTMLElement>();
   const roll = lastRoll.value;
   return (
@@ -48,6 +95,10 @@ function Top({ state }: { state: PublicState }) {
           <b data-testid="dice">{roll && `${roll[0]} + ${roll[1]}`}</b>
         </p>
       </div>
+      <p class="spoken" role="status" data-testid="said">
+        {said.value}
+      </p>
+      {state.players[me]?.out === null && <Emotes />}
       {TOOLS.map(
         ({ action, name, path, run, shown }) =>
           shown && (
@@ -77,7 +128,7 @@ function Players({ state }: { state: PublicState }) {
             <Picture piece={piece} />
             <div>
               <p class="name">{name}</p>
-              <p class="cash">{money(cash)}</p>
+              <Cash amount={cash} />
               {note && <p class="note">{note}</p>}
             </div>
             {seat === active && <span class="tag">{t('turnTag')}</span>}
@@ -455,7 +506,7 @@ export function Hud({ state }: { state: PublicState }) {
   return (
     <main class={`hud ${tile === null ? '' : 'reading'}`}>
       <h1 class="spoken">Juragan</h1>
-      <Top state={state} />
+      <Top state={state} me={me} />
       <Players state={state} />
       <div class="messages">
         <Trouble />
