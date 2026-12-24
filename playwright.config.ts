@@ -9,6 +9,8 @@ export default defineConfig({
   fullyParallel: true,
   // Every page holds and draws a whole 3D table. More at once than this and a computer with 16 GB runs out of memory.
   workers: 4,
+  // A first visit loads the whole table, and beside three others that can take a while.
+  timeout: 60_000,
   expect: { timeout: 10_000 },
   reporter: 'list',
   // No recordings: over a whole match one grows to 500 MB, and the test takes ten times as long. To look into a failure,
