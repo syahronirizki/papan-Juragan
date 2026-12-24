@@ -48,6 +48,30 @@ test('the names on the near row can be seen from the table view', async ({ page 
   for (const share of ink) expect(share).toBeGreaterThan(0.05); // nothing at all when the lettering is lost; a short name covers a tenth
 });
 
+test('AC-1.2 no row of black dots runs along the rim of a tile at night', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await page.goto('/?scene=stress&quality=tinggi');
+  await shown(page);
+  await page.evaluate(() => window.__juragan.stage.rig.go({ x: -5, y: 0.1, z: 5, distance: 2.6, polar: 0.8, azimuth: 0.5 }, 0));
+  await page.waitForTimeout(500);
+  const picture = `data:image/png;base64,${(await page.screenshot({ animations: 'disabled' })).toString('base64')}`;
+  const darkest = await page.evaluate(async (source) => {
+    const image = Object.assign(new Image(), { src: source });
+    await image.decode();
+    const context = Object.assign(document.createElement('canvas'), { width: image.width, height: image.height }).getContext('2d')!;
+    context.drawImage(image, 0, 0);
+    const { camera } = window.__juragan.stage;
+    // Where the rim of the green tile next to the corner meets its face, on the side towards the reader: the greenest of each pixel.
+    return Array.from({ length: 120 }, (_, i) => {
+      const p = camera.position.clone().set(-4.75 + i * 0.004, 0.07, 3.934).project(camera);
+      const { data } = context.getImageData(Math.round(((p.x + 1) / 2) * image.width), Math.round(((1 - p.y) / 2) * image.height) - 3, 1, 7);
+      return Math.min(...Array.from({ length: 7 }, (_, k) => data[k * 4 + 1]!));
+    });
+  }, picture);
+  expect(Math.max(...darkest)).toBeGreaterThan(50); // it does look at the green tile
+  expect(darkest.filter((green) => green < 35)).toEqual([]);
+});
+
 const BUDGETS = {
   tinggi: { calls: 150, triangles: 250_000, pixelRatio: 2, textureMB: 96 },
   sedang: { calls: 120, triangles: 160_000, pixelRatio: 1.5, textureMB: 64 },

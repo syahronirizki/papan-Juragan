@@ -150,7 +150,8 @@ float within(vec2 cell) {
         'lights_physical_fragment',
         `float shine = vSurface.z > 0.5 ? mix(0.45, 0.06, inked) : 1.0;
 #ifdef USE_CLEARCOAT
-  material.clearcoat *= shine;
+  // Seen edge-on, clearcoat is a mirror, and at night a black one: along the rim that was a row of black dots.
+  material.clearcoat *= shine * smoothstep(0.0, 0.3, dot(clearcoatNormal, normalize(vViewPosition)));
 #endif
   material.specularColor *= shine;
   material.specularColorBlended *= shine; // the same again for direct light`,
