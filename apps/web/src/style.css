@@ -887,8 +887,9 @@ input[type='checkbox'],
     border-radius: 0 0.5rem 0.5rem 0;
   }
 
+  /* Under the round and the buttons. */
   .messages {
-    top: var(--top);
+    top: calc(var(--top) + 3.25rem);
   }
 
   .now,
@@ -912,9 +913,13 @@ input[type='checkbox'],
     gap: 0.5rem;
   }
 
+  /* Between the players and what to do now. */
   .messages {
     z-index: 1;
-    width: min(18rem, 100% - 26rem);
+    left: calc(var(--left) + 11rem);
+    right: calc(var(--right) + 17.75rem);
+    width: auto;
+    translate: none;
   }
 
   .now,
@@ -950,6 +955,11 @@ input[type='checkbox'],
     align-items: stretch;
     gap: 0;
     padding: 0.5rem 0.75rem 0;
+  }
+
+  /* A notice needs the same place, and is more urgent. */
+  .hud:has(.trouble, .notice:not(:empty)) .hint {
+    display: none;
   }
 }
 

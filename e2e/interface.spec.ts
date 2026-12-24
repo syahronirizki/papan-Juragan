@@ -368,6 +368,24 @@ for (const [width, height] of [[360, 640], [640, 360], [360, 800], [800, 360], [
     }
   });
 
+for (const [width, height] of [[640, 360], [800, 360], [1000, 560], [1366, 768]] as const)
+  test(`AC-6.8 a notice covers nothing else at ${width}×${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await enter(page, snapshotOf(BUY));
+    await settled(page);
+    await say(page, { t: 'error', id: null, code: 'illegalMove' });
+    await expect(page.locator('.notice')).not.toBeEmpty();
+    const covered = await page.evaluate(() => {
+      const notice = document.querySelector('.notice')!.getBoundingClientRect();
+      const others = [...document.querySelectorAll('.round, .tool, .hint, .players .plate, .now')].filter((panel) => panel.checkVisibility({ visibilityProperty: true }));
+      return others.filter((panel) => {
+        const { left, right, top, bottom } = panel.getBoundingClientRect();
+        return left < notice.right && right > notice.left && top < notice.bottom && bottom > notice.top;
+      }).map(({ className }) => className);
+    });
+    expect(covered).toEqual([]);
+  });
+
 test('AC-6.8 the board makes room again when the window gets wider or narrower', async ({ page }) => {
   await enter(page, snapshotOf(OTHERS));
   const middle = async () => {
