@@ -51,6 +51,7 @@ const LOOSE = 0x0008_ffff;
 /** The floor is only there for crates. The controller now and then stumbles over a flat one. */
 const ALL_BUT_FLOOR = 0xffff_fffd;
 const LONGEST = 0.1;
+const UPRIGHT = { x: 0, y: 0, z: 0, w: 1 };
 /** What looks up more than this is something to stand on, not to run into. */
 const FLAT = 0.7;
 /** How far a token is moved out of the way in one step. */
@@ -99,8 +100,18 @@ function copy(from: Box, to: Box): void {
   for (let i = 0; i < 4; i++) to.turn[i] = from.turn[i]!;
 }
 
+function set(to: Shown, x: number, y: number, z: number): Shown {
+  to.x = x;
+  to.y = y;
+  to.z = z;
+  return to;
+}
+
+/** 1 when two things are turned the same way. */
+const alike = (a: Box, b: Box): number => a.turn[0] * b.turn[0] + a.turn[1] * b.turn[1] + a.turn[2] * b.turn[2] + a.turn[3] * b.turn[3];
+
 const differs = (a: Box, b: Box, much: number): boolean =>
-  Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) > much || 1 - Math.abs(a.turn.reduce((sum, part, i) => sum + part * b.turn[i]!, 0)) > much / 20;
+  Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) > much || 1 - Math.abs(alike(a, b)) > much / 20;
 
 export class Square {
   /** Our token, as it is to be drawn: between two steps of the simulation. */
@@ -124,6 +135,12 @@ export class Square {
   readonly #speed: Shown = { x: 0, y: 0, z: 0 };
   readonly #way: Shown = { x: 0, y: 0, z: 0 };
   readonly #out: Shown = { x: 0, y: 0, z: 0 };
+  readonly #moved: Shown = { x: 0, y: 0, z: 0 };
+  // For a moment only, so that no step makes new objects.
+  readonly #spot: Shown = { x: 0, y: 0, z: 0 };
+  readonly #swing = { x: 0, y: 0, z: 0, w: 1 };
+  readonly #hit: RAPIER.CharacterCollision;
+  readonly #contact: RAPIER.ShapeContact;
   /** What our token is in right now, because it was moved there. The controller cannot find a way out of anything. */
   readonly #inside: number[] = [];
   readonly #isOutside = (collider: RAPIER.Collider): boolean => !this.#inside.includes(collider.handle);
@@ -172,6 +189,9 @@ export class Square {
     this.#control.setMaxSlopeClimbAngle((40 * Math.PI) / 180);
     this.#control.setMinSlopeSlideAngle((40 * Math.PI) / 180);
     this.#eye = new rapier.Ball(0.25);
+    this.#hit = new rapier.CharacterCollision();
+    const none = () => ({ x: 0, y: 0, z: 0 });
+    this.#contact = new rapier.ShapeContact(0, none(), none(), none(), none());
     this.put(at);
     world.step(); // so that the first question about what is where gets an answer
   }
@@ -192,7 +212,7 @@ export class Square {
       this.#others.delete(seat);
       return;
     }
-    if (known) return void Object.assign(known.at, { x: at.x, y: at.y, z: at.z });
+    if (known) return void set(known.at, at.x, at.y, at.z);
     // Heavy, but with a weight: something that cannot be stopped would press a crate into the fence.
     const body = this.#world.createRigidBody(this.#rapier.RigidBodyDesc.dynamic().setTranslation(at.x, at.y + HALF_HEIGHT, at.z).lockRotations().setGravityScale(0).setCanSleep(false));
     this.#world.createCollider(this.#token().setDensity(6).setCollisionGroups(OTHER), body);
@@ -240,9 +260,9 @@ export class Square {
   roomFor(x: number, y: number, z: number, distance: number): number {
     const length = Math.hypot(x, y, z);
     const hit = this.#world.castShape(
-      { x: this.me.x, y: this.me.y + 0.9, z: this.me.z },
-      { x: 0, y: 0, z: 0, w: 1 },
-      { x: x / length, y: y / length, z: z / length },
+      set(this.#spot, this.me.x, this.me.y + 0.9, this.me.z),
+      UPRIGHT,
+      set(this.#way, x / length, y / length, z / length),
       this.#eye,
       0,
       distance,
@@ -257,8 +277,9 @@ export class Square {
     this.#world.free();
   }
 
+  /** Smooth, or a jump would pull along the crate beside it. */
   #token(): RAPIER.ColliderDesc {
-    return this.#rapier.ColliderDesc.capsule(HALF_HEIGHT - RADIUS, RADIUS).setFriction(0).setFrictionCombineRule(this.#rapier.CoefficientCombineRule.Min); // or a jump would pull a crate along
+    return this.#rapier.ColliderDesc.capsule(HALF_HEIGHT - RADIUS, RADIUS).setFriction(0).setFrictionCombineRule(this.#rapier.CoefficientCombineRule.Min);
   }
 
   #step(wish: Wish): void {
@@ -270,13 +291,13 @@ export class Square {
 
   #moveOthers(): void {
     for (const { body, at } of this.#others.values()) {
-      const { x, y, z } = body.translation();
-      const way = { x: at.x - x, y: at.y + HALF_HEIGHT - y, z: at.z - z };
+      const is = body.translation(this.#spot);
+      const way = set(this.#way, at.x - is.x, at.y + HALF_HEIGHT - is.y, at.z - is.z);
       const far = Math.hypot(way.x, way.y, way.z);
       // What is far away does not sweep the square on its way.
-      if (far > 1) body.setTranslation({ x: at.x, y: at.y + HALF_HEIGHT, z: at.z }, true);
+      if (far > 1) body.setTranslation(set(this.#spot, at.x, at.y + HALF_HEIGHT, at.z), true);
       const speed = far > 1 ? 0 : Math.min(1 / STEP, (PLAZA.speed * 2) / far);
-      body.setLinvel({ x: way.x * speed, y: way.y * speed, z: way.z * speed }, true);
+      body.setLinvel(set(way, way.x * speed, way.y * speed, way.z * speed), true);
     }
   }
 
@@ -310,14 +331,13 @@ export class Square {
     if (stands) this.#control.enableSnapToGround(STICK);
     else this.#control.disableSnapToGround();
     this.#control.computeColliderMovement(this.#collider, way, undefined, ALL_BUT_FLOOR, this.#inside.length > 0 ? this.#isOutside : undefined);
-    const moved = this.#control.computedMovement();
+    const moved = this.#control.computedMovement(this.#moved);
     for (let i = 0; i < this.#control.numComputedCollisions(); i++) {
-      const hit = this.#control.computedCollision(i);
-      const handle = hit?.collider?.parent()?.handle;
-      if (hit) this.#bump(wish, hit.normal1.x, hit.normal1.y, hit.normal1.z, this.#crates.find(({ body }) => body.handle === handle));
+      const hit = this.#control.computedCollision(i, this.#hit);
+      if (hit) this.#bump(wish, hit.normal1.x, hit.normal1.y, hit.normal1.z, this.#crateOf(hit.collider));
     }
 
-    Object.assign(this.#before, now);
+    set(this.#before, now.x, now.y, now.z);
     now.x += moved.x;
     now.y += moved.y;
     now.z += moved.z;
@@ -328,7 +348,12 @@ export class Square {
     }
     if (this.grounded) speed.y = 0;
     this.#loose = this.grounded ? 0 : this.#loose + STEP;
-    this.#body.setNextKinematicTranslation({ x: now.x, y: now.y + HALF_HEIGHT + SKIN, z: now.z });
+    this.#body.setNextKinematicTranslation(set(this.#spot, now.x, now.y + HALF_HEIGHT + SKIN, now.z));
+  }
+
+  #crateOf(collider: RAPIER.Collider | null): OwnCrate | undefined {
+    for (const crate of this.#crates) if (crate.body.collider(0).handle === collider?.handle) return crate;
+    return undefined;
   }
 
   /** Out of the way of tokens and crates that others move into ours. The controller only knows our own steps. */
@@ -338,12 +363,12 @@ export class Square {
     out.x = out.y = out.z = 0;
     this.#inside.length = 0;
     for (const { body } of this.#others.values()) {
-      const at = body.translation();
-      const [dx, dz] = [x - at.x, z - at.z];
-      const apart = Math.hypot(dx, dz);
+      const at = body.translation(this.#spot);
+      const apart = Math.hypot(x - at.x, z - at.z);
       const into = RADIUS * 2 - apart;
       if (into <= 0 || Math.abs(y + HALF_HEIGHT - at.y) > HALF_HEIGHT * 1.6) continue;
-      const [outX, outZ] = apart > 0.001 ? [dx / apart, dz / apart] : [1, 0];
+      const outX = apart > 0.001 ? (x - at.x) / apart : 1;
+      const outZ = apart > 0.001 ? (z - at.z) / apart : 0;
       out.x += outX * into;
       out.z += outZ * into;
       this.#inside.push(body.collider(0).handle);
@@ -351,7 +376,7 @@ export class Square {
     }
     for (const crate of this.#crates) {
       if (Math.hypot(crate.now.x - x, crate.now.z - z) > 1.4 || Math.abs(crate.now.y - y - HALF_HEIGHT) > 1.4) continue;
-      const contact = this.#collider.contactCollider(crate.body.collider(0), 0);
+      const contact = this.#collider.contactCollider(crate.body.collider(0), 0, this.#contact);
       if (!contact || contact.distance >= 0) continue;
       const { x: outX, y: outY, z: outZ } = contact.normal2;
       out.x -= outX * contact.distance;
@@ -373,15 +398,16 @@ export class Square {
     if (outY < -FLAT) speed.y = Math.min(speed.y, 0);
     if (Math.abs(outY) > FLAT) return;
     const flat = Math.hypot(outX, outZ);
-    const [x, z] = [-outX / flat, -outZ / flat];
+    const x = -outX / flat;
+    const z = -outZ / flat;
     let strength = 0;
     if (crate && crate.theirs <= 0) {
       strength = Math.max(Math.min((wish.x * x + wish.z * z) * PLAZA.speed, PUSH), 0);
       if (strength > 0) {
         this.#take(crate);
-        const goes = crate.body.linvel();
+        const goes = crate.body.linvel(this.#spot);
         const missing = strength - (goes.x * x + goes.z * z);
-        if (missing > 0) crate.body.setLinvel({ x: goes.x + x * missing, y: goes.y, z: goes.z + z * missing }, true);
+        if (missing > 0) crate.body.setLinvel(set(goes, goes.x + x * missing, goes.y, goes.z + z * missing), true);
       }
     }
     const lost = speed.x * x + speed.z * z - strength;
@@ -411,9 +437,8 @@ export class Square {
       copy(now, before);
       crate.theirs -= STEP;
       if (crate.mine > 0) {
-        const { x, y, z } = body.translation();
-        const turn = body.rotation();
-        Object.assign(now, { x, y, z });
+        body.translation(now);
+        const turn = body.rotation(this.#swing);
         now.turn[0] = turn.x;
         now.turn[1] = turn.y;
         now.turn[2] = turn.z;
@@ -422,9 +447,13 @@ export class Square {
         if (crate.mine <= 0) this.#letGo(crate);
       } else if (said && crate.left > 0) {
         blend(before, said, 1 / crate.left--, now);
-        const [x, y, z, w] = now.turn;
+        const swing = this.#swing;
+        swing.x = now.turn[0];
+        swing.y = now.turn[1];
+        swing.z = now.turn[2];
+        swing.w = now.turn[3];
         body.setNextKinematicTranslation(now);
-        body.setNextKinematicRotation({ x, y, z, w });
+        body.setNextKinematicRotation(swing);
       }
     }
   }
@@ -435,7 +464,7 @@ function blend(from: Box, to: Box, mix: number, out: Box): void {
   out.x = from.x + (to.x - from.x) * mix;
   out.y = from.y + (to.y - from.y) * mix;
   out.z = from.z + (to.z - from.z) * mix;
-  const same = from.turn[0] * to.turn[0] + from.turn[1] * to.turn[1] + from.turn[2] * to.turn[2] + from.turn[3] * to.turn[3] < 0 ? -1 : 1;
+  const same = alike(from, to) < 0 ? -1 : 1;
   let length = 0;
   for (let i = 0; i < 4; i++) {
     out.turn[i] = from.turn[i]! + (to.turn[i]! * same - from.turn[i]!) * mix;

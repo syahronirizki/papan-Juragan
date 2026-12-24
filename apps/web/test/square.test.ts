@@ -173,7 +173,7 @@ describe('AC-3.4 nothing passes through what is solid', () => {
     for (const hz of DISPLAYS) {
       const square = new Square(RAPIER, at(x * 11, z * 11));
       // Backwards for a moment every second, to hit it at full speed, and jumping half of the time.
-      pass(square, 60 / DISPLAYS.length, hz, (time) => (time % 1 < 0.3 ? wish(-x, -z) : wish(x, z, time % 2 > 1.4)), () => sound(square));
+      pass(square, 60, hz, (time) => (time % 1 < 0.3 ? wish(-x, -z) : wish(x, z, time % 2 > 1.4)), () => sound(square));
       square.dispose();
     }
   });
