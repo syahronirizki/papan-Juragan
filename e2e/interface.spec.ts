@@ -258,7 +258,7 @@ test('AC-6.4 with others the menu says that the time runs, and only the host can
     await expect(page.locator('[data-move]')).toHaveCount(0);
   }
   await expect(budi.getByRole('button', { name: 'Lanjutkan' })).toHaveCount(0);
-  await ani.locator('.main').click();
+  await ani.getByRole('button', { name: 'Lanjutkan' }).click();
   for (const page of [ani, budi]) await expect.poll(() => phase(page)).toBe('playing');
   await ani.keyboard.press('Escape');
   await expect(button(ani, 'Jeda untuk semua (1 kali lagi)')).toBeVisible();
