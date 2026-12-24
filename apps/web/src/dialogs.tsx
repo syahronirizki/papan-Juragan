@@ -1,0 +1,234 @@
+// Decisions that need more than one button. Each shows what it leads to before it is confirmed, and closes by itself when
+// the match has moved on.
+import { legalActions, rentFor, RULES, TILES } from '@juragan/engine';
+import type { Goods, Option, PublicState, Seat, Trade } from '@juragan/engine';
+import { signal } from '@preact/signals';
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { PLAYER_COLORS, tileColor } from './colors';
+import { closeDeed, costOf, doText, tradeResult } from './hud';
+import { money, t, type TextKey } from './i18n';
+import { Amount, BackButton, Main, nameOf, Picture, seatInfo, Sheet, tileName } from './parts';
+import { after, mayOffer } from './preview';
+import { act, playing, room, selected, unanswered } from './room';
+import { close, open } from './screen';
+
+type TileOption = Extract<Option, { tile: number }>;
+export type PropertyKind = TileOption['type'];
+
+const KINDS: PropertyKind[] = ['fly', 'freeBuild', 'build', 'sell', 'mortgage', 'redeem'];
+/** These are over after one; of the others people often need several. */
+const ONCE = new Set<PropertyKind>(['fly', 'freeBuild', 'build']);
+
+/** What the dialog starts with. */
+const start = signal<{ kind: PropertyKind; tile: number | null }>({ kind: 'build', tile: null });
+
+export function startProperty(kind: PropertyKind, tile = selected.peek()): void {
+  start.value = { kind, tile };
+  open('property');
+}
+
+/** Closes when the decision it belongs to is over: the time ran out, or it was answered. */
+function useMoment(state: PublicState, possible: boolean): void {
+  const moment = `${state.turn} ${state.step.type}`;
+  const first = useRef(moment);
+  const over = moment !== first.current || !possible;
+  useLayoutEffect(() => void (over && close()), [over]);
+}
+
+const isBusy = (): boolean => playing.value || unanswered.value !== null || room.value!.phase !== 'playing';
+
+/** How far a city is built, and what comes on top or goes away. */
+function Steps({ level, next }: { level: number; next: number }) {
+  return (
+    <span class="steps">
+      {Array.from({ length: RULES.maxLevel }, (_, i) => (
+        <i key={i} class={i < Math.min(level, next) ? 'has' : i < level ? 'less' : i < next ? 'more' : ''} />
+      ))}
+    </span>
+  );
+}
+
+/** Where a flight leads, in words. */
+function flight(state: PublicState, me: Seat, tile: number): string[] {
+  const info = TILES[tile]!;
+  const { owner, mortgaged } = state.tiles[tile]!;
+  const lines: string[] = [];
+  if ('price' in info && owner === null) lines.push(t('flyBuy', { cost: money(info.price) }));
+  else if (owner === me) lines.push(t('flyOwn'));
+  else if (owner !== null) lines.push(mortgaged ? t('isMortgaged') : t('flyRent', { name: nameOf(state, owner), cost: money(rentFor(state, tile)) }));
+  if (info.type === 'tax') lines.push(t('tax', { cost: money(info.amount) }));
+  if (info.type === 'card') lines.push(t('cardTile'));
+  if (info.type === 'corner' && info.kind === 'market') lines.push(t('pot', { cost: money(state.pot) }));
+  if (info.type === 'corner' && info.kind === 'jam') lines.push(t('jamTile'));
+  if (tile <= state.players[me]!.position) lines.push(t('flySalary', { cost: money(RULES.salary) }));
+  return lines;
+}
+
+export function PropertySheet({ state, me }: { state: PublicState; me: Seat }) {
+  const options = legalActions(state, me).filter((option): option is TileOption => 'tile' in option);
+  const kinds = KINDS.filter((kind) => options.some(({ type }) => type === kind));
+  const [wanted, want] = useState(start.peek().kind);
+  const [picked, pick] = useState(start.peek().tile);
+  useMoment(state, kinds.length > 0);
+  const kind = kinds.includes(wanted) ? wanted : kinds[0];
+  if (!kind) return null;
+  const tiles = options.flatMap(({ type, tile }) => (type === kind ? [tile] : []));
+  const tile = picked !== null && tiles.includes(picked) ? picked : tiles[0]!;
+  const next = kind === 'fly' ? null : after(state, me, { type: kind, tile });
+  const [was, will] = [state.tiles[tile]!, next?.tiles[tile]];
+  const [before, then] = [rentFor(state, tile), next ? rentFor(next, tile) : 0];
+  const confirm = (event: SubmitEvent) => {
+    event.preventDefault();
+    if (isBusy()) return;
+    act({ type: kind, tile });
+    if (!ONCE.has(kind)) return;
+    close();
+    if (selected.value !== null) closeDeed();
+  };
+  return (
+    <Sheet title={t(kind)} name="property" timed>
+      <form onSubmit={confirm}>
+        {kinds.length > 1 && (
+          <fieldset class="tabs">
+            <legend class="spoken">{t('what')}</legend>
+            {kinds.map((one) => (
+              <label key={one}>
+                <input type="radio" name="kind" value={one} checked={one === kind} onChange={() => want(one)} />
+                {t(one)}
+              </label>
+            ))}
+          </fieldset>
+        )}
+        <div class="choices" role="radiogroup" aria-label={t(kind)}>
+          {tiles.map((one) => {
+            const { level } = state.tiles[one]!;
+            const cost = costOf(kind, one);
+            return (
+              <label key={one} class="choice" style={{ '--region': tileColor(one) }}>
+                <input type="radio" name="tile" value={one} checked={one === tile} onChange={() => pick(one)} />
+                <span>
+                  <b>{tileName(one)}</b>
+                  {TILES[one]!.type === 'city' && kind !== 'fly' && <Steps level={level} next={one !== tile ? level : (will?.level ?? level)} />}
+                </span>
+                {cost > 0 && <small>{money(cost)}</small>}
+              </label>
+            );
+          })}
+        </div>
+        <div class="result" aria-live="polite">
+          {kind === 'fly' ? (
+            <p>{flight(state, me, tile).join(' ')}</p>
+          ) : (
+            <>
+              <p>
+                {will && will.level !== was.level && `${t('levelChange', { from: t(`level${was.level}` as TextKey), to: t(`level${will.level}` as TextKey) })} `}
+                {next && t('cashLeft', { cost: money(next.players[me]!.cash) })}
+              </p>
+              <p class="change">
+                {t('rentFromTo', { tile: tileName(tile) })} <b>{money(before)}</b> {t('becomes')} <b class={then < before ? 'loss' : 'gain'}>{money(then)}</b>
+              </p>
+            </>
+          )}
+        </div>
+        <div class="buttons">
+          <BackButton />
+          <Main move={kind} busy={isBusy()} timed>
+            {doText(kind, tile)}
+          </Main>
+        </div>
+      </form>
+    </Sheet>
+  );
+}
+
+// ---------------------------------------------------------------- Trade
+
+const NONE: Goods = { cash: 0, tiles: [], passes: 0 };
+
+function Side({ side, have, goods, seat, onChange }: { side: 'give' | 'get'; have: Goods; goods: Goods; seat: Seat; onChange(goods: Goods): void }) {
+  const [typed, type] = useState('0');
+  const cash = (value: string) => {
+    type(value);
+    onChange({ ...goods, cash: Number(value) });
+  };
+  return (
+    <fieldset class="side" style={{ '--color': PLAYER_COLORS[seat] }}>
+      <legend>{t(side)}</legend>
+      {have.tiles.length === 0 && <p>{t('noTiles')}</p>}
+      {have.tiles.map((tile) => (
+        <label key={tile} class="pick" style={{ '--region': tileColor(tile) }}>
+          <input
+            type="checkbox"
+            name={`${side}-tiles`}
+            value={tile}
+            checked={goods.tiles.includes(tile)}
+            onChange={({ currentTarget: { checked } }) => onChange({ ...goods, tiles: checked ? [...goods.tiles, tile] : goods.tiles.filter((one) => one !== tile) })}
+          />
+          {tileName(tile)}
+        </label>
+      ))}
+      {have.passes > 0 && (
+        <Amount id={`${side}-passes`} label={t('passes')} value={String(goods.passes)} min={0} max={have.passes} step={1} onChange={(value) => onChange({ ...goods, passes: Number(value) })} />
+      )}
+      <Amount id={`${side}-cash`} label={t('cash')} value={typed} min={0} max={have.cash} step={10} onChange={cash} />
+    </fieldset>
+  );
+}
+
+export function TradeSheet({ state, me }: { state: PublicState; me: Seat }) {
+  const option = legalActions(state, me).find(({ type }) => type === 'offerTrade') as Extract<Option, { type: 'offerTrade' }> | undefined;
+  const [to, choose] = useState<Seat | null>(null);
+  const [give, setGive] = useState(NONE);
+  const [get, setGet] = useState(NONE);
+  useMoment(state, option !== undefined && option.partners.length > 0);
+  const partner = option?.partners.find(({ seat }) => seat === to) ?? option?.partners[0];
+  if (!option || !partner) return null;
+  const trade: Trade = { from: me, to: partner.seat, give, get };
+  const possible = mayOffer(state, trade);
+  const name = nameOf(state, partner.seat);
+  const confirm = (event: SubmitEvent) => {
+    event.preventDefault();
+    if (isBusy() || !possible) return;
+    act({ type: 'offerTrade', to: partner.seat, give, get });
+    close();
+  };
+  return (
+    <Sheet title={t('trade')} name="trade" timed>
+      <form onSubmit={confirm}>
+        <fieldset class="tabs partners">
+          <legend>{t('tradeWith')}</legend>
+          {option.partners.map(({ seat }) => (
+            <label key={seat} style={{ '--color': PLAYER_COLORS[seat] }}>
+              <input
+                type="radio"
+                name="partner"
+                value={seat}
+                checked={seat === partner.seat}
+                onChange={() => {
+                  choose(seat);
+                  setGet(NONE);
+                }}
+              />
+              <Picture piece={seatInfo(state, seat).piece} />
+              {nameOf(state, seat)}
+            </label>
+          ))}
+        </fieldset>
+        <div class="sides">
+          <Side side="give" have={option.have} goods={give} seat={me} onChange={setGive} />
+          <Side key={partner.seat} side="get" have={partner} goods={get} seat={partner.seat} onChange={setGet} />
+        </div>
+        <div class="result" aria-live="polite" data-testid="trade-result">
+          <p>{possible ? tradeResult(state, trade, me).join(' ') : t('tradeEmpty')}</p>
+        </div>
+        <div class="buttons">
+          <BackButton />
+          <Main move="offerTrade" busy={isBusy() || !possible} timed>
+            {t('offerTrade', { name })}
+          </Main>
+        </div>
+      </form>
+    </Sheet>
+  );
+}
+

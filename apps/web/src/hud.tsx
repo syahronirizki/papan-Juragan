@@ -1,0 +1,469 @@
+// Everything around the board during a match: who plays, what to do now, and the deed of a tile.
+// What is offered comes from legalActions, so nothing here knows the rules.
+import { buildingSale, CARDS, legalActions, mortgageValue, redeemCost, REGIONS, rentFor, RULES, TILES, waitingFor } from '@juragan/engine';
+import type { Goods, Move, Option, PublicState, Seat, Trade } from '@juragan/engine';
+import { Fragment, type ComponentChildren } from 'preact';
+import { useEffect, useState } from 'preact/hooks';
+import { PLAYER_COLORS, tileColor } from './colors';
+import { startProperty, type PropertyKind } from './dialogs';
+import { language, money, t, type TextKey } from './i18n';
+import { sentence } from './news';
+import { usePanel } from './panels';
+import { Amount, Band, Countdown, Key, Main, myself, nameOf, Notice, Picture, seatInfo, tileName } from './parts';
+import { after, afterTrade, gains } from './preview';
+import { act, alone, lastCard, lastRoll, log, mySeat, playing, room, selected, send, unanswered } from './room';
+import { open } from './screen';
+import { change, settings, type Action } from './settings';
+import { lookAround, lookBack, Trouble } from './table';
+
+// ---------------------------------------------------------------- The three tools
+
+const Icon = ({ path }: { path: string }) => (
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d={path} />
+  </svg>
+);
+
+const mayFill = globalThis.document?.fullscreenEnabled === true;
+function fill(): void {
+  const done = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+  done.catch(() => undefined); // the browser said no, so everything stays as it is
+}
+
+const TOOLS = [
+  { action: 'map', name: 'wholeBoard', path: 'M4 4h16v16H4zM8.500 4v16M15.500 4v16M4 8.500h16M4 15.500h16', run: lookAround, shown: true },
+  { action: 'full', name: 'fullscreen', path: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5', run: fill, shown: mayFill },
+  { action: 'menu', name: 'menu', path: 'M4 7h16M4 12h16M4 17h16', run: () => open('pause'), shown: true },
+] as const;
+
+function Top({ state }: { state: PublicState }) {
+  const panel = usePanel<HTMLElement>();
+  const roll = lastRoll.value;
+  return (
+    <header class="top" ref={panel}>
+      <div class="round">
+        <p>{t('round', { round: state.round, cap: state.cap })}</p>
+        <p class={roll ? '' : 'spoken'}>
+          {roll && `${t('dice')} `}
+          <b data-testid="dice">{roll && `${roll[0]} + ${roll[1]}`}</b>
+        </p>
+      </div>
+      {TOOLS.map(
+        ({ action, name, path, run, shown }) =>
+          shown && (
+            <button key={action} type="button" class="tool" data-key={action} title={t(name)} onClick={run}>
+              <Icon path={path} />
+              <span class="spoken">{t(name)}</span>
+              <Key action={action} />
+            </button>
+          ),
+      )}
+    </header>
+  );
+}
+
+// ---------------------------------------------------------------- Players
+
+function Players({ state }: { state: PublicState }) {
+  const panel = usePanel<HTMLUListElement>();
+  const active = state.step.type === 'over' ? -1 : state.turn;
+  return (
+    <ul class="players" ref={panel} aria-label={t('seats')}>
+      {state.players.map(({ id, cash, out, jam }, seat) => {
+        const { name, piece, bot, connected, standIn } = seatInfo(state, seat);
+        const note = out !== null ? t('bankrupt') : standIn ? t('standIn') : !bot && !connected ? t('away') : jam > 0 ? t('stuck') : bot ? t('bot') : null;
+        return (
+          <li key={id} class={`plate player ${seat === active ? 'turn' : ''} ${out === null ? '' : 'out'}`} style={{ '--rim': PLAYER_COLORS[seat] }} aria-current={seat === active ? 'true' : undefined}>
+            <Picture piece={piece} />
+            <div>
+              <p class="name">{name}</p>
+              <p class="cash">{money(cash)}</p>
+              {note && <p class="note">{note}</p>}
+            </div>
+            {seat === active && <span class="tag">{t('turnTag')}</span>}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+// ---------------------------------------------------------------- What to do now
+
+const goodsText = ({ cash, tiles, passes }: Goods): string =>
+  [cash > 0 && money(cash), ...tiles.map(tileName), passes > 0 && t('passCount', { n: passes })].filter(Boolean).join(', ') || t('nothing');
+
+/** What a trade changes for both, in short sentences. */
+export function tradeResult(state: PublicState, trade: Trade, me: Seat): string[] {
+  const next = afterTrade(state, trade);
+  if (!next) return [];
+  const mine = gains(state, next, me);
+  const other = me === trade.from ? trade.to : trade.from;
+  const theirs = gains(state, next, other);
+  const name = nameOf(state, other);
+  const region = (id: string) => REGIONS[id]!.name;
+  return [
+    t('afterwards', { cost: money(next.players[me]!.cash) }),
+    ...mine.complete.map((id) => t('youComplete', { region: region(id) })),
+    ...mine.buildable.map((id) => t('youBuild', { region: region(id) })),
+    ...theirs.complete.map((id) => t('theyComplete', { name, region: region(id) })),
+    ...theirs.buildable.map((id) => t('theyBuild', { name, region: region(id) })),
+  ];
+}
+
+/** What owning this tile would mean, when it is bought for this price. */
+function buyResult(state: PublicState, me: Seat, tile: number): string[] {
+  const next = after(state, me, { type: 'buy' });
+  if (!next) return [];
+  const { complete, buildable } = gains(state, next, me);
+  const rent = money(rentFor(next, tile));
+  return [
+    t(TILES[tile]!.type === 'transport' ? 'transportHere' : 'rentHere', { cost: rent }),
+    ...complete.map((id) => t('completes', { region: REGIONS[id]!.name })),
+    ...buildable.map((id) => t('canBuild', { region: REGIONS[id]!.name })),
+    t('cashLeft', { cost: money(next.players[me]!.cash) }),
+  ];
+}
+
+/** The last things that happened, without what the panel says in another way. */
+function latest(state: PublicState): string[] {
+  const reader = { me: myself(state), name: (seat: Seat) => nameOf(state, seat) };
+  return log.value
+    .filter(({ event }) => event.type !== 'turnStarted' && event.type !== 'cardDrawn')
+    .slice(-2)
+    .flatMap(({ event }) => sentence(event, reader) ?? []);
+}
+
+interface Now {
+  title: string;
+  lines: string[];
+  /** The tile this is about. */
+  tile?: number;
+}
+
+function describe(state: PublicState, me: Seat): Now {
+  const { step } = state;
+  const mine = waitingFor(state).includes(me);
+  const player = state.players[me];
+  const name = (seat: Seat) => (seat === me ? t('You') : nameOf(state, seat));
+  switch (step.type) {
+    case 'buy': {
+      const tile = TILES[step.tile]!;
+      const price = 'price' in tile ? tile.price : 0;
+      if (!mine) return { title: t('turn', { name: name(state.turn) }), lines: latest(state) };
+      const result = buyResult(state, me, step.tile);
+      return { title: tile.name, tile: step.tile, lines: result.length ? result : [t('tooExpensive', { cost: money(price), cash: money(player!.cash) })] };
+    }
+    case 'auction': {
+      const tile = TILES[step.tile]!;
+      const { bidder, bid, active } = step;
+      const lines = [bidder === null ? t('noBid') : bidder === me ? t('youLead', { cost: money(bid) }) : t('highBid', { cost: money(bid), name: name(bidder) })];
+      if (me >= 0 && player!.out === null && !active.includes(me)) lines.push(t('youLeft'));
+      if ('price' in tile) lines.push(t('boardPrice', { cost: money(tile.price) }));
+      return { title: t('auction', { tile: tile.name }), tile: step.tile, lines };
+    }
+    case 'trade': {
+      const { trade } = step;
+      const { from, to, give, get } = trade;
+      const title = to === me ? t('tradeFrom', { name: name(from) }) : from === me ? t('tradeWaiting', { name: name(to) }) : t('tradeBetween', { from: name(from), to: name(to) });
+      const gives = (seat: number, what: typeof give) => `${t(seat === me ? 'youGive' : 'gives', { name: name(seat), goods: goodsText(what) })}.`;
+      const goods = [gives(from, give), gives(to, get)];
+      return { title, lines: to === me ? [...goods, ...tradeResult(state, trade, me)] : goods };
+    }
+    case 'debt': {
+      const { seat, amount } = state.debts[0]!;
+      const cost = money(amount);
+      if (seat !== me) return { title: t('turn', { name: name(state.turn) }), lines: [t('debtOther', { name: name(seat), cost })] };
+      return { title: t('debtTitle', { cost }), lines: [t('debtText', { short: money(amount - player!.cash) })] };
+    }
+    default: {
+      if (player && player.out !== null) return { title: t('turn', { name: name(state.turn) }), lines: [t('outOfGame'), ...latest(state).slice(-1)] };
+      if (!mine) return { title: t('turn', { name: name(state.turn) }), lines: latest(state) };
+      if (step.type === 'airport') return { title: tileName(player!.position), lines: [t('airportText'), t('cashLeft', { cost: money(player!.cash - RULES.flightCost) })] };
+      if (step.type === 'freeBuild') return { title: t('freeBuildTitle'), lines: [t('freeBuildText')] };
+      if (step.type === 'roll' && player!.jam > 0) return { title: t('jamTitle'), lines: [t(player!.jam > 1 ? 'jammed2' : 'jammed1', { cost: money(RULES.jamFee) })] };
+      if (step.type === 'roll' && player!.flight) return { title: t('flightTitle'), lines: [t('flightText')] };
+      return { title: t('yourTurn'), lines: [...latest(state), ...(step.type === 'roll' && state.doubles > 0 ? [t('rollAgain')] : [])] };
+    }
+  }
+}
+
+/** A button for something smaller than the next step. */
+function Second({ children, action, move, busy, onPress }: { children: ComponentChildren; action?: Action; move?: string; busy: boolean; onPress: () => void }) {
+  return (
+    <button type="button" class="second" data-key={action} data-move={move} aria-disabled={busy || undefined} onClick={() => !busy && onPress()}>
+      {children}
+      {action && <Key action={action} />}
+    </button>
+  );
+}
+
+/** Others bid in the meantime, so what was typed stays. The browser itself says so when it has become too low. */
+function Bid({ min, max, busy }: { min: number; max: number; busy: boolean }) {
+  const [typed, type] = useState<string | null>(null);
+  const value = typed ?? String(min);
+  const submit = (event: SubmitEvent) => {
+    event.preventDefault();
+    if (busy) return;
+    act({ type: 'bid', amount: Number(value) });
+    type(null);
+  };
+  return (
+    <form class="bid" onSubmit={submit}>
+      <Amount id="bid" label={t('bidLabel')} value={value} min={min} max={max} step={RULES.auctionStep} onChange={type} />
+      <Main move="bid" busy={busy} timed>
+        {t('bid')}
+      </Main>
+    </form>
+  );
+}
+
+type Simple = Exclude<Move['type'], 'bid' | 'offerTrade' | PropertyKind>;
+/** The first of these that is possible is the next step. */
+const STEPS: Simple[] = ['buy', 'bookFlight', 'acceptTrade', 'roll', 'endTurn'];
+const REFUSALS: Simple[] = ['decline', 'pass', 'skipFlight', 'rejectTrade', 'cancelTrade'];
+const MANAGE: PropertyKind[] = ['build', 'sell', 'mortgage', 'redeem'];
+
+function Controls({ state, me, options, busy }: { state: PublicState; me: Seat; options: Option[]; busy: boolean }) {
+  const can = (type: Option['type']) => options.some((option) => option.type === type);
+  const step = state.step;
+  const price = step.type === 'buy' ? TILES[step.tile]! : null;
+  const label = (type: Simple): string => {
+    if (type === 'buy') return t('buy', { cost: money(price && 'price' in price ? price.price : 0) });
+    if (type === 'bookFlight') return t('bookFlight', { cost: money(RULES.flightCost) });
+    if (type === 'payJam') return t('payJam', { cost: money(RULES.jamFee) });
+    return t(type);
+  };
+  const bid = options.find((option) => option.type === 'bid');
+  const mayBid = bid !== undefined && bid.min <= bid.max;
+  const refusal = REFUSALS.find(can);
+  const next = STEPS.find(can);
+  const managed = MANAGE.filter(can);
+  const trading = options.find((option) => option.type === 'offerTrade');
+  const mayTrade = trading !== undefined && trading.partners.length > 0;
+
+  let main: ComponentChildren = null;
+  let instead: ComponentChildren = null;
+  let refusalIsMain = false;
+  if (can('fly')) {
+    main = <Main busy={busy} timed onPress={() => startProperty('fly')}>{t('pickPlace')}</Main>;
+    instead = <Second move="roll" busy={busy} onPress={() => act({ type: 'roll' })}>{t('rollInstead')}</Second>;
+  } else if (can('freeBuild')) {
+    main = <Main busy={busy} timed onPress={() => startProperty('freeBuild')}>{t('pickCity')}</Main>;
+  } else if (can('settleDebt')) {
+    main = <Main busy={busy} timed onPress={() => startProperty(managed[0]!)}>{t('raise')}</Main>;
+    instead = <Second move="settleDebt" busy={busy} onPress={() => act({ type: 'settleDebt' })}>{t('settleDebt')}</Second>;
+  } else if (mayBid) {
+    main = <Bid min={bid.min} max={bid.max} busy={busy} />;
+  } else if (next) {
+    main = <Main move={next} busy={busy} timed onPress={() => act({ type: next })}>{label(next)}</Main>;
+  } else if (refusal && refusal !== 'cancelTrade') {
+    refusalIsMain = true;
+    main = <Main move={refusal} busy={busy} timed onPress={() => act({ type: refusal })}>{label(refusal)}</Main>;
+  }
+  return (
+    <>
+      {main}
+      <div class="tray">
+        {refusal && !refusalIsMain && (
+          <Second action="decline" move={refusal} busy={busy} onPress={() => act({ type: refusal })}>
+            {label(refusal)}
+          </Second>
+        )}
+        {(['payJam', 'usePass'] as const).map((type) => can(type) && (
+          <Second key={type} move={type} busy={busy} onPress={() => act({ type })}>
+            {label(type)}
+          </Second>
+        ))}
+        {instead}
+        {managed.length > 0 && !can('settleDebt') && (
+          <Second action="build" busy={busy} onPress={() => startProperty(managed[0]!)}>
+            {t(managed[0] === 'build' ? 'build' : managed[0] === 'redeem' ? 'redeem' : 'raise')}
+          </Second>
+        )}
+        {mayTrade && (
+          <Second action="trade" busy={busy} onPress={() => open('trade')}>
+            {t('trade')}
+          </Second>
+        )}
+      </div>
+    </>
+  );
+}
+
+// ---------------------------------------------------------------- Hints in the first match
+
+const HINTS: { id: string; text: TextKey; fits(state: PublicState, options: Option[]): boolean }[] = [
+  { id: 'debt', text: 'hintDebt', fits: (_, options) => options.some(({ type }) => type === 'settleDebt') },
+  { id: 'auction', text: 'hintAuction', fits: (_, options) => options.some(({ type }) => type === 'bid') },
+  { id: 'buy', text: 'hintBuy', fits: (_, options) => options.some(({ type }) => type === 'buy') },
+  { id: 'build', text: 'hintBuild', fits: (_, options) => options.some(({ type }) => type === 'build') },
+  { id: 'roll', text: 'hintRoll', fits: (state, options) => state.players.every(({ jam, flight }) => jam === 0 && !flight) && options.some(({ type }) => type === 'roll') },
+];
+
+/** Each one is shown once, at the moment it is about, and is over when that moment is. */
+function Hint({ id, text, hidden }: { id: string; text: TextKey; hidden: boolean }) {
+  const panel = usePanel<HTMLElement>();
+  const understood = () => {
+    const { seen } = settings.peek();
+    if (!seen.includes(id)) change({ seen: [...seen, id] });
+  };
+  useEffect(() => understood, []);
+  return (
+    <aside class="hint" ref={panel} data-testid="hint" hidden={hidden}>
+      <p>{t(text)}</p>
+      <button type="button" onClick={understood}>
+        {t('gotIt')}
+      </button>
+    </aside>
+  );
+}
+
+function Panel({ state, me }: { state: PublicState; me: Seat }) {
+  const panel = usePanel<HTMLElement>();
+  const { phase, host, seats } = room.value!;
+  const paused = phase === 'paused';
+  // Only what everyone can already see on the board may be answered.
+  const busy = playing.value || unanswered.value !== null;
+  const options = me >= 0 ? legalActions(state, me) : [];
+  const { title, lines, tile } = describe(state, me);
+  const card = lastCard.value;
+  const hint = HINTS.find(({ id, fits }) => fits(state, options) && !settings.value.seen.includes(id));
+  const mayResume = host === mySeat.value || alone.value;
+  return (
+    <section class={`plate now ${options.length ? 'mine' : ''}`} ref={panel} data-testid="controls" style={tile === undefined ? {} : { '--rim': tileColor(tile) }} aria-label={title}>
+      {tile !== undefined && <Band tile={tile} />}
+      <div class="head">
+        <h2>{paused ? t('paused') : title}</h2>
+        <Countdown />
+      </div>
+      <div class="say">
+        {card && !paused && (
+          <p class="card" data-testid="card">
+            {CARDS[card]!.text[language.value]}
+          </p>
+        )}
+        <p>{paused ? t('pausedText', { name: seats.find(({ id }) => id === host)?.name ?? '' }) : lines.join(' ')}</p>
+        {hint && <Hint key={hint.id} id={hint.id} text={hint.text} hidden={paused} />}
+      </div>
+      {paused
+        ? mayResume && <Main timed onPress={() => send({ t: 'resume' })}>{t('resume')}</Main>
+        : options.length > 0 && phase === 'playing' && <Controls state={state} me={me} options={options} busy={busy} />}
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------- The deed of a tile
+
+const PLACES: Record<string, TextKey> = { payday: 'salaryTile', jam: 'jamTile', market: 'pot', airport: 'airportTile' };
+
+export function costOf(kind: PropertyKind, tile: number): number {
+  const info = TILES[tile]!;
+  if (info.type === 'city' && kind === 'build') return info.build;
+  if (info.type === 'city' && kind === 'sell') return buildingSale(info.build);
+  if ('price' in info && kind === 'mortgage') return mortgageValue(info.price);
+  if ('price' in info && kind === 'redeem') return redeemCost(info.price);
+  return 0;
+}
+
+export const doText = (kind: PropertyKind, tile: number): string => t(`${kind}Do`, { cost: money(costOf(kind, tile)), tile: tileName(tile) });
+
+export function closeDeed(): void {
+  selected.value = null;
+  lookBack();
+}
+
+function Deed({ state, me, tile }: { state: PublicState; me: Seat; tile: number }) {
+  const panel = usePanel<HTMLElement>();
+  const info = TILES[tile]!;
+  const { owner, level, mortgaged } = state.tiles[tile]!;
+  const now = rentFor(state, tile);
+  const count = info.type === 'transport' && owner !== null ? TILES.filter(({ type, index }) => type === 'transport' && state.tiles[index]!.owner === owner).length - 1 : -1;
+  const kinds = me < 0 ? [] : legalActions(state, me).flatMap((option) => ('tile' in option && option.tile === tile ? [option.type] : []));
+  const busy = playing.value || unanswered.value !== null || room.value!.phase !== 'playing';
+  return (
+    <section class="plate deed" ref={panel} aria-label={info.name} data-testid="deed" style={{ '--rim': tileColor(tile) }}>
+      <Band tile={tile} />
+      <div class="head">
+        <h2>{info.name}</h2>
+        {info.type === 'city' && <p>{REGIONS[info.region]!.name}</p>}
+      </div>
+      <div class="say">
+        {info.type === 'tax' && <p>{t('tax', { cost: money(info.amount) })}</p>}
+        {info.type === 'card' && <p>{t('cardTile')}</p>}
+        {info.type === 'corner' && <p>{t(PLACES[info.kind]!, { cost: money(info.kind === 'market' ? state.pot : RULES.salary) })}</p>}
+        {'price' in info && (
+          <div class="facts">
+            <dl>
+              <dt>{t('owner')}</dt>
+              <dd>{owner === null ? t('noOwner') : nameOf(state, owner)}</dd>
+              <dt>{t('price')}</dt>
+              <dd>{money(info.price)}</dd>
+              {info.type === 'city' && (
+                <>
+                  <dt>{t('buildCost')}</dt>
+                  <dd>{money(info.build)}</dd>
+                </>
+              )}
+            </dl>
+            <dl aria-label={t('rent')}>
+              {(info.type === 'city' ? info.rent : RULES.transportRent).map((rent, i) => {
+                const here = owner !== null && !mortgaged && i === (info.type === 'city' ? level : count);
+                return (
+                  <Fragment key={i}>
+                    <dt class={here ? 'here' : ''}>{info.type === 'city' ? t(`level${i}` as TextKey) : t('transports', { n: i + 1 })}</dt>
+                    <dd class={here ? 'here' : ''}>{money(here ? now : rent)}</dd>
+                  </Fragment>
+                );
+              })}
+            </dl>
+          </div>
+        )}
+        {info.type === 'city' && owner !== null && !mortgaged && now !== info.rent[level] && <p>{t('fullRegion')}</p>}
+        {mortgaged && <p>{t('isMortgaged')}</p>}
+      </div>
+      <div class="tray">
+        {kinds.map((kind) => (
+          <Second key={kind} busy={busy} onPress={() => startProperty(kind, tile)}>
+            {t(kind)}
+          </Second>
+        ))}
+        <button type="button" class="second" onClick={closeDeed}>
+          {t('close')}
+        </button>
+      </div>
+    </section>
+  );
+}
+
+/** Reads aloud what happens, one sentence after the other. */
+function Spoken({ state }: { state: PublicState }) {
+  const reader = { me: myself(state), name: (seat: Seat) => nameOf(state, seat) };
+  return (
+    <div class="spoken" role="log" aria-live="polite" data-testid="log">
+      {log.value.map(({ id, event }) => {
+        const text = sentence(event, reader);
+        return text && <p key={id}>{text}</p>;
+      })}
+    </div>
+  );
+}
+
+export function Hud({ state }: { state: PublicState }) {
+  const me = myself(state);
+  const tile = selected.value;
+  return (
+    <main class={`hud ${tile === null ? '' : 'reading'}`}>
+      <h1 class="spoken">Juragan</h1>
+      <Top state={state} />
+      <Players state={state} />
+      <div class="messages">
+        <Trouble />
+        <Notice />
+      </div>
+      <Panel state={state} me={me} />
+      {tile !== null && <Deed key={tile} state={state} me={me} tile={tile} />}
+      <Spoken state={state} />
+    </main>
+  );
+}

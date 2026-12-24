@@ -1,28 +1,15 @@
 // The room as this player knows it: the connection, what the server said, and how far the board is in showing it.
+import { waitingFor } from '@juragan/engine';
 import type { GameEvent, Move, PublicState } from '@juragan/engine';
-import { CLOSE, createdRoomSchema, nicknameSchema, parseServerMessage, PIECES, roomCodeSchema } from '@juragan/protocol';
-import type { ClientMessageInput, ServerMessage, Snapshot } from '@juragan/protocol';
+import { CLOCK, CLOSE, createdRoomSchema, MAX_SEATS, nicknameSchema, parseServerMessage, PIECES, roomCodeSchema } from '@juragan/protocol';
+import type { ClientMessageInput, Piece, ServerMessage, Snapshot } from '@juragan/protocol';
 import { batch, computed, effect, signal } from '@preact/signals';
 import { Connection } from './connection';
-import type { TextKey } from './i18n';
+import { t, type TextKey } from './i18n';
 import { EventQueue } from './queue';
+import { go, view as place } from './screen';
 import type { MatchView } from './scene/match';
-
-// A browser that blocks site data throws on any access. The game then works, but forgets the name and the seat.
-function recall(key: string): string | null {
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-function remember(key: string, value: string): void {
-  try {
-    localStorage.setItem(key, value);
-  } catch {
-    // nothing to do
-  }
-}
+import { recall, remember } from './storage';
 
 type ActionMessage = Extract<ClientMessageInput, { t: 'action' }>;
 
@@ -36,6 +23,8 @@ export const mySeat = signal('');
 export const problem = signal<TextKey | null>(null);
 /** When the open decision or the pause ends, on this computer's own clock. */
 export const deadline = signal<number | null>(null);
+/** How long that takes from beginning to end, in milliseconds. */
+export const allowed = signal(0);
 /** The action the server has not answered yet. */
 export const unanswered = signal<ActionMessage | null>(null);
 
@@ -46,9 +35,13 @@ export const playing = signal(false);
 export const lastRoll = signal<[number, number] | null>(null);
 /** The card drawn in this turn. */
 export const lastCard = signal<string | null>(null);
-/** The tile the player picked on the board. */
+/** What the board has shown lately, the newest at the end. */
+export const log = signal<readonly { id: number; event: GameEvent }[]>([]);
+const LOG_LENGTH = 8;
+let logged = 0;
+/** The tile the player picked on the board: its deed is open. */
 export const selected = signal<number | null>(null);
-/** The tile whose deed is open: the picked one, or the one that is for sale. */
+/** The tile that is marked on the board: the picked one, or the one that is for sale. */
 export const focused = computed(() => {
   const step = shown.value?.step;
   return selected.value ?? (step?.type === 'buy' || step?.type === 'auction' ? step.tile : null);
@@ -63,15 +56,25 @@ const queue = new EventQueue({
     if (event.type === 'diceRolled') lastRoll.value = event.dice;
     if (event.type === 'cardDrawn') lastCard.value = event.card;
     if (event.type === 'turnStarted') lastCard.value = null;
+    log.value = [...log.value.slice(1 - LOG_LENGTH), { id: logged++, event }];
   },
   reached: (match, played) =>
     batch(() => {
+      const waited = isMine(shown.value);
       shown.value = match;
       playing.value = !queue.idle;
-      if (!match) lastRoll.value = lastCard.value = selected.value = null;
+      if (!match) {
+        lastRoll.value = lastCard.value = selected.value = null;
+        log.value = [];
+      }
+      // The deed may lie over the button that is needed now.
+      if (!waited && isMine(match)) selected.value = null;
       settle(played);
     }),
 });
+
+/** Whether the match waits for the player at this screen. */
+const isMine = (match: PublicState | null): boolean => match !== null && waitingFor(match).some((seat) => match.players[seat]!.id === mySeat.value);
 
 function settle(played: boolean): void {
   const players = shown.value?.players ?? [];
@@ -125,35 +128,56 @@ const WHY: Record<number, TextKey> = {
   [CLOSE.badMessage]: 'outdated',
 };
 
-/** Back to the entrance, with the reason. */
-function fail(key: TextKey): void {
+const tokenKey = (code: string): string => `token:${code}`;
+
+/** The address is an invitation to this room, and brings the player back after a reload. */
+const showAddress = (code: string | null): void => history.replaceState(null, '', (code ? `/r/${code}` : '/') + location.search);
+
+/** Goes up when the player gives up, so that a room that is still being made does not open after all. */
+let attempt = 0;
+
+/** Back to the entrance, with the reason if there is one. */
+function fail(key: TextKey | null): void {
+  attempt++;
   connection?.close();
   connection = null;
+  practising = false;
   batch(() => {
     status.value = 'idle';
     problem.value = key;
     room.value = unanswered.value = deadline.value = null;
     if (shown.value) queue.jump(null);
+    if (place.value.screen !== 'join') go('menu');
   });
 }
 
-export async function createRoom(): Promise<void> {
-  if (!nicknameSchema.safeParse(nickname.value).success) return fail('badName');
+export async function createRoom(name = nickname.value): Promise<void> {
+  if (!nicknameSchema.safeParse(name).success) return fail('badName');
   status.value = 'connecting';
   problem.value = null;
+  const mine = ++attempt;
   try {
     const response = await fetch('/api/rooms', { method: 'POST' });
-    if (!response.ok) return fail('createFailed');
-    joinRoom(createdRoomSchema.parse(await response.json()).code);
+    const code = response.ok ? createdRoomSchema.parse(await response.json()).code : null;
+    if (mine !== attempt) return;
+    if (code === null) return fail('createFailed');
+    joinRoom(code, name);
   } catch {
-    fail('createFailed'); // offline, or an answer outside the protocol
+    if (mine === attempt) fail('createFailed'); // offline, or an answer outside the protocol
   }
 }
 
-export function joinRoom(input: string): void {
+let practising = false;
+/** A short match against bots, without the lobby. A name is not needed for that. */
+export function practise(): void {
+  practising = true;
+  void createRoom(nickname.value.trim() ? nickname.value : t('You'));
+}
+
+export function joinRoom(input: string, name = nickname.value): void {
   const code = roomCodeSchema.safeParse(input.trim().toUpperCase());
   if (!code.success) return fail('badCode');
-  if (!nicknameSchema.safeParse(nickname.value).success) return fail('badName');
+  if (!nicknameSchema.safeParse(name).success) return fail('badName');
   remember('name', nickname.value);
   remember('room', code.data);
 
@@ -161,18 +185,56 @@ export function joinRoom(input: string): void {
   problem.value = null;
   status.value = 'connecting';
   roomCode.value = code.data;
-  const tokenKey = `token:${code.data}`;
+  const key = tokenKey(code.data);
+  const favourite = PIECES.find((piece) => piece === recall('piece')) ?? PIECES[0];
   connection = new Connection(`${location.origin.replace(/^http/, 'ws')}/api/rooms/${code.data}/ws`, {
-    opened: () => send({ t: 'hello', token: recall(tokenKey), name: nickname.value, piece: PIECES[0] }),
+    opened: () => send({ t: 'hello', token: recall(key), name, piece: favourite }),
     message(text) {
       const message = parseServerMessage(text);
       if (!message) return fail('outdated'); // the server speaks a newer version
-      if (message.t === 'welcome') remember(tokenKey, message.token);
+      if (message.t === 'welcome') remember(key, message.token);
       batch(() => receive(message));
     },
     lost: () => (status.value === 'connecting' ? fail('lost') : (status.value = 'lost')),
-    refused: (reason) => fail(WHY[reason] ?? 'lost'),
+    refused(reason) {
+      if (reason === CLOSE.removed || reason === CLOSE.roomNotFound) forget(code.data);
+      fail(WHY[reason] ?? 'lost');
+    },
   });
+}
+
+function forget(code: string): void {
+  remember(tokenKey(code), null);
+  showAddress(null);
+}
+
+/** Opened through an invitation. Somebody who has a seat there gets it back at once. */
+export function followLink(): void {
+  const code = roomCodeSchema.safeParse(/^\/r\/(\w+)\/?$/.exec(location.pathname)?.[1]?.toUpperCase());
+  if (!code.success) return;
+  roomCode.value = code.data;
+  go('join');
+  if (recall(tokenKey(code.data))) joinRoom(code.data, nickname.value.trim() ? nickname.value : t('You'));
+}
+
+/** Gives the seat up for good. */
+export function leave(): void {
+  send({ t: 'removeSeat', seat: mySeat.value });
+  forget(roomCode.value);
+  fail(null);
+}
+
+/** Does not wait for the room any longer. */
+export function giveUp(): void {
+  fail(null);
+  go('menu');
+}
+
+export function choosePiece(piece: Piece): void {
+  const me = room.value?.seats.find(({ id }) => id === mySeat.value);
+  if (!me) return;
+  remember('piece', piece);
+  send({ t: 'setProfile', name: me.name, piece });
 }
 
 function receive(message: ServerMessage): void {
@@ -181,7 +243,14 @@ function receive(message: ServerMessage): void {
     case 'welcome':
       mySeat.value = message.seat;
       status.value = 'open';
+      showAddress(roomCode.value);
       take(message.snapshot);
+      if (practising) {
+        practising = false;
+        send({ t: 'configure', mode: 'cepat' });
+        for (let bot = 1; bot < MAX_SEATS; bot++) send({ t: 'addBot' });
+        send({ t: 'start' });
+      }
       // Sent, but the connection went away before an answer. With the same ID the server does it once at most.
       if (unanswered.value) send(unanswered.value);
       return;
@@ -207,7 +276,7 @@ function receive(message: ServerMessage): void {
     }
     case 'error':
       if (message.id !== null && message.id === unanswered.value?.id) unanswered.value = null;
-      if (message.code !== 'stale') problem.value = 'refused'; // after `stale` the newest state follows by itself
+      if (message.code !== 'stale') problem.value = message.code === 'pieceTaken' ? 'pieceTaken' : 'refused'; // after `stale` the newest state follows by itself
   }
 }
 
@@ -220,10 +289,14 @@ function take(snapshot: Snapshot): void {
   if (snapshot.match?.revision === before && (shown.value || !snapshot.match)) return;
   queue.skip();
   lastRoll.value = lastCard.value = null; // nobody tells what was thrown or drawn in between
+  log.value = [];
   queue.jump(snapshot.match);
 }
 
-const tick = ({ clock, now }: Pick<Snapshot, 'clock' | 'now'>): void => void (deadline.value = clock && Date.now() + clock.at - now);
+function tick({ clock, now }: Pick<Snapshot, 'clock' | 'now'>): void {
+  deadline.value = clock && Date.now() + clock.at - now;
+  if (clock) allowed.value = CLOCK[clock.kind];
+}
 
 /** Any newer state answers it: either it was done, or something else came first. */
 function answered(match: PublicState | null): void {
@@ -241,3 +314,28 @@ export function act(move: Move): void {
   unanswered.value = { t: 'action', id: `${match.revision}-${actions++}`, revision: match.revision, move };
   send(unanswered.value);
 }
+
+// ---------------------------------------------------------------- What follows from the room
+
+/** The results wait until the board has shown the end. */
+effect(() => {
+  const phase = room.value?.phase;
+  if (!phase || phase === 'closed') return;
+  const over = shown.value?.step.type === 'over' && !playing.value;
+  const to = phase === 'lobby' ? 'lobby' : phase === 'results' && over ? 'results' : 'match';
+  if (place.peek().screen !== to) go(to);
+});
+
+/** One person among bots: nobody else waits when they stop. */
+export const alone = computed(() => room.value?.seats.filter(({ bot, standIn }) => !bot && !standIn).length === 1);
+
+// Alone, the match stands still while the menu is open.
+const wish = computed(() => {
+  if (status.value !== 'open' || !alone.value) return null;
+  const open = place.value.sheets[0] === 'pause';
+  const phase = room.value?.phase;
+  return open && phase === 'playing' ? 'pause' : !open && phase === 'paused' ? 'resume' : null;
+});
+effect(() => {
+  if (wish.value) send({ t: wish.value });
+});

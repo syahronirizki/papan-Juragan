@@ -1,0 +1,469 @@
+// Everything before and after a match, and the pages that can be opened from anywhere.
+import { RULES, worthOf, type PublicState, type Seat } from '@juragan/engine';
+import { MAX_SEATS, PIECES } from '@juragan/protocol';
+import type { ComponentChildren } from 'preact';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { PLAYER_COLORS } from './colors';
+import { money, t, type TextKey } from './i18n';
+import { usePanel } from './panels';
+import { BackButton, keyName, Main, myself, nameOf, Notice, Picture, seatInfo, Sheet, tileName } from './parts';
+import { alone, choosePiece, createRoom, giveUp, joinRoom, leave, mySeat, nickname, practise, problem, room, roomCode, send, status } from './room';
+import { close, go, open } from './screen';
+import { ACTIONS, bind, change, DEFAULT_KEYS, settings, type Action, type Settings } from './settings';
+import { Trouble } from './table';
+
+/** A plate beside the board. The keyboard and a screen reader start at its title, except on the very first one. */
+let first = true;
+function Plate({ title, name, children }: { title: ComponentChildren; name: string; children: ComponentChildren }) {
+  const panel = usePanel<HTMLElement>();
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (!first) heading.current!.focus();
+    first = false;
+  }, []);
+  return (
+    <main class="plate screen" ref={panel} data-testid={name}>
+      <h1 ref={heading} tabIndex={-1}>
+        {title}
+      </h1>
+      <Trouble />
+      {children}
+    </main>
+  );
+}
+
+const Pages = () => (
+  <nav class="pages">
+    {(['settings', 'controls', 'help'] as const).map((page) => (
+      <button key={page} type="button" onClick={() => open(page)}>
+        {t(page)}
+      </button>
+    ))}
+  </nav>
+);
+
+function NameField() {
+  return (
+    <div class="field">
+      <label for="name">{t('nameLabel')}</label>
+      <input id="name" value={nickname.value} maxLength={16} autocomplete="nickname" spellcheck={false} onInput={(event) => (nickname.value = event.currentTarget.value)} />
+    </div>
+  );
+}
+
+export function Menu() {
+  const busy = status.value === 'connecting';
+  const create = (event: SubmitEvent) => {
+    event.preventDefault();
+    if (!busy) void createRoom();
+  };
+  return (
+    <Plate title="Juragan" name="menu">
+      <p>{t('tagline')}</p>
+      <form onSubmit={create}>
+        <NameField />
+        <Main busy={busy}>{t('createRoom')}</Main>
+      </form>
+      <button
+        type="button"
+        class="second"
+        onClick={() => {
+          problem.value = null;
+          go('join');
+        }}
+      >
+        {t('joinRoom')}
+      </button>
+      <button type="button" class="second" aria-disabled={busy || undefined} onClick={() => !busy && practise()}>
+        {t('practice')}
+      </button>
+      <Notice />
+      <Pages />
+    </Plate>
+  );
+}
+
+export function Join() {
+  const busy = status.value === 'connecting';
+  const submit = (event: SubmitEvent) => {
+    event.preventDefault();
+    if (!busy) joinRoom(String(new FormData(event.currentTarget as HTMLFormElement).get('code') ?? ''));
+  };
+  return (
+    <Plate title={t('joinRoom')} name="join">
+      <form onSubmit={submit}>
+        <div class="field">
+          <label for="code">{t('codeLabel')}</label>
+          <input id="code" name="code" class="code" defaultValue={roomCode.value} maxLength={5} autocomplete="off" autocapitalize="characters" spellcheck={false} />
+        </div>
+        <NameField />
+        <Main busy={busy}>{t('join')}</Main>
+      </form>
+      <Notice />
+      <button type="button" class="second" onClick={giveUp}>
+        {t('back')}
+      </button>
+    </Plate>
+  );
+}
+
+// ---------------------------------------------------------------- Lobby
+
+function Invitation() {
+  const [copied, setCopied] = useState(false);
+  const url = `${location.origin}/r/${roomCode.value}`;
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), 2500);
+    return () => clearTimeout(timer);
+  }, [copied]);
+  const copy = () => navigator.clipboard.writeText(url).then(() => setCopied(true), () => undefined);
+  return (
+    <section class="invitation">
+      <p>
+        {t('codeLabel')} <strong data-testid="room-code">{roomCode.value}</strong>
+      </p>
+      <p>{t('inviteHelp')}</p>
+      {!navigator.clipboard && <p class="link">{url}</p>}
+      <div class="tray">
+        {navigator.clipboard && (
+          <button type="button" class="second" onClick={() => void copy()}>
+            <span aria-live="polite">{t(copied ? 'copied' : 'copyLink')}</span>
+          </button>
+        )}
+        {'share' in navigator && (
+          <button type="button" class="second" onClick={() => void navigator.share({ title: 'Juragan', url }).catch(() => undefined)}>
+            {t('share')}
+          </button>
+        )}
+      </div>
+    </section>
+  );
+}
+
+const MODES = ['cepat', 'normal', 'tuntas'] as const;
+
+export function Lobby() {
+  const { host, seats, mode } = room.value!;
+  const me = seats.find(({ id }) => id === mySeat.value);
+  const isHost = host === mySeat.value;
+  const waiting = seats.find(({ id, ready }) => !ready && id !== host);
+  const hostName = seats.find(({ id }) => id === host)?.name ?? '';
+  const reason = !isHost ? t('waitHost', { name: hostName }) : seats.length < 2 ? t('needTwo') : waiting ? t('waitReady', { name: waiting.name }) : null;
+  return (
+    <Plate title={t('room')} name="lobby">
+      <Invitation />
+      <section>
+        <h2>{t('seats')}</h2>
+        <ul class="seats">
+          {seats.map(({ id, name, piece, bot, ready, connected }) => (
+            <li key={id}>
+              <Picture piece={piece} />
+              <span>
+                <b>{name}</b> <small class={ready || id === host ? 'gain' : ''}>{id === host ? t('host') : bot ? t('bot') : !connected ? t('away') : t(ready ? 'isReady' : 'notReady')}</small>
+              </span>
+              {isHost && id !== host && (
+                <button type="button" class="tool" aria-label={t('removeSeat', { name })} title={t('removeSeat', { name })} onClick={() => send({ t: 'removeSeat', seat: id })}>
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M6 6l12 12M18 6L6 18" />
+                  </svg>
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+        {isHost && seats.length < MAX_SEATS && (
+          <button type="button" class="second" onClick={() => send({ t: 'addBot' })}>
+            {t('addBot')}
+          </button>
+        )}
+      </section>
+      <fieldset class="pieces">
+        <legend>{t('yourToken')}</legend>
+        {PIECES.map((piece) => (
+          <label key={piece} title={t(piece)}>
+            <input type="radio" name="piece" value={piece} aria-label={t(piece)} checked={piece === me?.piece} disabled={seats.some((seat) => seat !== me && seat.piece === piece)} onChange={() => choosePiece(piece)} />
+            <Picture piece={piece} />
+          </label>
+        ))}
+      </fieldset>
+      <fieldset class="tabs">
+        <legend>{t('length')}</legend>
+        {MODES.map((one) => (
+          <label key={one}>
+            <input type="radio" name="mode" value={one} checked={one === mode} disabled={!isHost && one !== mode} onChange={() => send({ t: 'configure', mode: one })} />
+            <span>
+              {t(one)} <small>{t(`${one}Help`)}</small>
+            </span>
+          </label>
+        ))}
+      </fieldset>
+      <div class="foot">
+        {reason && <p>{reason}</p>}
+        <Notice />
+        <div class="buttons">
+          <button type="button" class="second" onClick={leave}>
+            {t('leave')}
+          </button>
+          {isHost ? (
+            <Main busy={reason !== null} onPress={() => send({ t: 'start' })}>
+              {t('start')}
+            </Main>
+          ) : (
+            <Main onPress={() => send({ t: 'setReady', ready: !me?.ready })}>{t(me?.ready ? 'notReadyYet' : 'ready')}</Main>
+          )}
+        </div>
+      </div>
+    </Plate>
+  );
+}
+
+// ---------------------------------------------------------------- Results
+
+export function Results({ state }: { state: PublicState }) {
+  if (state.step.type !== 'over') return null;
+  const { ranking, reason } = state.step;
+  const { highlights } = room.value!;
+  const me = myself(state);
+  const winner = ranking[0]!.seat;
+  const name = (seat: Seat) => nameOf(state, seat);
+  return (
+    <Plate title={winner === me ? t('resultsYou') : t('results', { name: name(winner) })} name="results">
+      <p>{reason === 'roundCap' ? t('endedCap', { n: state.cap }) : t('endedLast')}</p>
+      <ol class="ranking">
+        {ranking.map(({ seat, netWorth }, place) => {
+          const { cash, land, buildings } = worthOf(state, seat);
+          const out = state.players[seat]!.out !== null;
+          return (
+            <li key={seat} class={`plate ${place === 0 ? 'turn' : ''}`} style={{ '--rim': PLAYER_COLORS[seat] }}>
+              <b class="place">{place + 1}</b>
+              <Picture piece={seatInfo(state, seat).piece} />
+              <div>
+                <p class="name">{name(seat)}</p>
+                <small>{out ? t('bankrupt') : [t('worthCash', { cost: money(cash) }), t('worthLand', { cost: money(land) }), t('worthBuildings', { cost: money(buildings) })].join(', ')}</small>
+              </div>
+              <b class="cash" data-testid="worth">
+                {money(netWorth)}
+              </b>
+            </li>
+          );
+        })}
+      </ol>
+      {highlights && (highlights.rent || highlights.earner || highlights.busiest) && (
+        <section data-testid="highlights">
+          <h2>{t('highlights')}</h2>
+          <ul>
+            {highlights.rent && (
+              <li>{t('bestRent', { cost: money(highlights.rent.amount), from: name(highlights.rent.from), to: name(highlights.rent.to), tile: tileName(highlights.rent.tile) })}</li>
+            )}
+            {highlights.earner && <li>{t('bestEarner', { tile: tileName(highlights.earner.tile), cost: money(highlights.earner.amount) })}</li>}
+            {highlights.busiest && <li>{t('busiest', { tile: tileName(highlights.busiest.tile), n: highlights.busiest.visits })}</li>}
+          </ul>
+        </section>
+      )}
+      <div class="foot">
+        <Notice />
+        <div class="buttons">
+          <button type="button" class="second" onClick={leave}>
+            {t('leave')}
+          </button>
+          <Main onPress={() => send({ t: 'rematch' })}>{t('rematch')}</Main>
+        </div>
+      </div>
+    </Plate>
+  );
+}
+
+// ---------------------------------------------------------------- The menu during a match
+
+export function PauseSheet() {
+  const [leaving, sure] = useState(false);
+  if (!room.value) return null;
+  const { phase, host, pausesLeft } = room.value;
+  const isHost = host === mySeat.value;
+  const shared = phase === 'paused' && !alone.value;
+  if (leaving) {
+    return (
+      <Sheet key="leaving" title={t('leave')} name="leaving" timed>
+        <p>{t('leaveSure')}</p>
+        <div class="buttons">
+          <button type="button" class="second" onClick={() => sure(false)}>
+            {t('stay')}
+          </button>
+          <button type="button" class="main danger" onClick={leave}>
+            {t('leaveYes')}
+          </button>
+        </div>
+      </Sheet>
+    );
+  }
+  return (
+    <Sheet key="pause" title={t('menu')} name="pause" timed>
+      <p data-testid="clock-note">{t(alone.value ? 'pauseAlone' : shared ? 'pauseShared' : 'pauseOthers')}</p>
+      <p>
+        {t('codeLabel')} <strong data-testid="room-code">{roomCode.value}</strong>
+      </p>
+      <Main onPress={close}>{t('backToGame')}</Main>
+      {isHost && !alone.value && !shared && pausesLeft > 0 && (
+        <button type="button" class="second" onClick={() => send({ t: 'pause' })}>
+          {t('pauseAll', { n: pausesLeft })}
+        </button>
+      )}
+      {isHost && shared && (
+        <button type="button" class="second" onClick={() => send({ t: 'resume' })}>
+          {t('resumeAll')}
+        </button>
+      )}
+      <Pages />
+      <button type="button" class="second danger" onClick={() => sure(true)}>
+        {t('leave')}
+      </button>
+    </Sheet>
+  );
+}
+
+// ---------------------------------------------------------------- Settings
+
+function Choice<K extends 'language' | 'quality' | 'motion'>({ name, label, options }: { name: K; label: string; options: [Settings[K], string][] }) {
+  return (
+    <fieldset class="tabs">
+      <legend>{label}</legend>
+      {options.map(([value, text]) => (
+        <label key={value}>
+          <input type="radio" name={name} value={value} checked={settings.value[name] === value} onChange={() => change({ [name]: value })} />
+          {text}
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
+function Slider({ name, max, min = 0 }: { name: 'master' | 'music' | 'effects' | 'sensitivity'; min?: number; max: number }) {
+  return (
+    <div class="slider">
+      <label for={name}>{t(name)}</label>
+      <input id={name} type="range" min={min} max={max} step={0.05} value={settings.value[name]} aria-valuetext={`${Math.round(settings.value[name] * 100)}%`} onInput={(event) => change({ [name]: Number(event.currentTarget.value) })} />
+      <output for={name}>{Math.round(settings.value[name] * 100)}%</output>
+    </div>
+  );
+}
+
+export function SettingsSheet() {
+  return (
+    <Sheet title={t('settings')} name="settings">
+      <div class="say">
+        <Choice name="language" label={t('language')} options={[['id', 'Bahasa Indonesia'], ['en', 'English']]} />
+        <Choice name="quality" label={t('graphics')} options={(['auto', 'tinggi', 'sedang', 'rendah'] as const).map((level) => [level, t(level)])} />
+        <Choice name="motion" label={t('motion')} options={[['auto', t('motionAuto')], ['less', t('motionLess')], ['full', t('motionFull')]]} />
+        <section>
+          <h3>{t('camera')}</h3>
+          <Slider name="sensitivity" min={0.25} max={3} />
+          <label class="pick">
+            <input type="checkbox" name="invert" checked={settings.value.invert} onChange={(event) => change({ invert: event.currentTarget.checked })} />
+            {t('invert')}
+          </label>
+        </section>
+        <section>
+          <h3>{t('sound')}</h3>
+          <p>{t('soundLater')}</p>
+          <Slider name="master" max={1} />
+          <Slider name="music" max={1} />
+          <Slider name="effects" max={1} />
+        </section>
+      </div>
+      <BackButton>{t('close')}</BackButton>
+    </Sheet>
+  );
+}
+
+// ---------------------------------------------------------------- Controls
+
+const DOES: Record<Action, TextKey> = {
+  main: 'doMain',
+  decline: 'doDecline',
+  build: 'doBuild',
+  trade: 'doTrade',
+  map: 'doMap',
+  full: 'doFull',
+  menu: 'doMenu',
+  next: 'doNext',
+  previous: 'doPrevious',
+};
+
+/** Keys with a letter, digit or sign on them, the space bar and the arrows. The others mean something to the browser. */
+const mayBind = (key: string): boolean => key.length === 1 || key.startsWith('Arrow');
+
+export function ControlsSheet() {
+  const [asking, ask] = useState<Action | null>(null);
+  const { keys } = settings.value;
+  const answer = (event: KeyboardEvent, action: Action) => {
+    if (asking !== action || event.key === 'Tab') return;
+    event.preventDefault();
+    if (event.key === 'Escape') return ask(null);
+    if (event.ctrlKey || event.altKey || event.metaKey || !mayBind(event.key)) return;
+    change({ keys: bind(keys, action, event.key.length === 1 ? event.key.toLowerCase() : event.key) });
+    ask(null);
+  };
+  return (
+    <Sheet title={t('controls')} name="controls-page">
+      <div class="say">
+        <section>
+          <h3>{t('touch')}</h3>
+          <p>{t('touchHelp')}</p>
+        </section>
+        <section>
+          <h3>{t('mouse')}</h3>
+          <p>{t('mouseHelp')}</p>
+        </section>
+        <section>
+          <h3>{t('keyboard')}</h3>
+          <p>{t('keyboardHelp')}</p>
+          <dl class="keys">
+            {ACTIONS.map((action) => (
+              <div key={action}>
+                <dt id={`does-${action}`}>{t(DOES[action])}</dt>
+                <dd>
+                  <button
+                    id={`key-${action}`}
+                    type="button"
+                    data-binds={action}
+                    aria-labelledby={`does-${action} key-${action}`}
+                    onClick={() => ask(asking === action ? null : action)}
+                    onKeyDown={(event) => answer(event, action)}
+                    onBlur={() => ask(null)}
+                  >
+                    {asking === action ? t('pressKey') : keyName(keys[action])}
+                  </button>
+                </dd>
+              </div>
+            ))}
+          </dl>
+          <button type="button" class="second" onClick={() => change({ keys: DEFAULT_KEYS })}>
+            {t('resetKeys')}
+          </button>
+        </section>
+      </div>
+      <BackButton>{t('close')}</BackButton>
+    </Sheet>
+  );
+}
+
+// ---------------------------------------------------------------- How to play
+
+const CHAPTERS = ['helpGoal', 'helpTurn', 'helpBuy', 'helpBuild', 'helpTrade', 'helpDebt', 'helpPlaces', 'helpLight'] as const;
+
+export function HelpSheet() {
+  return (
+    <Sheet title={t('help')} name="help">
+      <div class="say" tabIndex={0} role="region" aria-label={t('help')}>
+        {CHAPTERS.map((chapter) => (
+          <section key={chapter}>
+            <h3>{t(chapter)}</h3>
+            <p>{t(`${chapter}Text`, { salary: money(RULES.salary), start: money(RULES.auctionStart) })}</p>
+          </section>
+        ))}
+      </div>
+      <BackButton>{t('close')}</BackButton>
+    </Sheet>
+  );
+}
