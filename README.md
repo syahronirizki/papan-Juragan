@@ -42,4 +42,5 @@ A PRD and eleven prompts that take this folder from empty to a 3D online board g
 - `spec/acceptance.md`: your acceptance criteria, numbered, with how each is proved
 - `spec/board.json`, `spec/cards.json`: the board and cards; edit these to rebalance or rename
 - `spec/economy-sim.mjs`: run `node spec/economy-sim.mjs` after changing numbers
+- `docs/RELEASE.md`: how to deploy, how to go back to an older version, and where to watch the free plan
 - `CLAUDE.md`: standing rules for Claude Code in this project

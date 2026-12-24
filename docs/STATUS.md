@@ -18,7 +18,7 @@ A row is `passed` only when its Proof column names a test, a measured number or 
 | 07 Audio and polish | done | 2026-12-24 | 21 effects and 4 pieces of music, all made by code, 1.41 MB together and loaded after the board. 253 unit and asset tests for the page, 103 in the Workers runtime, 153 browser tests. Lanterns, counting money, a camera reaction to big rents, confetti and six emotes. Roni listened to all 25 sounds and kept them. A film of two minutes was reviewed from its pictures and its list of sounds, see "How a match sounds". Live since 2026-12-24 at https://papan-juragan.pages.dev, where 151 of the 153 browser tests passed. The other two expected a busy page to draw faster than it did; they were corrected and then passed there five times in a row |
 | 08 Plaza | done | 2026-12-24 | A fenced square with a banyan, two food carts, a ramp, five crates and coins, for the time in the lobby. 358 unit and asset tests for the page, 73 in the Workers runtime, all 168 browser tests pass. At most 60 draw calls. Four browsers with 150 ms of added delay each way see each other move without leaps; the longest standstill was 118 ms. Pictures in `docs/screenshots/phase-08`. Live since 2026-12-24 at https://papan-juragan.pages.dev, where 167 of the 168 browser tests passed. The other one compared where a token stands down to a millionth of a unit; it was corrected and then passed there five times in a row |
 | 09 Hardening | done | 2026-12-24 | Done: leak tests, loading, failures in the middle of a turn, whole matches in Chromium, Edge, Firefox and WebKit, five window sizes, security review with a cheating client, code review. All 192 browser tests pass, among them the restart test, which runs alone; the two leak tests passed separately. All 539 unit and asset tests pass. The page is live since 2026-12-24 with `?bench` and the fix from the code review; 50 browser tests pass on the live site after the third speed fix. `?bench` on the laptop led to three speed fixes, see `docs/PERF.md`; laptop, iPhone and MacBook now meet every target. Roni checked Safari on the MacBook, the Plaza on the iPhone and the shadows on all three, and reported that everything is good |
-| 10 Release | in progress | 2026-12-24 | Plan approved by Roni on 2026-12-24 |
+| 10 Release | in progress | 2026-12-24 | Plan approved by Roni on 2026-12-24. Done: audit of all 107 criteria, code review and security review of everything new, details for sharing with a preview picture (`e2e/sharing.spec.ts`), no name of anybody else in the 96 published files (`tools/names.ts`), `docs/RELEASE.md`. All 196 browser tests, the restart test, 539 unit and asset tests and 195 attempts of the cheating client pass. One of the browser tests failed in the full run, because it wanted to see one exact second of the clock on a busy computer; the test was corrected and then passed ten times in a row. Open: deployment and test of the live site, Roni's look at `docs/screenshots/phase-10`, the match with someone else, the tag |
 
 ## Open items
 
@@ -26,8 +26,7 @@ A row is `passed` only when its Proof column names a test, a measured number or 
 |---|---|
 | Watch whether "Buat ruangan" is ever slow on the live site. On 2026-12-24 Cloudflare sometimes hung for 12 seconds on a new room and then failed, while its status page listed Workers as degraded. Since the same day the page's function takes another code after 2 seconds. Afterwards 177 of 177 rooms were made within 0.8 seconds, but none of them needed a second code, so on the live site the fix is still unproven | 06 |
 | `npm run deploy:web` cannot build while `npm run dev` runs, because Vite allows one build per project at a time. Stop the dev server first, or deploy from a fresh copy | 10 |
-| A script outside a browser can fake `Origin` and create rooms until the free daily quota is used up. Unused rooms delete themselves after 10 minutes. A limit per address needs a Cloudflare setting | 10 |
-| `/security-review` needs a git remote. The repository has one since 2026-12-24 (`origin`, public on GitHub), so phase 10 can use it. Phases 03 and 09 were reviewed by hand, see "Security review" | 10 |
+| A script outside a browser can fake `Origin` and create rooms until the free daily quota is used up. Unused rooms delete themselves after 10 minutes. Cloudflare offers a limit per address only for a domain of one's own, not for `pages.dev` | 10 |
 | Players who trade a lot make matches harsher: with bots offering a trade every third turn, 4-player Normal ended with a bankruptcy in 98% of matches instead of 56%. The numbers in `board.json` are unchanged; decide after real matches | 06 |
 | Play one match with someone else, and write down what happened in `docs/QA.md`. Also judge the pace and the camera. Phase 06 closes with this | 06 |
 | In a close-up the names on the side rows are sideways, because the camera does not turn with the token. The panel shows the name and all prices. Decide after the match with someone else | 06 |
@@ -69,11 +68,15 @@ By hand on 2026-12-24, over the page, the functions and the server, because `/se
 
 Read and found in order: the page never inserts text as HTML; the session token is 128 random bits, is stored on the server only as a hash and is told to its owner only; the order of the cards never leaves the server; an unknown room code stores nothing; crates and coins on the Plaza touch nothing in a match. No secrets are in the files or in the history. No package that reaches the page or the server has a known weakness.
 
+In phase 10, on 2026-12-24, the whole repository was read again with `/security-review`: the server, the functions, the checks of every message, the headers and what the page does with texts of other players. Nothing of high or medium severity was found. The changes since the review by hand touch a shader, the start of the sound, the details for sharing and tests.
+
 What a cheater can still do: open rooms from a script (see "Open items"), and use a bot to decide, which no server can tell from a person.
 
 ## Code review
 
 The whole repository was read twice on 2026-12-24, by hand. Found and fixed: when the host asked for a rematch while another player's board still showed the end of the match, and somebody had left during that match, the board of that player stopped with an error and kept the old match behind the lobby. `e2e/match.spec.ts`, "a rematch while the board still plays the end: somebody who left takes nothing along", failed before the fix and passes now.
+
+In phase 10 the changes since `b01912d` were reviewed with `/code-review`. Found and fixed: a key that was held down kept putting off the start of the sound. `e2e/sound.spec.ts`, "AC-7.4 a key that is held down does not keep the sound from starting", failed before the fix and passes now. The audit found one more fault, also fixed: a row of black dots along the rim of a tile in close-ups at night, see AC-1.2.
 
 A search for exports, texts, styles and packages that nothing uses found nothing to remove.
 
@@ -322,13 +325,13 @@ Cases the PRD leaves open. Each takes the simplest reading and has a test in `pa
 
 | ID | Criterion | Phase | Proof type | Status | Proof |
 |---|---|---|---|---|---|
-| AC-12.1 | Core mechanics work | 10 | see spec | open | |
+| AC-12.1 | Core mechanics work | 10 | see spec | passed | All of section 3, AC-11.1 and AC-11.2 are passed; their tests ran again on 2026-12-24 after the last change to the game |
 | AC-12.2 | Visual standard met | 10 | see spec | open | |
-| AC-12.3 | Performance targets met | 10 | see spec | open | |
-| AC-12.4 | No progressive leaks | 10 | see spec | open | |
-| AC-12.5 | Controls work | 10 | see spec | open | |
-| AC-12.6 | Physics and collisions pass QA | 10 | see spec | open | |
-| AC-12.7 | Responsive behaviour | 10 | see spec | open | |
-| AC-12.8 | Browser compatibility | 10 | see spec | open | |
+| AC-12.3 | Performance targets met | 10 | see spec | passed | AC-2.1, 2.2, 2.11, 2.12 and 2.13 are passed, with numbers from the laptop, the iPhone and the MacBook in `docs/PERF.md` |
+| AC-12.4 | No progressive leaks | 10 | see spec | passed | AC-2.10 is passed: `e2e/soak.spec.ts`, 30 minutes of play and ten matches in one tab. Since that measurement only one line of a shader, the start of the sound and the details for sharing have changed, none of which keeps anything in memory |
+| AC-12.5 | Controls work | 10 | see spec | passed | All of section 4 is passed; its browser tests ran again on 2026-12-24 after the last change to the game |
+| AC-12.6 | Physics and collisions pass QA | 10 | see spec | passed | AC-3.2 to 3.5 and AC-11.3 are passed; their tests ran again on 2026-12-24 |
+| AC-12.7 | Responsive behaviour | 10 | see spec | passed | AC-1.8, 9.4 and 9.7 are passed; their tests ran again on 2026-12-24. Pictures in `docs/screenshots/phase-10` |
+| AC-12.8 | Browser compatibility | 10 | see spec | passed | AC-9.1 is passed; whole matches in Firefox, WebKit and Edge ran again on 2026-12-24, 4 of 4 tests in each |
 | AC-12.9 | No critical or high bugs | 10 | see spec | open | |
 | AC-12.10 | Loading, pause, restart, victory, game over | 10 | see spec | open | |
