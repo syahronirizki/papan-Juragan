@@ -724,8 +724,8 @@ input[type='checkbox'],
   stroke-linejoin: round;
 }
 
-/* Four buttons beside it leave the smallest phones little room. */
-@media (max-width: 24rem) {
+/* Four buttons beside it leave most phones little room. */
+@media (max-width: 26rem) {
   .top {
     gap: 0.375rem;
   }

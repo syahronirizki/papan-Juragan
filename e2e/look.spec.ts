@@ -1,6 +1,8 @@
 // Every screen, panel and dialog: accessible, big enough for a finger, nothing cut off, and nothing in the way of something else. In both languages.
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
+import { publicView } from '@juragan/engine';
+import { enter, moment, snapshotOf } from './fake';
 import { expect, test } from './fixtures';
 import { SHOTS, visit } from './shots';
 
@@ -80,6 +82,26 @@ test('AC-4.3 AC-6.8 the list of what happened fits every screen, in both languag
       expect(await list.locator('.say').evaluate((element) => element.clientHeight), `room to read at ${where}`).toBeGreaterThan(150);
     }
     await page.context().close();
+  }
+});
+
+test('AC-6.8 the round at the top stays on one line on every phone', async ({ newPlayer }) => {
+  const last = { ...publicView(moment(({ step }) => step.type === 'roll', 'normal')), round: 20, cap: 20 };
+  const page = await newPlayer({ viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true });
+  await enter(page, snapshotOf(last, { mode: 'normal' }));
+  const lines = page.locator('.round > span > span').first();
+  await expect(lines).toHaveText('Putaran 20 dari 20');
+  for (const width of [360, 375, 384, 390, 402, 412, 430, 440, 450]) {
+    await page.setViewportSize({ width, height: 740 });
+    const { rows, inside, tools } = await lines.evaluate((element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      const text = range.getBoundingClientRect();
+      const chip = element.closest('.round')!.getBoundingClientRect();
+      const arrow = element.closest('.round')!.querySelector('svg')!.getBoundingClientRect();
+      return { rows: range.getClientRects().length, inside: chip.left >= 0 && text.left >= chip.left && text.right <= arrow.left && arrow.right <= chip.right, tools: [...document.querySelectorAll('.tool')].map((tool) => tool.getBoundingClientRect()).filter(({ width }) => width > 0).every(({ left, right, width }) => left >= chip.right && right <= innerWidth && width >= 44) };
+    });
+    expect.soft({ width, rows, inside, tools }).toEqual({ width, rows: 1, inside: true, tools: true });
   }
 });
 
