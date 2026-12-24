@@ -7,6 +7,8 @@ export const LAG = 120;
 const COAST = 50;
 /** A longer way than this was not walked. */
 const LEAP = 3;
+/** Whoever is behind catches up at most this fast, in units a second, and does not leap. */
+const HURRY = PLAZA.speed * 2;
 
 interface Mark {
   pose: Pose;
@@ -17,10 +19,12 @@ export class Trail {
   /** The last three are enough: between the first two is where the token can still be. */
   readonly #marks: [Mark, Mark, Mark];
   readonly #shown: Pose;
+  #seen: number;
 
   constructor(pose: Pose, time: number) {
     this.#marks = [{ pose, time: time - 2 }, { pose, time: time - 1 }, { pose, time }];
     this.#shown = { ...pose };
+    this.#seen = time;
   }
 
   /** The newest place that was told. */
@@ -33,13 +37,18 @@ export class Trail {
     const from = last.pose;
     if (Math.hypot(pose.x - from.x, pose.y - from.y, pose.z - from.z) > LEAP) {
       for (const mark of this.#marks) Object.assign(mark, { pose, time: now });
+      Object.assign(this.#shown, pose);
       return;
     }
-    // News is sent in a steady beat, but does not arrive in one. The beat is what counts, unless it is far off.
     const due = last.time + PLAZA.beat;
-    const time = Math.abs(now - due) <= COAST ? due + (now - due) * 0.1 : now;
-    if (now > due + COAST) this.#push(from, time - PLAZA.beat); // it stood still until now
-    this.#push(pose, time);
+    const before = this.#marks[1].pose;
+    // Whoever stops says the last place twice. So this one stood still until now, and its beat begins again.
+    if (now > due + COAST && before.x === from.x && before.y === from.y && before.z === from.z) {
+      this.#push(from, now - PLAZA.beat);
+      return this.#push(pose, now);
+    }
+    // News is sent in a steady beat, but does not arrive in one. The beat is what counts, as long as it can still be shown.
+    this.#push(pose, Math.min(Math.max(due + (now - due) * 0.1, now - LAG), now + COAST));
   }
 
   /** Where it is to be seen now. The same object every time. */
@@ -49,9 +58,14 @@ export class Trail {
     const [from, to] = time < b.time ? [a, b] : [b, c];
     const mix = Math.max((Math.min(time, to.time + COAST) - from.time) / Math.max(to.time - from.time, 1), 0);
     const shown = this.#shown;
-    shown.x = from.pose.x + (to.pose.x - from.pose.x) * mix;
-    shown.y = Math.max(from.pose.y + (to.pose.y - from.pose.y) * mix, 0);
-    shown.z = from.pose.z + (to.pose.z - from.pose.z) * mix;
+    const x = from.pose.x + (to.pose.x - from.pose.x) * mix - shown.x;
+    const y = Math.max(from.pose.y + (to.pose.y - from.pose.y) * mix, 0) - shown.y;
+    const z = from.pose.z + (to.pose.z - from.pose.z) * mix - shown.z;
+    const share = Math.min((HURRY * (now - this.#seen)) / 1000 / Math.max(Math.hypot(x, y, z), 1e-6), 1);
+    this.#seen = now;
+    shown.x += x * share;
+    shown.y += y * share;
+    shown.z += z * share;
     const turn = to.pose.turn - from.pose.turn;
     shown.turn = from.pose.turn + Math.atan2(Math.sin(turn), Math.cos(turn)) * mix;
     return shown;

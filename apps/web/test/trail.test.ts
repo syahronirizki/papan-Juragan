@@ -40,7 +40,21 @@ describe('other tokens', () => {
     const seen = watch((i) => (i >= 10 ? 400 : 0));
     const gap = seen.slice(Math.ceil(1200 / (1000 / 60)), Math.floor(1480 / (1000 / 60)));
     expect(gap.at(-1)! - gap[0]!).toBeLessThan(0.4);
-    expect(Math.max(...steps(seen))).toBeLessThan((PLAZA.speed / 60) * 3.2);
+    expect(Math.max(...steps(seen))).toBeLessThan((PLAZA.speed / 60) * 2.1);
+  });
+
+  it.each([
+    ['one message', (i: number) => (i === 14 ? 90 : 0)],
+    ['two messages', (i: number) => Math.max(0, (i === 14 ? 190 : 0) || (i === 15 ? 90 : 0))],
+    ['half a second of them', (i: number) => (i >= 12 && i < 17 ? (17 - i) * 100 : 0)],
+  ])('hurry a little after a line that held up %s, and never go back', (_, late) => {
+    const seen = watch(late);
+    const even = PLAZA.speed / 60;
+    expect(Math.max(...steps(seen).slice(20))).toBeLessThan(even * 2.1);
+    expect(Math.min(...steps(seen).slice(20, 170))).toBeGreaterThan(-1e-9);
+    // Soon they are where they would have been.
+    const steady = watch(() => 0);
+    expect(Math.abs(seen[165]! - steady[165]!)).toBeLessThan(0.3);
   });
 
   it('start gently after standing still for long, and stop where they stopped', () => {
