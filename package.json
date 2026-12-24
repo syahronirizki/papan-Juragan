@@ -19,7 +19,7 @@
     "deploy:web": "npm run build && npm run deploy -w @juragan/web",
     "sim": "node tools/sim.ts",
     "loadtest": "node tools/loadtest.ts",
-    "assets": "node tools/assets/build.ts",
+    "assets": "node tools/assets/sound/build.ts && node tools/assets/build.ts",
     "assets:check": "npm run assets:check -w @juragan/web"
   },
   "devDependencies": {

@@ -1,0 +1,93 @@
+{
+  "airport.wav": {
+    "bytes": 15928
+  },
+  "bankrupt.wav": {
+    "bytes": 15392
+  },
+  "bell.wav": {
+    "bytes": 29216
+  },
+  "bid.wav": {
+    "bytes": 7422
+  },
+  "build.wav": {
+    "bytes": 26924
+  },
+  "card.wav": {
+    "bytes": 13396
+  },
+  "coin.wav": {
+    "bytes": 11158
+  },
+  "deal.wav": {
+    "bytes": 30218
+  },
+  "die.wav": {
+    "bytes": 2546
+  },
+  "gavel.wav": {
+    "bytes": 13042
+  },
+  "hasil.webm": {
+    "bytes": 143392,
+    "loop": [
+      0.05,
+      25.76429166666667
+    ]
+  },
+  "hop.wav": {
+    "bytes": 2694
+  },
+  "horn.wav": {
+    "bytes": 6604
+  },
+  "lamps.wav": {
+    "bytes": 37880
+  },
+  "malam.webm": {
+    "bytes": 350016,
+    "loop": [
+      0.05,
+      63.20789583333333
+    ]
+  },
+  "menu.webm": {
+    "bytes": 182069,
+    "loop": [
+      0.05,
+      32.77727083333333
+    ]
+  },
+  "offer.wav": {
+    "bytes": 13004
+  },
+  "plane.wav": {
+    "bytes": 32016
+  },
+  "plate.wav": {
+    "bytes": 12646
+  },
+  "siang.webm": {
+    "bytes": 346836,
+    "loop": [
+      0.05,
+      62.6586875
+    ]
+  },
+  "stamp.wav": {
+    "bytes": 4748
+  },
+  "tick.wav": {
+    "bytes": 1218
+  },
+  "turn.wav": {
+    "bytes": 17084
+  },
+  "victory.wav": {
+    "bytes": 53608
+  },
+  "worry.wav": {
+    "bytes": 36646
+  }
+}

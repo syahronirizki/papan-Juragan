@@ -9,6 +9,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { beforeAll, describe, expect, test } from 'vitest';
 import { MODELS } from '../../../tools/assets/models.ts';
+import { EFFECTS } from '../../../tools/assets/sound/effects.ts';
+import { MUSIC } from '../../../tools/assets/sound/music.ts';
 
 const folder = new URL('../src/assets/', import.meta.url);
 const file = (name: string) => new Uint8Array(readFileSync(new URL(name, folder)));
@@ -87,5 +89,26 @@ describe('textures', () => {
       const [width, height] = [bytes.readUIntLE(24, 3) + 1, bytes.readUIntLE(27, 3) + 1];
       expect(Math.max(width, height), name).toBeLessThanOrEqual(512);
     }
+  });
+});
+describe('sound', () => {
+  const folder = new URL('../src/sounds/', import.meta.url);
+  const list = JSON.parse(readFileSync(new URL('sounds.json', folder), 'utf8')) as Record<string, { bytes: number; loop?: [number, number] }>;
+  const sizes = new Map(readdirSync(folder).filter((name) => name !== 'sounds.json').map((name) => [name, readFileSync(new URL(name, folder)).length]));
+
+  test('every effect and every piece is there, and all of it together is under 1.5 MB', () => {
+    expect([...sizes.keys()].sort()).toEqual([...Object.keys(EFFECTS).map((name) => `${name}.wav`), ...Object.keys(MUSIC).map((name) => `${name}.webm`)].sort());
+    expect(Object.fromEntries(Object.entries(list).map(([name, { bytes }]) => [name, bytes]))).toEqual(Object.fromEntries(sizes));
+    expect([...sizes.values()].reduce((sum, bytes) => sum + bytes, 0)).toBeLessThan(1_500_000);
+    for (const [name, { loop }] of Object.entries(list)) expect(loop !== undefined, name).toBe(name.endsWith('.webm'));
+  });
+
+  test.each(Object.keys(EFFECTS))('%s is heard, is not distorted, and ends in silence', (name) => {
+    const file = readFileSync(new URL(`${name}.wav`, folder));
+    const wave = new Int16Array(file.buffer.slice(file.byteOffset + 44, file.byteOffset + file.length));
+    const loudest = wave.reduce((most, x) => Math.max(most, Math.abs(x)), 0) / 32_768;
+    expect(loudest).toBeGreaterThan(0.1);
+    expect(loudest).toBeLessThan(0.95);
+    expect(Math.abs(wave.at(-1)!)).toBeLessThan(200);
   });
 });
