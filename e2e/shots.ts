@@ -38,7 +38,19 @@ export const SHOTS: Record<string, Shot> = {
   settings: { then: (page) => page.locator('.pages button').nth(0).click() },
   controls: { then: (page) => page.locator('.pages button').nth(1).click() },
   help: { then: (page) => page.locator('.pages button').nth(2).click() },
-  lobby: { snapshot: snapshotOf(null, { phase: 'lobby', seats: people.map((seat, i) => ({ ...seat, ready: i !== 3 })) }) },
+  lobby: {
+    snapshot: snapshotOf(null, { phase: 'lobby', seats: people.map((seat, i) => ({ ...seat, ready: i !== 3 })) }),
+    then: (page) => say(page, { t: 'plazaState', tokens: [], crates: [], coins: null, purses: [{ seat: 's0', coins: 12 }, { seat: 's3', coins: 4 }] }),
+  },
+  plaza: {
+    snapshot: snapshotOf(null, { phase: 'lobby', seats: SEATS.map((seat) => ({ ...seat, bot: false })) }),
+    then: async (page) => {
+      await page.getByRole('button', { name: /alun-alun|Plaza/ }).click();
+      await page.locator('.jump').waitFor({ state: 'attached' });
+      const [first, second] = [{ x: -3.2, y: 0, z: 6, turn: 2.6 }, { x: 0.8, y: 0, z: 7, turn: 1.4 }];
+      await say(page, { t: 'plazaState', tokens: [{ seat: 's2', at: first }, { seat: 's3', at: second }, { seat: 's1', at: { x: 5, y: 1, z: 7, turn: 1.6 } }], crates: [], coins: [0, 1, 2, 3, 4], purses: [{ seat: 's0', coins: 3 }] });
+    },
+  },
   roll: { snapshot: playing('roll') },
   buy: { snapshot: playing('buy') },
   auction: { snapshot: { ...playing('auction'), ...clock('auction', 6000) } },

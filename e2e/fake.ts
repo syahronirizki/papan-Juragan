@@ -50,7 +50,7 @@ export async function serve(page: Page): Promise<void> {
       }
       send(text: string) {
         if (text !== 'ping') heard.push(JSON.parse(text));
-        else this.dispatchEvent(new MessageEvent('message', { data: 'pong' }));
+        else queueMicrotask(() => this.dispatchEvent(new MessageEvent('message', { data: 'pong' }))); // never before it was sent
       }
       close() {}
     }
