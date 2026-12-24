@@ -198,6 +198,30 @@ progress {
   font-size: 1.125rem;
 }
 
+.bench {
+  position: fixed;
+  z-index: 2;
+  right: 0.75rem;
+  bottom: 0.75rem;
+  left: 0.75rem;
+  display: grid;
+  gap: 0.75rem;
+  max-width: 34rem;
+  max-height: calc(100dvh - 1.5rem);
+  margin-inline: auto;
+  padding: 0.75rem 1rem;
+  overflow: auto;
+  background: var(--enamel);
+  border-radius: 0.75rem;
+}
+
+.bench pre {
+  margin: 0;
+  font-size: 0.8125rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .debug {
   position: fixed;
   z-index: 2;

@@ -13,8 +13,10 @@ import { calm, settings } from './settings';
 import { loadSounds } from './speaker';
 
 const params = new URLSearchParams(location.search);
-export const debugScene = params.get('scene');
-const debug = params.has('debug') || debugScene !== null;
+/** Measures the stress scene for so many seconds, see scene/bench.ts. */
+const bench = params.has('bench') ? Number(params.get('bench')) || 60 : 0;
+export const debugScene = bench ? 'stress' : params.get('scene');
+const debug = params.has('debug') || (debugScene !== null && !bench);
 const wanted = params.get('quality');
 const quality = computed(() => settings.value.quality);
 
@@ -128,7 +130,9 @@ function mount(canvas: HTMLCanvasElement): () => void {
     };
     if (debug) Object.assign(window, { __juragan: { stage: own, table, open, room, shown, metrics: () => ({ ...own.measure(), ...table.report() }) } });
     await open();
-    if (!gone) own.benchmark();
+    if (gone) return;
+    own.benchmark();
+    if (bench) await (await import('./bench')).start(own, table, bench);
   };
   start().catch(fail);
   return () => {
