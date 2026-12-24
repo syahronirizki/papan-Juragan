@@ -84,6 +84,9 @@ const queue = new EventQueue({
 /** Whether the match waits for the player at this screen. */
 const isMine = (match: PublicState | null): boolean => match !== null && waitingFor(match).some((seat) => match.players[seat]!.id === mySeat.value);
 
+/** The match waits for the player at this screen, and the board has shown why. */
+export const called = computed(() => room.value?.phase === 'playing' && isMine(shown.value));
+
 function settle(played: boolean): void {
   const players = shown.value?.players ?? [];
   const seats = room.value?.seats ?? [];

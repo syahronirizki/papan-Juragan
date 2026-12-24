@@ -151,7 +151,8 @@ class Mixer {
 
 let mixer: Mixer | null = null;
 const awake = signal(false);
-const hidden = signal(document.hidden);
+/** Nobody can see the page: another tab is in front, or the phone is locked. */
+export const hidden = signal(document.hidden);
 /** The music that belongs to this moment. */
 export const piece = signal<Piece | null>(null);
 /** The match stands still. */

@@ -1,11 +1,13 @@
 import { TILES } from '@juragan/engine';
-import { effect } from '@preact/signals';
+import { computed, effect } from '@preact/signals';
+import { keepScreenOn } from './awake';
 import { PropertySheet, TradeSheet } from './dialogs';
 import { closeDeed, Hud } from './hud';
+import { t } from './i18n';
 import { listenKeys } from './input';
 import { myself } from './parts';
 import { Plaza } from './plaza';
-import { followLink, jump, leavePlaza, night, room, selected, shown, walk } from './room';
+import { called, followLink, jump, leavePlaza, night, room, selected, shown, walk } from './room';
 import { view, type Sheet } from './screen';
 import { ControlsSheet, HelpSheet, Join, Lobby, Menu, PauseSheet, Results, SettingsSheet } from './screens';
 import { calm, change, settings, type Action } from './settings';
@@ -44,6 +46,10 @@ listenKeys(perform, () => view.value.screen === 'plaza', walk);
 followLink();
 effect(() => void document.documentElement.classList.toggle('calm', calm.value));
 if (debugScene === null) {
+  keepScreenOn(computed(() => room.value?.phase === 'playing'));
+  // For whoever is looking at another tab, where the game is silent.
+  const title = document.title;
+  effect(() => void (document.title = called.value ? `${t('yourTurn')}! ${title}` : title));
   effect(() => void (piece.value = pieceFor(view.value.screen, night.value)));
   // The settings are the exception: whoever moves a volume there wants to hear it.
   effect(() => void (quiet.value = room.value?.phase === 'paused' && view.value.sheets.at(-1) !== 'settings'));
