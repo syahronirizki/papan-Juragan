@@ -20,6 +20,7 @@ No criterion of `spec/acceptance.md` may get worse. No new packages without aski
 |---|---|---|
 | 1.0.1 | The camera turns to the side of your token. A build plugin with known weaknesses is gone | live since 2026-12-24 |
 | 1.0.2 | Nobody misses their turn: the screen stays on, the tab says when it is your turn, and there is a list of what happened | live since 2026-12-24 |
+| 1.0.3 | Everybody can see how they stand: net worth and tiles of every player, who leads, and when the last round begins | proposed on 2026-12-24 |
 
 ### 1.0.1
 
@@ -55,6 +56,33 @@ Built on 2026-12-24, with two choices the plan left open:
 - When the match starts to wait for you while the list is open, it stays open. Its button then says "Giliran kamu!" with the time running round it. If it closed by itself, a finger on its way to "Tutup" would land on "Tawar" or "Terima tawaran".
 - The key is R. Whoever gave R to something else keeps that, and the list gets another free key.
 
+### 1.0.3
+
+Nothing new was reported from real play, so this comes from looking again. The match is won by net worth when the rounds are over, but the page shows net worth only on the results. During the match there is cash, and cash misleads.
+
+Measured on 2026-12-24 with bots, 400 matches for each line:
+
+| Mode | Matches that end at the last round | Of those, the player with the most cash does not win | Turns in the second half where the leader by cash is not the real leader |
+|---|---|---|---|
+| Cepat, 4 players | 100% | 49% | 58% |
+| Cepat, 2 players | 94% | 38% | 37% |
+| Normal, 4 players | 93% | 37% | 48% |
+| Normal, 3 players | 84% | 42% | 46% |
+
+In the second half 17 to 24 tiles have an owner (medians). To see what one player owns, you open tile after tile, or look for flags of a few pixels. A tap on a player does nothing.
+
+AC-6.3 says "net worth is score". It counts as passed because of the ranking at the end; this patch makes it true during the match as well.
+
+1. **A tap on a player shows how they stand.** Net worth and place, made up of cash, land and buildings, then their tiles by region, with buildings, mortgages and complete regions.
+   - The players at the top become buttons, so it takes no extra room. Inside you can switch between players. The key is P and starts with yourself.
+   - A tap on a tile in it shows that tile on the board.
+2. **The leader has a small mark** on their picture at the top, and a word for screen readers. By net worth, not by cash.
+3. **The last round is announced.** The top says "Putaran terakhir" instead of "Putaran 12 dari 12", and the panel says once that the richest wins after it, counting tiles and buildings.
+
+Net worth comes from the function of the rules package that also makes the final ranking. The rules, the numbers and the server stay as they are.
+
+**Done when** browser tests prove all three, in both languages and at the seven screen sizes for the new page; what it shows on the last turn equals the final ranking in whole matches; no panel covers the token (AC-6.8) and no tap on a player reaches the board (AC-6.9); and Roni has played a match with it.
+
 ## Later, or not at all
 
 | Item | Why it waits |
@@ -63,4 +91,5 @@ Built on 2026-12-24, with two choices the plan left open:
 | A limit on creating rooms | Needs a domain of one's own, see `docs/QA.md` |
 | Your own token stands on the name of its tile | The panel says the name. Moving the token would hide the price or a building instead |
 | Bots play faster | The wait is mostly watching what they do. Decide when somebody finds it long |
+| A tab that stays open during a release | Looked at on 2026-12-24: all 37 files of 1.0.1 still answered after the release of 1.0.2, also the four that 1.0.2 no longer has. Cloudflare keeps them for up to a week, without a promise. If one is missing, the page says so and offers to try again |
 | "Buat ruangan" is slow at times | Not seen again since the fix. Look again if it returns |
