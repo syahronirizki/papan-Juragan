@@ -60,6 +60,8 @@ const LONGEST = 0.1;
 const UPRIGHT = { x: 0, y: 0, z: 0, w: 1 };
 /** What looks up more than this is something to stand on, not to run into. */
 const FLAT = 0.7;
+/** So close a crate counts as something that is in the way. */
+const BESIDE = 0.05;
 /** How far a token is moved out of the way in one step. */
 const ASIDE = 0.2;
 /** Steps between two words about a crate. */
@@ -344,9 +346,11 @@ export class Square {
     }
 
     set(this.#before, now.x, now.y, now.z);
-    now.x += moved.x;
+    // The fence stops our own steps, but not always what others press us into.
+    const edge = PLAZA.half - RADIUS;
+    now.x = Math.max(-edge, Math.min(now.x + moved.x, edge));
     now.y += moved.y;
-    now.z += moved.z;
+    now.z = Math.max(-edge, Math.min(now.z + moved.z, edge));
     this.grounded = this.#control.computedGrounded() && speed.y <= 0;
     if (now.y <= (stands && !this.grounded ? STICK : 0)) {
       now.y = 0;
@@ -368,28 +372,40 @@ export class Square {
     const out = this.#out;
     out.x = out.y = out.z = 0;
     this.#inside.length = 0;
-    for (const { body } of this.#others.values()) {
-      const at = body.translation(this.#spot);
-      const apart = Math.hypot(x - at.x, z - at.z);
-      const into = RADIUS * 2 - apart;
-      if (into <= 0 || Math.abs(y + HALF_HEIGHT - at.y) > HALF_HEIGHT * 1.6) continue;
-      const outX = apart > 0.001 ? (x - at.x) / apart : 1;
-      const outZ = apart > 0.001 ? (z - at.z) / apart : 0;
-      out.x += outX * into;
-      out.z += outZ * into;
-      this.#inside.push(body.collider(0).handle);
-      this.#bump(wish, outX, 0, outZ, undefined);
-    }
+    let nearest = BESIDE;
+    let awayX = 0;
+    let awayZ = 0;
     for (const crate of this.#crates) {
       if (Math.hypot(crate.now.x - x, crate.now.z - z) > 1.4 || Math.abs(crate.now.y - y - HALF_HEIGHT) > 1.4) continue;
-      const contact = this.#collider.contactCollider(crate.body.collider(0), 0, this.#contact);
-      if (!contact || contact.distance >= 0) continue;
+      const contact = this.#collider.contactCollider(crate.body.collider(0), BESIDE, this.#contact);
+      if (!contact) continue;
       const { x: outX, y: outY, z: outZ } = contact.normal2;
+      if (contact.distance < nearest && outY < FLAT) {
+        nearest = contact.distance;
+        awayX = outX;
+        awayZ = outZ;
+      }
+      if (contact.distance >= 0) continue;
       out.x -= outX * contact.distance;
       out.y -= Math.max(outY, 0) * contact.distance;
       out.z -= outZ * contact.distance;
       if (outY < FLAT) this.#inside.push(crate.body.collider(0).handle);
       this.#bump(wish, outX, outY, outZ, crate);
+    }
+    for (const { body } of this.#others.values()) {
+      const at = body.translation(this.#spot);
+      const apart = Math.hypot(x - at.x, z - at.z);
+      const into = Math.max(RADIUS * 2 - apart, 0);
+      // Whoever is inside a crate gets away from it past a token that stands in the way.
+      if (apart > RADIUS * 2 + (nearest < 0 ? ASIDE : 0) || Math.abs(y + HALF_HEIGHT - at.y) > HALF_HEIGHT * 1.6) continue;
+      const outX = apart > 0.001 ? (x - at.x) / apart : 1;
+      const outZ = apart > 0.001 ? (z - at.z) / apart : 0;
+      // And it is not pressed into the crate, only out sideways.
+      const press = Math.min(outX * awayX + outZ * awayZ, 0);
+      out.x += (outX - awayX * press) * into;
+      out.z += (outZ - awayZ * press) * into;
+      this.#inside.push(body.collider(0).handle);
+      this.#bump(wish, outX, 0, outZ, undefined);
     }
     const far = Math.hypot(out.x, out.y, out.z);
     if (far <= ASIDE) return;

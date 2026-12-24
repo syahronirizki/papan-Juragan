@@ -296,7 +296,7 @@ describe('AC-3.2 AC-11.3 crates and other tokens', () => {
         const far = flat(target, square.me);
         const [dx, dz] = [(target.x - square.me.x) / far, (target.z - square.me.z) / far];
         square.update(1 / 60, now < 10_000 ? wish(dx, dz, i % (97 + seat * 13) === 0) : now < 10_500 ? wish(-dx, -dz) : STILL);
-        sound(square, 10);
+        sound(square, 30); // half a second: a crate that falls off the platform can land on somebody
         if (i % 6 === seat) up.push({ time: now + late / 2, from: seat, pose: { ...square.me }, crates: square.pushed() });
       });
     }
@@ -304,6 +304,20 @@ describe('AC-3.2 AC-11.3 crates and other tokens', () => {
       expect(flat(square.crates[single]!, players[0]!.square.crates[single]!)).toBeLessThan(0.02);
       square.dispose();
     }
+  });
+
+  it('another token that walks into ours does not press it into a crate', () => {
+    const square = new Square(RAPIER, at(0, 10));
+    const crate: Crate = { i: single, x: 0, y: CRATE / 2, z: 6, turn: [0, 0, 0, 1] };
+    square.place(crate);
+    square.put(at(0, 6 + CRATE / 2 + PLAZA.radius + 0.02));
+    square.setOther('s2', at(0, 7.95));
+    pass(square, 1.5, 60, STILL, () => {
+      crate.z = Math.min(crate.z + 0.02, 6.6); // somebody pushes it, with our token before it and another one behind that
+      square.place(crate);
+      sound(square, 10);
+    });
+    square.dispose();
   });
 
   it('two tokens cannot be in the same place', () => {
