@@ -8,10 +8,10 @@ Not measured yet. Add `?bench` to the address of the game: for 60 seconds it dra
 
 | Device | Address | For |
 |---|---|---|
-| ASUS Vivobook M1405YA, Chrome | `/?bench&quality=sedang` | AC-2.1, 2.11, 2.13, 4.6, 11.4 |
-| ASUS Vivobook M1405YA, Chrome | `/?bench&quality=tinggi` | AC-1.9: effects cost 2.5 ms or less |
-| MacBook Air M2/M3, Safari | `/?bench&quality=tinggi` | PRD section 6: 60 FPS |
-| Android phone, Chrome | `/?bench&quality=rendah` | AC-2.2, 2.13, 4.6 |
+| ASUS Vivobook M1405YA, Chrome | `https://papan-juragan.pages.dev/?bench&quality=sedang` | AC-2.1, 2.11, 2.13, 4.6, 11.4 |
+| ASUS Vivobook M1405YA, Chrome | `https://papan-juragan.pages.dev/?bench&quality=tinggi` | AC-1.9: effects cost 2.5 ms or less |
+| MacBook Air M2/M3, Safari | `https://papan-juragan.pages.dev/?bench&quality=tinggi` | PRD section 6: 60 FPS |
+| Android phone, Chrome | `https://papan-juragan.pages.dev/?bench&quality=rendah` | AC-2.2, 2.13, 4.6 |
 
 | Device | Level | Median FPS | p95 | p99 | Longest slow run | Effects | Taps | Date |
 |---|---|---|---|---|---|---|---|---|
