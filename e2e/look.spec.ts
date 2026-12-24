@@ -85,15 +85,16 @@ for (const name of Object.keys(SHOTS))
         await page.setViewportSize({ width, height });
         const where = `${phone} ${language}`;
         await expect.poll(() => flaws(page, true), where).toEqual([]);
-        const seen = await page.evaluate(() => {
+        const seen = await page.evaluate((name) => {
           const inside = (element: Element) => {
             const { top, bottom } = element.getBoundingClientRect();
             return top >= 0 && bottom <= innerHeight;
           };
           const say = document.querySelector('.deed .say') ?? document.querySelector('.now .say');
-          return { panels: [...document.querySelectorAll('.players .plate, .now, .deed, dialog')].every(inside), text: say ? [say.clientHeight, say.scrollHeight] : [0, 0], emotes: [...document.querySelectorAll('.emotes button')].every(inside) };
-        });
-        expect(seen.panels && seen.emotes, `nothing over the edge: ${where}`).toBe(true);
+          const pages = document.querySelector('.screen .pages');
+          return { entrance: name !== 'menu' || inside(pages!), panels: [...document.querySelectorAll('.players .plate, .now, .deed, dialog')].every(inside), text: say ? [say.clientHeight, say.scrollHeight] : [0, 0], emotes: [...document.querySelectorAll('.emotes button')].every(inside) };
+        }, name);
+        expect(seen.panels && seen.emotes && seen.entrance, `nothing over the edge: ${where}`).toBe(true);
         // A long text may scroll, but two lines can always be seen, and on a deed and in an auction all of it.
         expect(seen.text[0], `text in the panel: ${where}`).toBeGreaterThanOrEqual(['auction', 'deed'].includes(name) ? seen.text[1]! : Math.min(seen.text[1]!, 38));
       }

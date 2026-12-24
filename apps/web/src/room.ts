@@ -291,9 +291,24 @@ function forget(code: string): void {
 export function followLink(): void {
   const code = roomCodeSchema.safeParse(/^\/r\/(\w+)\/?$/.exec(location.pathname)?.[1]?.toUpperCase());
   if (!code.success) return;
+  if (recall(tokenKey(code.data))) return rejoin(code.data);
   roomCode.value = code.data;
   go('join');
-  if (recall(tokenKey(code.data))) joinRoom(code.data, nickname.value.trim() ? nickname.value : t('You'));
+}
+
+/** A match of an hour, and the two hours that a room then waits for somebody. */
+const KEPT = 3 * 60 * 60 * 1000;
+/** The room where this browser still has a seat, as far as it can tell without asking. */
+export function seatedIn(): string | null {
+  const code = recall('room');
+  return code && recall(tokenKey(code)) && Date.now() - Number(recall('seated')) < KEPT ? code : null;
+}
+
+/** Takes the seat again that this browser has there. */
+export function rejoin(code: string): void {
+  roomCode.value = code;
+  go('join');
+  joinRoom(code, nickname.value.trim() ? nickname.value : t('You'));
 }
 
 /** Gives the seat up for good. */
@@ -324,6 +339,7 @@ function receive(message: ServerMessage): void {
     case 'welcome':
       mySeat.value = message.seat;
       status.value = 'open';
+      remember('seated', String(Date.now()));
       showAddress(roomCode.value);
       take(message.snapshot);
       // The server has forgotten where we were on the Plaza.

@@ -43,6 +43,19 @@ type Shot = { snapshot?: Snapshot; then?: (page: Page) => Promise<unknown> };
 const key = (name: string) => (page: Page) => page.keyboard.press(name);
 export const SHOTS: Record<string, Shot> = {
   menu: {},
+  /** Closed by accident, and opened again without the link. */
+  seated: {
+    then: async (page) => {
+      await page.evaluate(() => {
+        localStorage.setItem('room', 'WWWWW'); // the widest there is
+        localStorage.setItem('token:WWWWW', '0'.repeat(32));
+        localStorage.setItem('seated', String(Date.now()));
+      });
+      await page.reload();
+      await page.locator('canvas.ready').waitFor({ timeout: 45_000 });
+      await page.getByRole('main').waitFor();
+    },
+  },
   join: { then: (page) => page.locator('.second').first().click() },
   settings: { then: (page) => page.locator('.pages button').nth(0).click() },
   controls: { then: (page) => page.locator('.pages button').nth(1).click() },

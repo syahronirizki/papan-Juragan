@@ -87,6 +87,53 @@ test('back leads from the Plaza to the lobby, and stays there with the way out i
   expect(page.url()).toBe(address);
 });
 
+test('whoever opened the game again without the link finds the way back to their seat', async ({ newPlayer }) => {
+  const page = await newPlayer(phone);
+  await page.goto('/?quality=rendah');
+  await expect(button(page, /Kembali ke ruangan/)).toBeHidden();
+  await page.getByLabel('Nama panggilan').fill('Ani');
+  await button(page, 'Buat ruangan').tap();
+  await expect(page.getByTestId('lobby')).toBeVisible();
+  const code = /\/r\/(\w{5})/.exec(page.url())![1]!;
+  await page.goto('/?quality=rendah');
+  await expect(page.getByRole('main').getByRole('button').first()).toContainText(`Kembali ke ruangan ${code}`);
+  await button(page, `Kembali ke ruangan ${code}`).tap();
+  await expect(page.getByTestId('lobby')).toBeVisible();
+  await expect(page.locator('.seats li')).toHaveCount(1); // the same seat, not a second one
+  expect(page.url()).toContain(`/r/${code}`);
+  // Gone for good.
+  await button(page, 'Keluar').tap();
+  await expect(page.getByTestId('menu')).toBeVisible();
+  await expect(button(page, /Kembali ke ruangan/)).toBeHidden();
+});
+
+test('the way back is no longer offered when the room is gone', async ({ newPlayer }) => {
+  const page = await newPlayer(phone);
+  await page.addInitScript(() => {
+    if (localStorage.getItem('room')) return;
+    localStorage.setItem('room', 'ZZZZZ');
+    localStorage.setItem('token:ZZZZZ', '0'.repeat(32));
+    localStorage.setItem('seated', String(Date.now()));
+  });
+  await page.goto('/?quality=rendah');
+  await button(page, 'Kembali ke ruangan ZZZZZ').tap();
+  await expect(page.locator('.notice')).toHaveText(/tidak ada|tidak ditemukan/);
+  await button(page, 'Kembali').tap();
+  await expect(page.getByTestId('menu')).toBeVisible();
+  await expect(button(page, /Kembali ke ruangan/)).toBeHidden();
+});
+
+test('a seat of yesterday is not offered', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('room', 'ZZZZZ');
+    localStorage.setItem('token:ZZZZZ', '0'.repeat(32));
+    localStorage.setItem('seated', String(Date.now() - 24 * 60 * 60 * 1000));
+  });
+  await page.goto('/?quality=rendah');
+  await expect(button(page, 'Buat ruangan')).toBeVisible();
+  await expect(button(page, /Kembali ke ruangan/)).toBeHidden();
+});
+
 test('back closes a page of the entrance, and leads from "Masuk ruangan" to the entrance', async ({ newPlayer }) => {
   const page = await newPlayer(phone);
   await page.goto('/?quality=rendah');

@@ -1442,6 +1442,11 @@ input[type='checkbox'],
     grid-column: 1 / -1;
   }
 
+  .screen[data-testid='menu'] form {
+    grid-template-columns: 1fr 1fr;
+    align-items: end;
+  }
+
   .invitation {
     grid-template-columns: 1fr auto;
     align-items: center;

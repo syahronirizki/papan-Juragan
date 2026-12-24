@@ -9,7 +9,7 @@ import { money, t, type TextKey } from './i18n';
 import { byTurn, earned, sentence } from './news';
 import { usePanel } from './panels';
 import { BackButton, BackToMatch, keyName, Main, myself, nameOf, Notice, Picture, seatInfo, Sheet, tileName } from './parts';
-import { alone, choosePiece, createRoom, enterPlaza, giveUp, joinRoom, leave, log, mySeat, nickname, practise, problem, purses, room, roomCode, selected, send, status } from './room';
+import { alone, choosePiece, createRoom, enterPlaza, giveUp, joinRoom, leave, log, mySeat, nickname, practise, problem, purses, rejoin, room, roomCode, seatedIn, selected, send, status } from './room';
 import { close, go, open } from './screen';
 import { ACTIONS, bind, change, DEFAULT_KEYS, settings, type Action, type Settings } from './settings';
 import { hear } from './speaker';
@@ -58,6 +58,7 @@ function NameField() {
 
 export function Menu() {
   const busy = status.value === 'connecting';
+  const seat = seatedIn();
   const create = (event: SubmitEvent) => {
     event.preventDefault();
     if (!busy) void createRoom();
@@ -65,9 +66,14 @@ export function Menu() {
   return (
     <Plate title="Juragan" name="menu">
       <p>{t('tagline')}</p>
+      {seat && (
+        <Main busy={busy} onPress={() => rejoin(seat)}>
+          {t('rejoin', { code: seat })}
+        </Main>
+      )}
       <form onSubmit={create}>
         <NameField />
-        <Main busy={busy}>{t('createRoom')}</Main>
+        {seat ? <button class="second" aria-disabled={busy || undefined}>{t('createRoom')}</button> : <Main busy={busy}>{t('createRoom')}</Main>}
       </form>
       <button
         type="button"
