@@ -42,6 +42,9 @@ const seatSchema = z.object({
 });
 export type SeatInfo = z.infer<typeof seatSchema>;
 
+/** How long a decision or a pause may take, in milliseconds. After a bid an auction goes on for less than this. */
+export const CLOCK = { turn: 45_000, auction: 15_000, trade: 30_000, debt: 60_000, pause: 180_000 };
+
 const clockSchema = z.object({
   kind: z.enum(['turn', 'auction', 'trade', 'debt', 'pause']),
   /** Server time in milliseconds. */

@@ -2,15 +2,13 @@
 // load a room, change it, store it and only then tell the players.
 import { chooseMove, count, createMatch, defaultMove, highlightsOf, newTally, publicView, reduce, waitingFor } from '@juragan/engine';
 import type { BotStyle, MatchState, ModeId, Move, Step, Tally } from '@juragan/engine';
-import { CLOSE, MAX_SEATS, PIECES, randomBelow } from '@juragan/protocol';
+import { CLOCK, CLOSE, MAX_SEATS, PIECES, randomBelow } from '@juragan/protocol';
 import type { ClientMessage, ErrorCode, Phase, Piece, SeatInfo, ServerMessage, Snapshot } from '@juragan/protocol';
 
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;
-const CLOCK = { turn: 45 * SECOND, auction: 15 * SECOND, trade: 30 * SECOND, debt: 60 * SECOND };
 const AFTER_BID = 8 * SECOND;
 const GRACE = 60 * SECOND;
-const PAUSE = 3 * MINUTE;
 const PAUSES = 2;
 const IDLE = 120 * MINUTE;
 const IDLE_UNUSED = 10 * MINUTE;
@@ -110,7 +108,7 @@ function clockOf({ phase, match, timers }: Room): Snapshot['clock'] {
   return clock && match ? { kind: clockKind(match.step), at: clock.at } : null;
 }
 
-const clockKind = ({ type }: Step): keyof typeof CLOCK => (type === 'auction' || type === 'trade' || type === 'debt' ? type : 'turn');
+const clockKind = ({ type }: Step): Exclude<keyof typeof CLOCK, 'pause'> => (type === 'auction' || type === 'trade' || type === 'debt' ? type : 'turn');
 
 const presence = ({ host, seats }: Room) => ({
   host,
@@ -164,7 +162,7 @@ function arrange({ room, now }: Work): void {
   for (const seat of seats) if (expected(seat) && !has('away', seat.id)) set(room, { kind: 'away', at: now + GRACE, seat: seat.id });
 
   if (phase !== 'paused') drop(room, 'pause');
-  else if (!isAlone(room) && !has('pause')) set(room, { kind: 'pause', at: now + PAUSE });
+  else if (!isAlone(room) && !has('pause')) set(room, { kind: 'pause', at: now + CLOCK.pause });
 
   set(room, { kind: 'idle', at: now + (seats.length === 0 ? IDLE_UNUSED : IDLE) });
 }
