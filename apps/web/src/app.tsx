@@ -1,14 +1,15 @@
 import { TILES } from '@juragan/engine';
 import { computed, effect } from '@preact/signals';
 import { keepScreenOn } from './awake';
+import { catchBack } from './back';
 import { PropertySheet, TradeSheet } from './dialogs';
 import { closeDeed, Hud } from './hud';
 import { t } from './i18n';
 import { listenKeys } from './input';
 import { myself } from './parts';
 import { Plaza } from './plaza';
-import { called, followLink, jump, leavePlaza, night, room, selected, shown, walk } from './room';
-import { view, type Sheet } from './screen';
+import { called, followLink, giveUp, jump, leavePlaza, night, room, selected, shown, walk } from './room';
+import { close, view, type Sheet } from './screen';
 import { ControlsSheet, HelpSheet, HistorySheet, Join, Lobby, Menu, PauseSheet, PlayerSheet, Results, SettingsSheet } from './screens';
 import { calm, change, settings, type Action } from './settings';
 import { pieceFor } from './sound';
@@ -42,10 +43,19 @@ function perform(action: Action): void {
   }
 }
 
+/** What is open is closed. With nothing open the way out comes into sight, but whoever wants to take it has to say so. */
+function goBack(): void {
+  if (close()) return;
+  if (view.value.screen === 'join') return giveUp();
+  perform('menu');
+  document.querySelector<HTMLElement>('.screen [data-key=leave]')?.focus({ focusVisible: true });
+}
+
 listenKeys(perform, () => view.value.screen === 'plaza', walk);
 followLink();
 effect(() => void document.documentElement.classList.toggle('calm', calm.value));
 if (debugScene === null) {
+  catchBack(computed(() => view.value.screen !== 'menu' || view.value.sheets.length > 0), goBack);
   keepScreenOn(computed(() => room.value?.phase === 'playing'));
   // For whoever is looking at another tab, where the game is silent.
   const title = document.title;

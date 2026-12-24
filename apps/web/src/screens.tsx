@@ -215,7 +215,7 @@ export function Lobby() {
         {reason && <p>{reason}</p>}
         <Notice />
         <div class="buttons">
-          <button type="button" class="second" onClick={leave}>
+          <button type="button" class="second" data-key="leave" onClick={leave}>
             {t('leave')}
           </button>
           {isHost ? (
@@ -277,7 +277,7 @@ export function Results({ state }: { state: PublicState }) {
       <div class="foot">
         <Notice />
         <div class="buttons">
-          <button type="button" class="second" onClick={leave}>
+          <button type="button" class="second" data-key="leave" onClick={leave}>
             {t('leave')}
           </button>
           <Main onPress={() => send({ t: 'rematch' })}>{t('rematch')}</Main>

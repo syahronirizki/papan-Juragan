@@ -208,7 +208,7 @@ const WHY: Record<number, TextKey> = {
 const tokenKey = (code: string): string => `token:${code}`;
 
 /** The address is an invitation to this room, and brings the player back after a reload. */
-const showAddress = (code: string | null): void => history.replaceState(null, '', (code ? `/r/${code}` : '/') + location.search);
+const showAddress = (code: string | null): void => history.replaceState(history.state, '', (code ? `/r/${code}` : '/') + location.search);
 
 /** Goes up when the player gives up, so that a room that is still being made does not open after all. */
 let attempt = 0;
