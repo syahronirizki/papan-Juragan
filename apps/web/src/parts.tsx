@@ -1,7 +1,7 @@
 // Pieces that several screens, panels and dialogs are made of.
 import { TILES, type PublicState, type Seat } from '@juragan/engine';
 import type { Piece, SeatInfo } from '@juragan/protocol';
-import type { ComponentChildren } from 'preact';
+import type { ComponentChildren, TargetedPointerEvent } from 'preact';
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { money, t } from './i18n';
 import { allowed, called, deadline, mySeat, problem, room, status } from './room';
@@ -166,6 +166,43 @@ interface AmountProps {
   onChange(value: string): void;
 }
 
+/** One step for a tap. Held down it goes on by itself, and after ten steps five at a time. */
+function Step({ label, onStep, children }: { label: string; onStep(times: number): void; children: ComponentChildren }) {
+  const latest = useRef(onStep);
+  latest.current = onStep;
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const held = useRef(false);
+  const stop = () => clearTimeout(timer.current);
+  useEffect(() => stop, []);
+  const start = ({ button, pointerId, currentTarget }: TargetedPointerEvent<HTMLButtonElement>) => {
+    if (button !== 0) return;
+    currentTarget.releasePointerCapture(pointerId); // or a finger that slides off would not be noticed
+    stop();
+    held.current = false;
+    let steps = 0;
+    const next = () => {
+      held.current = true;
+      latest.current(++steps > 10 ? 5 : 1);
+      timer.current = setTimeout(next, 80);
+    };
+    timer.current = setTimeout(next, 400);
+  };
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      onPointerDown={start}
+      onPointerUp={stop}
+      onPointerLeave={stop}
+      onPointerCancel={stop}
+      onContextMenu={(event) => event.preventDefault()}
+      onClick={({ detail }) => (detail === 0 || !held.current) && onStep(1)}
+    >
+      {children}
+    </button>
+  );
+}
+
 export function Amount({ id, label, value, min, max, step, bare = false, onChange }: AmountProps) {
   const move = (by: number) => onChange(String(Math.min(Math.max((Number(value) || 0) + by, min), max)));
   return (
@@ -174,13 +211,13 @@ export function Amount({ id, label, value, min, max, step, bare = false, onChang
         {label}
       </label>
       <div class="stepper">
-        <button type="button" aria-label={t('less', { what: label })} onClick={() => move(-step)}>
+        <Step label={t('less', { what: label })} onStep={(times) => move(-step * times)}>
           −
-        </button>
+        </Step>
         <input id={id} name={id} type="number" inputMode="numeric" min={min} max={max} value={value} required onInput={(event) => onChange(event.currentTarget.value)} />
-        <button type="button" aria-label={t('more', { what: label })} onClick={() => move(step)}>
+        <Step label={t('more', { what: label })} onStep={(times) => move(step * times)}>
           +
-        </button>
+        </Step>
       </div>
     </div>
   );

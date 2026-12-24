@@ -11,6 +11,11 @@ const back = async (page: Page) => {
   await page.evaluate(() => void setTimeout(() => history.back()));
   await page.waitForTimeout(400);
 };
+/** Some other page, before the game. */
+const cameFrom = async (page: Page) => {
+  await page.route('**/before', (route) => route.fulfill({ contentType: 'text/html', body: 'Before' }));
+  await page.goto('/before');
+};
 const phone = { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true };
 
 test('back closes what is open in a match, then shows its menu, and never leaves', async ({ newPlayer }) => {
@@ -48,6 +53,7 @@ test('back closes what is open in a match, then shows its menu, and never leaves
 
 test('whoever chooses to leave the match is at the entrance, and back leaves the page from there', async ({ newPlayer }) => {
   const page = await newPlayer(phone);
+  await cameFrom(page);
   await enter(page, snapshotOf(state));
   await page.locator('.player .over').first().tap();
   await back(page);
@@ -62,7 +68,7 @@ test('whoever chooses to leave the match is at the entrance, and back leaves the
   await expect(page.getByTestId('menu')).toBeVisible();
   expect(new URL(page.url()).pathname).toBe('/');
   await back(page);
-  expect(page.url()).toBe('about:blank'); // where one came from
+  await expect(page).toHaveURL(/before$/);
 });
 
 test('back leads from the Plaza to the lobby, and stays there with the way out in sight', async ({ newPlayer }) => {
@@ -136,6 +142,7 @@ test('a seat of yesterday is not offered', async ({ page }) => {
 
 test('back closes a page of the entrance, and leads from "Masuk ruangan" to the entrance', async ({ newPlayer }) => {
   const page = await newPlayer(phone);
+  await cameFrom(page);
   await page.goto('/?quality=rendah');
   await button(page, 'Pengaturan').tap();
   await expect(page.getByTestId('settings')).toBeVisible();
@@ -151,7 +158,7 @@ test('back closes a page of the entrance, and leads from "Masuk ruangan" to the 
   await expect(page.getByTestId('settings')).toBeHidden();
   await page.waitForTimeout(400);
   await back(page);
-  expect(page.url()).toBe('about:blank'); // where one came from
+  await expect(page).toHaveURL(/before$/);
 });
 
 test('after a reload in the match back still shows the menu', async ({ newPlayer }) => {

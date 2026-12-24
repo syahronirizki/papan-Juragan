@@ -470,6 +470,10 @@ input[type='number'] {
   color: var(--cobalt);
   font-size: 1.375rem;
   font-weight: 700;
+  /* Holding it selects nothing. */
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
 }
 
 .amount {
