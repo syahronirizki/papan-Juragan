@@ -1,10 +1,15 @@
 // The renderer, the one clock, the camera and the quality level. What stands on the stage is in world.ts.
 import { BloomEffect, EffectComposer, EffectPass, RenderPass, SMAAEffect, ToneMappingEffect, ToneMappingMode, VignetteEffect } from 'postprocessing';
 import { HalfFloatType, MathUtils, NeutralToneMapping, NoToneMapping, PCFShadowMap, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
+import { freeArea, type Box } from './area.ts';
 import { CameraRig, fovFor, tableView } from './camera.ts';
 import { Judge, LEVELS, type Level, type LevelName } from './quality.ts';
 
 const LONGEST_STEP = 0.1;
+/** However much the panels cover, the camera does not go wider than when they left this share of the height. */
+const LEAST = 0.35;
+/** How fast the picture moves to the part of the screen that is free now. */
+const SHIFT_SPEED = 7;
 
 export interface Metrics {
   level: LevelName;
@@ -34,14 +39,21 @@ export class Stage {
   onTap: ((x: number, y: number) => void) | null = null;
 
   readonly #canvas: HTMLCanvasElement;
-  readonly #calm = matchMedia('(prefers-reduced-motion: reduce)');
+  readonly #calm: () => boolean;
   readonly #resizer: ResizeObserver;
-  readonly #listeners = new AbortController();
-  /** Chooses the quality level; there is none when the page asked for a level by name. */
-  readonly #judge: Judge | null;
+  /** Chooses the quality level; there is none when a level was asked for by name. */
+  #judge: Judge | null;
   readonly #times = new Float32Array(240);
-  readonly #pointers = new Map<number, { x: number; y: number }>();
-  #tap: { x: number; y: number } | null = null;
+  /** What lies over the canvas. */
+  #panels: readonly Box[] = [];
+  /** Width by height of the part that is free. The camera frames everything for that part, as if it were the whole canvas. */
+  #shape = 1;
+  /** How far its middle is from the middle of the canvas, and how wide the lens has to be. */
+  readonly #lens = { x: 0, y: 0, wide: 0 };
+  readonly #goal = { x: 0, y: 0, wide: 0 };
+  /** The size of the canvas that everything is set up for. */
+  #width = 0;
+  #height = 0;
   #timesAt = 0;
   #composer: EffectComposer | null = null;
   #bloom: BloomEffect | null = null;
@@ -54,21 +66,22 @@ export class Stage {
   /** The camera's last order, if that was to show the whole table: then a resize has to fit it again. */
   #tableOrder = -1;
 
-  constructor(canvas: HTMLCanvasElement, level?: LevelName) {
+  /** `calm` tells whether the player asked for less motion. */
+  constructor(canvas: HTMLCanvasElement, calm: () => boolean, level?: LevelName) {
     this.#canvas = canvas;
+    this.#calm = calm;
     this.#judge = level ? null : new Judge();
     this.#level = level ?? 'tinggi';
     this.renderer = new WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false });
     this.renderer.shadowMap.type = PCFShadowMap;
     this.renderer.shadowMap.autoUpdate = false;
     this.renderer.info.autoReset = false; // counted per frame, shadows and effects included
-    this.rig = new CameraRig(this.camera, () => this.#calm.matches);
+    this.rig = new CameraRig(this.camera, calm);
     const { geometries, textures } = this.renderer.info.memory;
     this.metrics = { level: this.#level, pixelRatio: 1, frame: 0, p95: 0, calls: 0, triangles: 0, geometries, textures, programs: 0, width: 0, height: 0 };
     this.setLevel(this.#level);
     this.#resizer = new ResizeObserver(() => this.#resize());
     this.#resizer.observe(canvas);
-    this.#listen();
     this.renderer.setAnimationLoop(this.#frame);
   }
 
@@ -87,7 +100,7 @@ export class Stage {
   }
 
   showTable(seconds: number): void {
-    this.rig.go(tableView(this.camera.aspect), seconds);
+    this.rig.go(tableView(this.#shape), seconds);
     this.#tableOrder = this.rig.orders;
   }
 
@@ -122,12 +135,29 @@ export class Stage {
     this.#resize();
   }
 
+  /** Tells what lies over the canvas, so that the camera can show things beside it. */
+  setPanels(panels: readonly Box[]): void {
+    this.#panels = panels;
+    // The window has another size and we have not heard yet: then everything is framed anew in a moment, at once.
+    if (this.#canvas.clientWidth !== this.#width || this.#canvas.clientHeight !== this.#height) return;
+    const before = this.#shape;
+    this.#frameFree();
+    if (this.atTable && Math.abs(this.#shape - before) > 0.01) this.showTable(0.5);
+  }
+
   /** Builds every shader before the scene is shown, so the first frames do not stutter. */
   async prepare(): Promise<void> {
     this.renderer.setRenderTarget(this.#composer?.inputBuffer ?? null);
     const ready = this.renderer.compileAsync(this.scene, this.camera);
     this.renderer.setRenderTarget(null);
     await ready;
+  }
+
+  /** Goes to a level by name, or finds out with null which one this computer can keep up. */
+  choose(level: LevelName | null): void {
+    this.#judge = level ? null : new Judge();
+    this.setLevel(level ?? 'tinggi');
+    this.benchmark();
   }
 
   /** Measures two seconds of real frames and picks the level that this computer can keep up. */
@@ -138,7 +168,6 @@ export class Stage {
   dispose(): void {
     this.renderer.setAnimationLoop(null);
     this.#resizer.disconnect();
-    this.#listeners.abort();
     this.#composer?.dispose();
     this.renderer.dispose();
   }
@@ -152,6 +181,7 @@ export class Stage {
     this.renderer.info.reset();
     this.onFrame(delta);
     this.rig.update(delta);
+    this.#shift(delta);
     if (!this.#judge || this.#judge.drawing) this.#render(delta);
     const next = this.#judge?.add(milliseconds);
     if (next) this.setLevel(next.level, next.scale);
@@ -182,6 +212,8 @@ export class Stage {
   #resize(): void {
     const { clientWidth: width, clientHeight: height } = this.#canvas;
     if (!width || !height) return;
+    this.#width = width;
+    this.#height = height;
     this.#devicePixels = devicePixelRatio;
     this.metrics.pixelRatio = Math.min(devicePixelRatio, this.level.pixelRatio) * this.#scale;
     this.renderer.setPixelRatio(this.metrics.pixelRatio);
@@ -190,55 +222,41 @@ export class Stage {
     this.metrics.width = this.renderer.domElement.width;
     this.metrics.height = this.renderer.domElement.height;
     this.camera.aspect = width / height;
-    this.camera.fov = fovFor(this.camera.aspect);
-    this.camera.updateProjectionMatrix();
+    this.#frameFree();
+    Object.assign(this.#lens, this.#goal);
+    this.#project();
     if (this.atTable) this.showTable(this.rig.moving ? 0.5 : 0);
     if (this.onFrame) this.#render(0); // resizing clears the canvas; do not show it empty
   }
 
-  /** Drag to look around, wheel or pinch to come closer. */
-  #listen(): void {
-    const options = { signal: this.#listeners.signal };
-    const canvas = this.#canvas;
-    canvas.addEventListener('pointerdown', (event) => {
-      if (event.button !== 0) return;
-      this.#pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
-      this.#tap = this.#pointers.size === 1 ? { x: event.clientX, y: event.clientY } : null;
-      canvas.setPointerCapture(event.pointerId);
-    }, options);
-    canvas.addEventListener('pointermove', (event) => {
-      const pointer = this.#pointers.get(event.pointerId);
-      if (!pointer) return;
-      if (event.buttons === 0) {
-        this.#pointers.delete(event.pointerId); // let go somewhere we could not see
-        return;
-      }
-      // A finger is never quite still, so a few pixels are not a drag yet.
-      if (this.#tap && Math.hypot(event.clientX - this.#tap.x, event.clientY - this.#tap.y) < 6) return;
-      this.#tap = null;
-      const before = this.#spread();
-      const [dx, dy] = [event.clientX - pointer.x, event.clientY - pointer.y];
-      pointer.x = event.clientX;
-      pointer.y = event.clientY;
-      if (this.#pointers.size === 1) this.rig.orbit(-dx * 0.006, -dy * 0.005);
-      else if (before > 0) this.rig.zoom(MathUtils.clamp(before / this.#spread(), 0.5, 2));
-    }, options);
-    canvas.addEventListener('pointerup', () => {
-      const { left, top, width, height } = canvas.getBoundingClientRect();
-      if (this.#tap) this.onTap?.(((this.#tap.x - left) / width) * 2 - 1, 1 - ((this.#tap.y - top) / height) * 2);
-      this.#tap = null;
-    }, options);
-    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) canvas.addEventListener(type, (event) => this.#pointers.delete(event.pointerId), options);
-    canvas.addEventListener('wheel', (event) => {
-      event.preventDefault();
-      this.rig.zoom(Math.exp(MathUtils.clamp(event.deltaY, -200, 200) * 0.0012));
-    }, { ...options, passive: false });
+  #frameFree(): void {
+    const { clientWidth: width, clientHeight: height } = this.#canvas;
+    if (!width || !height) return;
+    const { left, top, right, bottom } = freeArea(width, height, this.#panels);
+    const down = Math.max(bottom - top, height * LEAST);
+    this.#shape = (right - left) / down;
+    this.#goal.x = (left + right - width) / 2;
+    this.#goal.y = (top + bottom - height) / 2;
+    this.#goal.wide = Math.tan(MathUtils.degToRad(fovFor(this.#shape)) / 2) * (height / down);
   }
 
-  /** Distance between two fingers. */
-  #spread(): number {
-    if (this.#pointers.size !== 2) return 0;
-    const [a, b] = this.#pointers.values();
-    return Math.hypot(a!.x - b!.x, a!.y - b!.y);
+  /** Panels come and go all the time, so the picture glides instead of jumping. */
+  #shift(delta: number): void {
+    const [lens, goal] = [this.#lens, this.#goal];
+    if (lens.x === goal.x && lens.y === goal.y && lens.wide === goal.wide) return;
+    const near = Math.abs(lens.x - goal.x) + Math.abs(lens.y - goal.y) < 0.5 && Math.abs(lens.wide - goal.wide) < 0.001;
+    if (near || this.#calm()) Object.assign(lens, goal);
+    else {
+      lens.x = MathUtils.damp(lens.x, goal.x, SHIFT_SPEED, delta);
+      lens.y = MathUtils.damp(lens.y, goal.y, SHIFT_SPEED, delta);
+      lens.wide = MathUtils.damp(lens.wide, goal.wide, SHIFT_SPEED, delta);
+    }
+    this.#project();
+  }
+
+  #project(): void {
+    const { clientWidth: width, clientHeight: height } = this.#canvas;
+    this.camera.fov = MathUtils.radToDeg(Math.atan(this.#lens.wide)) * 2;
+    this.camera.setViewOffset(width, height, -this.#lens.x, -this.#lens.y, width, height); // updates the projection too
   }
 }

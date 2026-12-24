@@ -1,16 +1,16 @@
 // A match on the board. It plays what happened, and afterwards makes sure that the board shows what the server says.
 import type { GameEvent, PublicState } from '@juragan/engine';
 import { BoxGeometry, CylinderGeometry, Group, MathUtils, Matrix4, Mesh, MeshBasicMaterial, Quaternion, Raycaster, RingGeometry, Vector2, Vector3, type InstancedBufferAttribute, type InstancedMesh } from 'three';
-import { PLAYER_COLORS } from '../colors.ts';
+import { PLAYER_COLORS, tileColor } from '../colors.ts';
 import type { Asset } from './assets.ts';
-import { diceView } from './camera.ts';
+import { diceView, tileView } from './camera.ts';
 import { poseOf, secondsOf, tumble, turnFor, type Throw } from './dice.ts';
 import { pointOn, PLATE_TOP, tileAt, TILES } from './layout.ts';
 import { dyed } from './materials.ts';
 import { arc, Motion, pop, smooth } from './motion.ts';
 import { FLOOR } from './throw.ts';
 import { Tokens } from './tokens.ts';
-import { tileColor, type World } from './world.ts';
+import type { World } from './world.ts';
 import type { Stage } from './stage.ts';
 
 type Dice = readonly [number, number];
@@ -244,6 +244,24 @@ export class MatchView {
     this.#stage.touch();
   }
 
+  /** The player asks to see whoever is playing. */
+  lookAtTurn(): void {
+    if (this.#active < 0) return;
+    this.#goTo(this.#active);
+    this.#order = this.#stage.rig.orders;
+  }
+
+  /** Back to where the camera would be by itself. */
+  lookBack(): void {
+    if (this.#active === this.#cast.me && this.#active >= 0 && !this.#stage.rig.calm) return this.lookAtTurn();
+    this.#stage.showTable(0.6);
+    this.#order = this.#stage.rig.orders;
+  }
+
+  lookAtTile(tile: number): void {
+    this.#stage.rig.go(tileView(tile), 0.5);
+  }
+
   highlight(tile: number | null): void {
     this.#frame.visible = tile !== null;
     if (tile === null) return;
@@ -421,8 +439,12 @@ export class MatchView {
   }
 
   #comeTo(seat: number): void {
+    this.#look(seat, () => this.#goTo(seat));
+  }
+
+  #goTo(seat: number): void {
     const { x, z } = this.#beside(this.#tokens!.at(seat));
-    this.#look(seat, () => this.#stage.rig.go({ x, y: 0.1, z, distance: 6.5, polar: 0.75, azimuth: 0 }, 0.8));
+    this.#stage.rig.go({ x, y: 0.1, z, distance: 6.5, polar: 0.75, azimuth: 0 }, 0.8);
   }
 
   /** What to look at to see a token: a little towards the middle, where the board is, and not the bare table. */

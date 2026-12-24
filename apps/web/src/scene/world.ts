@@ -23,6 +23,7 @@ import {
 } from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import board from '../../../../spec/board.json';
+import { tileColor } from '../colors.ts';
 import { partOf, type Asset } from './assets.ts';
 import { BUILDING_BACK, DISH, ICONS, ISLANDS, OBSTACLES, PLATE_TOP, REGIONS, spotOf, TABLE_Y, TILES, type Region } from './layout.ts';
 import { lightAt } from './light.ts';
@@ -30,7 +31,6 @@ import { Materials, type MaterialKind } from './materials.ts';
 import type { Level } from './quality.ts';
 import type { Stage } from './stage.ts';
 
-const SIGN_COLORS: Record<string, string> = { transport: '#1D4E9E', card: '#2F7D4F', tax: '#C4311F', corner: '#1B2350' };
 const SIGNS: Record<string, (typeof ICONS)[number]> = {
   kabar: 'kabar',
   rezeki: 'rezeki',
@@ -45,11 +45,6 @@ const SIGNS: Record<string, (typeof ICONS)[number]> = {
 };
 const BUILDINGS = ['warung', 'ruko', 'pasar', 'mal'] as const;
 const UP = new Vector3(0, 1, 0);
-
-export const tileColor = (index: number): string => {
-  const tile = board.tiles[index]!;
-  return 'region' in tile && tile.region ? board.regions[tile.region as Region].color : SIGN_COLORS[tile.type]!;
-};
 
 /** The same vertices with room for per-instance attributes, so that the shared asset stays as it was. */
 export function shallow(source: BufferGeometry): BufferGeometry {
