@@ -168,14 +168,20 @@ it('draws no shadows again while nothing moves', () => {
 });
 
 it('starts again at the entrance after the connection was gone, with nobody it does not know of', () => {
-  const { plaza, said, pass, token } = visit();
+  const { plaza, said, pass, token, one } = visit();
   plaza.walk(0, 1);
   plaza.news({ ...NOTHING, tokens: [{ seat: 's1', at: { x: 0, y: 0, z: 0, turn: 0 } }] });
   pass(1);
   plaza.walk(0, 0);
   said.length = 0;
+  plaza.news({ ...NOTHING, crates: [{ i: 3, x: -3, y: 0.55, z: 8, turn: [0, 0, 0, 1], by: 's1' }] });
+  pass(0.5);
+  said.length = 0;
   plaza.start(GUESTS);
   pass(0.2);
+  // The server only names the crates that were pushed, so the others have to be where they always start.
+  expect(one('crate', 3).x).toBeCloseTo(CRATES[3][0]);
+  expect(one('crate', 3).z).toBeCloseTo(CRATES[3][2]);
   expect(said[0]!.at).toMatchObject({ x: ENTRANCES[0][0], z: ENTRANCES[0][1] });
   expect(token(1).visible).toBe(false);
 });
@@ -188,6 +194,16 @@ it('keeps everybody where they are when somebody else takes a seat', () => {
   pass(0.1);
   expect([0, 1, 2, 3].map((seat) => token(seat).visible)).toEqual([true, true, false, false]);
   expect(token(1).position.x * PLAZA_UNITS).toBeCloseTo(5);
+});
+
+it('leaves no shadow behind when a seat goes away', () => {
+  const { plaza, pass, blobs } = visit();
+  plaza.news({ ...NOTHING, tokens: [{ seat: 's3', at: { x: 5, y: 0, z: 0, turn: 0 } }] });
+  pass(0.5);
+  expect(blobs.get(36 + 3)).toBeGreaterThan(0);
+  plaza.cast(GUESTS.slice(0, 3));
+  pass(0.1);
+  expect(blobs.get(36 + 3)).toBe(0);
 });
 
 it('AC-8.8 gives everything back', () => {

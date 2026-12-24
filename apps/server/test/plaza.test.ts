@@ -1,5 +1,6 @@
 import { evictDurableObject, runInDurableObject } from 'cloudflare:test';
-import { COIN_SPOTS, ENTRANCES, PLAZA, type Crate, type Pose, type ServerMessage } from '@juragan/protocol';
+import type { GameRoom } from '../src/index.ts';
+import { CLOSE, COIN_SPOTS, CRATES, ENTRANCES, PLAZA, type Crate, type Pose, type ServerMessage } from '@juragan/protocol';
 import { describe, expect, it, vi } from 'vitest';
 import { join, newRoom, read, startMatch, type Player } from './client.ts';
 
@@ -130,6 +131,33 @@ describe('the Plaza', () => {
     expect(states(ani)).toHaveLength(1);
   });
 
+  it('lets a line catch up that held two seconds of steps back, but not a flood', async () => {
+    const { ani, budi } = await three();
+    move(ani, entrance(0));
+    move(budi, entrance(1));
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+    for (let i = 1; i <= 30; i++) move(ani, pose(-3, 10 - i * 0.3));
+    await budi.until('the last step', () => states(budi).at(-1)!.tokens[0]?.at?.z === 1);
+    for (let i = 0; i < 40; i++) move(ani, pose(-3, 1));
+    expect(await ani.closed).toBe(CLOSE.tooFast);
+  });
+
+  it('does not take away somebody who is back when their old connection ends at last', async () => {
+    const { room, ani, budi } = await three();
+    move(ani, entrance(0));
+    move(budi, entrance(1));
+    await settled(budi);
+    const old = await runInDurableObject(room, (_, state) => state.getWebSockets().find((socket) => (socket.deserializeAttachment() as { seat: string }).seat === ani.seat)!);
+    const back = await join(room, 'Ani', ani.token);
+    await ani.closed;
+    move(back, entrance(0));
+    await settled(back);
+    const before = states(budi).length;
+    await runInDurableObject(room, (object: GameRoom) => object.webSocketClose(old));
+    await settled(budi);
+    expect(states(budi).slice(before)).toEqual([]);
+  });
+
   it('AC-3.8 gives a coin to the first who touches it, and to nobody else', async () => {
     const { ani, budi, citra } = await three();
     move(ani, entrance(0));
@@ -163,7 +191,26 @@ describe('the Plaza', () => {
     move(citra, entrance(2));
     await citra.until('the square', () => states(citra).length > 0);
     expect(states(citra)[0]!.crates).toEqual([{ ...crate, by: ani.seat }]);
-    expect(states(ani).flatMap(({ crates }) => crates)).toEqual([]); // who pushed it knows
+    // Who pushed it knows. What did not count is where it always was.
+    const first = (i: number) => ({ i, x: CRATES[i]![0], y: CRATES[i]![1], z: CRATES[i]![2], turn: [0, 0, 0, 1] });
+    expect(states(ani).flatMap(({ crates }) => crates)).toEqual([1, 3].map((i) => expect.objectContaining(first(i))));
+    // Neither does one that came with a step that was too fast.
+    move(ani, { ...entrance(0), z: -10 }, [crate, { ...crate, i: 0 }]);
+    await ani.until('put back', () => states(ani).some(({ tokens }) => tokens.some(({ seat }) => seat === ani.seat)));
+    expect(states(ani).at(-1)!.crates).toEqual([{ ...crate, by: ani.seat }, expect.objectContaining(first(0))]);
+  });
+
+  it('follows a crate that still falls after its player has run off', async () => {
+    const { ani, budi } = await three();
+    move(ani, entrance(0));
+    move(budi, entrance(1));
+    await settled(budi);
+    const crate: Crate = { i: 2, x: -6.5, y: 1.6, z: 9, turn: [0, 0, 0, 1] };
+    move(ani, entrance(0), [crate]);
+    move(ani, { ...entrance(0), x: -2.1 }, [{ ...crate, y: 0.55, x: -6.9 }]);
+    await budi.until('the crate on the ground', () => states(budi).some(({ crates }) => crates[0]?.y === 0.55));
+    move(ani, { ...entrance(0), x: -2.1 }, [{ ...crate, x: 6 }]); // that was not a fall
+    await ani.until('the truth', () => states(ani).some(({ crates }) => crates[0]?.x === -6.9));
   });
 
   it('lets one player at a time decide where a crate is', async () => {

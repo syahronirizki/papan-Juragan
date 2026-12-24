@@ -31,6 +31,11 @@ export const COIN_SPOTS = [
   [-10, 0, -10], [10, 0, -10], [10, 0, -1], [-10, 0, 10], [10.8, 0, 10.8], [4.5, 0.8, 7], [-4, 0, -3], [4.5, 0, -3.5], [0, 0, -10.5], [-6, 0, 0.5],
 ] as const;
 
+/** The side of a crate. */
+export const CRATE = 1.1;
+/** Where the crates are at first: two with one on top, and two alone. */
+export const CRATES = [[-7.1, CRATE / 2, 3], [-5.9, CRATE / 2, 3], [-6.5, CRATE * 1.5, 3], [-8.5, CRATE / 2, 7.5], [9.5, CRATE / 2, 2.5]] as const;
+
 const coordinate = z.number().min(-1000).max(1000);
 const place = { x: coordinate, y: coordinate, z: coordinate };
 /** Where the feet of a token are, and which way it looks. */

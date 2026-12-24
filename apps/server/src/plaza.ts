@@ -1,6 +1,6 @@
 // The rules of the Plaza. No storage, sockets or clock in here: index.ts keeps what these functions return with the
 // sockets, so that nothing is written down and the square is still there after the object has slept.
-import { COIN_SPOTS, ENTRANCES, inPlaza, PLAZA } from '@juragan/protocol';
+import { COIN_SPOTS, CRATES, ENTRANCES, inPlaza, PLAZA } from '@juragan/protocol';
 import type { Crate, CrateNews, Pose } from '@juragan/protocol';
 
 /** One player on the square. */
@@ -55,20 +55,27 @@ export function takeCoin({ coins }: Square, { x, y, z }: Pose, randomBelow: (lim
 }
 
 /**
- * Keeps the crates that a token here can have pushed. Each crate follows one player at a time: when two push the same
+ * Keeps the crates that a token here can have pushed, and says where the others really are. Without a place nothing
+ * counts. A crate that its player has let go of may still fall, so it only has to be near where it was. Each crate follows one player at a time: when two push the same
  * one, both work out for themselves where it goes, and it cannot be in two places.
  */
-export function push(square: Square, crates: readonly Crate[], { x, z }: Pose, by: string, now: number): { pushed: CrateNews[]; refused: CrateNews[] } {
+export function push(square: Square, crates: readonly Crate[], token: Pose | null, by: string, now: number): { pushed: CrateNews[]; refused: CrateNews[] } {
   const [pushed, refused]: [CrateNews[], CrateNews[]] = [[], []];
   for (const crate of crates) {
     const known = square.crates.find(({ i }) => i === crate.i);
     const isTheirs = known && known.by !== by && now - known.when < PLAZA.hold;
-    if (!isTheirs && inPlaza(crate) && Math.hypot(crate.x - x, crate.z - z) <= PLAZA.arm) {
+    const isNear = (place: { x: number; z: number }) => Math.hypot(crate.x - place.x, crate.z - place.z) <= PLAZA.arm;
+    if (token && !isTheirs && inPlaza(crate) && (isNear(token) || (known?.by === by && isNear(known)))) {
       square.crates = [...square.crates.filter(({ i }) => i !== crate.i), { ...crate, by, when: now }];
       pushed.push({ ...crate, by });
-    } else if (known) refused.push(newsOf(known));
+    } else refused.push(known ? newsOf(known) : atFirst(crate.i));
   }
   return { pushed, refused };
+}
+
+function atFirst(i: number): CrateNews {
+  const [x, y, z] = CRATES[i]!;
+  return { i, x, y, z, turn: [0, 0, 0, 1], by: '' };
 }
 
 export const newsOf = ({ when: _, ...crate }: Square['crates'][number]): CrateNews => crate;

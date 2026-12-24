@@ -19,6 +19,7 @@ interface Attachment {
   /** The same for everyone. Every socket has it, so that it stays as long as anyone does. */
   square?: Square;
 }
+type Rates = WeakMap<WebSocket, { since: number; count: number }>;
 type Seated = { socket: WebSocket; is: Attachment };
 
 /**
@@ -27,7 +28,9 @@ type Seated = { socket: WebSocket; is: Attachment };
  */
 export class GameRoom extends DurableObject<Env> {
   /** Messages in the current second. Losing this on hibernation is harmless: a busy socket keeps the object awake. */
-  private rates = new WeakMap<WebSocket, { since: number; count: number }>();
+  private readonly rates: Rates = new WeakMap();
+  /** The same over a longer time, for the steps on the Plaza: a slow line holds some back and brings them all at once. */
+  private readonly longRates: Rates = new WeakMap();
   /** When each seat last sent an emote. Forgotten when the object sleeps, and nobody floods a sleeping room. */
   private readonly emotes = new Map<string, number>();
   /** Whether the Plaza is open, to know that without reading the room. null right after waking up. */
@@ -69,8 +72,8 @@ export class GameRoom extends DurableObject<Env> {
 
   override async webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer): Promise<void> {
     if (ws.readyState !== WebSocket.OPEN) return; // already refused, the rest of its messages do not count
-    if (this.isTooFast(ws)) return ws.close(CLOSE.tooFast, 'too many messages');
     const message = parseClientMessage(raw);
+    if (isTooFast(this.longRates, ws, 3) || (message?.t !== 'plazaMove' && isTooFast(this.rates, ws, 1))) return ws.close(CLOSE.tooFast, 'too many messages');
     const seat = seatOf(ws);
     // Hello comes first, and only once.
     if (!message || (message.t === 'hello') === (seat !== undefined)) return ws.close(CLOSE.badMessage, 'bad message');
@@ -103,7 +106,7 @@ export class GameRoom extends DurableObject<Env> {
     const visit = (me.visit ??= enter(this.load()!.seats.findIndex(({ id }) => id === me.seat), now));
     const square = (me.square ??= everyone.find(({ is }) => is.square)?.is.square ?? newSquare());
     const there = goTo(visit, at, now);
-    const { pushed, refused } = push(square, there ? crates : [], visit.at, me.seat, now);
+    const { pushed, refused } = push(square, crates, there ? visit.at : null, me.seat, now);
     const found = there && takeCoin(square, visit.at, randomBelow);
     if (found) me.coins++;
     if (pushed.length > 0 || found) for (const { socket, is } of everyone) keep(socket, { ...is, square });
@@ -113,7 +116,7 @@ export class GameRoom extends DurableObject<Env> {
     const mine = { seat: me.seat, at: visit.at };
     if (first) {
       const tokens = others.map(({ is }) => ({ seat: is.seat, at: is.visit!.at }));
-      tellPlaza([ws], { tokens: there ? tokens : [...tokens, mine], crates: square.crates.map(newsOf), coins: square.coins, purses: pursesOf(everyone) });
+      tellPlaza([ws], { tokens: there ? tokens : [...tokens, mine], crates: [...square.crates.map(newsOf), ...refused], coins: square.coins, purses: pursesOf(everyone) });
     } else if (!there || refused.length > 0 || found) {
       tellPlaza([ws], { tokens: there ? [] : [mine], crates: refused, coins: found ? square.coins : null, purses });
     }
@@ -128,6 +131,7 @@ export class GameRoom extends DurableObject<Env> {
     if (!is?.visit) return;
     if (ws.readyState === WebSocket.OPEN) keep(ws, { ...is, visit: undefined });
     const others = this.seated().filter((other) => other.socket !== ws && other.is.visit);
+    if (others.some((other) => other.is.seat === is.seat)) return; // already back, on another connection
     tellPlaza(others.map(({ socket }) => socket), { tokens: [{ seat: is.seat, at: null }], crates: [], coins: null, purses: [] });
   }
 
@@ -261,16 +265,16 @@ export class GameRoom extends DurableObject<Env> {
     this.emotes.set(seat, now);
     return false;
   }
+}
 
-  private isTooFast(ws: WebSocket): boolean {
-    const now = Date.now();
-    const rate = this.rates.get(ws);
-    if (!rate || now - rate.since >= 1000) {
-      this.rates.set(ws, { since: now, count: 1 });
-      return false;
-    }
-    return ++rate.count > MAX_MESSAGES_PER_SECOND;
+function isTooFast(rates: Rates, ws: WebSocket, seconds: number): boolean {
+  const now = Date.now();
+  const rate = rates.get(ws);
+  if (!rate || now - rate.since >= seconds * 1000) {
+    rates.set(ws, { since: now, count: 1 });
+    return false;
   }
+  return ++rate.count > MAX_MESSAGES_PER_SECOND * seconds;
 }
 
 const seatOf = (socket: WebSocket): string | undefined => (socket.deserializeAttachment() as Attachment | null)?.seat;

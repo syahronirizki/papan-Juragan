@@ -98,8 +98,6 @@ export class Plaza {
     this.#visit = visit;
     this.#root.name = 'plaza';
     this.#root.position.y = FLOOR;
-    world.group.add(this.#root);
-    world.clear(true);
 
     const { half } = PLAZA;
     const ground = this.#stand('alun.glb', [[0, 0, 0]]);
@@ -126,6 +124,9 @@ export class Plaza {
     this.#square = new Square(rapier, { x: 0, y: 0, z: 0, turn: 0 });
     this.#follow = new Follower(this.#square, () => stage.rig.calm);
     this.start(visit.guests);
+    // Only now, so that the board is still there if something went wrong up to here.
+    world.group.add(this.#root);
+    world.clear(true);
     this.#blob(9, TREE.x, 0, TREE.z, TREE.crown);
     CARTS.forEach(({ x, z }, i) => this.#blob(10 + i, x, 0, z, 1.4));
     stage.rig.orbit(0, 0); // or the table would come back into view with the next change of the window
@@ -140,6 +141,8 @@ export class Plaza {
     const place = Math.max(guests.findIndex(({ id }) => id === this.#visit.me), 0);
     const [x, z] = ENTRANCES[place % ENTRANCES.length]!;
     this.#square.put({ x, y: 0, z, turn: Math.PI });
+    // Where every crate starts. The server only names those that were pushed since.
+    CRATES.forEach(([x, y, z], i) => this.#square.place({ i, x, y, z, turn: [0, 0, 0, 1] }));
     this.#told = null;
   }
 

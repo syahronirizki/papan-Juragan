@@ -1,8 +1,10 @@
 // The Plaza as the physics engine sees it: what is solid, how a token walks and jumps, and how crates are pushed.
 // No three.js in here. Units are those of the protocol, 24 by 24; the floor is at height 0.
 import type RAPIER from '@dimforge/rapier3d-compat';
-import { PLAZA, type Crate, type Pose } from '@juragan/protocol';
+import { CRATE, CRATES, PLAZA, type Crate, type Pose } from '@juragan/protocol';
 import { STEP } from './throw.ts';
+
+export { CRATE, CRATES };
 
 /** So many units of the Plaza are one tile of the board. */
 export const PLAZA_UNITS = 3;
@@ -15,10 +17,6 @@ export const CART = { width: 2.4, height: 2.3, depth: 1.3 } as const;
 export const PLATFORM = { x: 8, z: 7, width: 3, depth: 3, height: 1.6 } as const;
 /** Goes up to the platform from the left. */
 export const RAMP = { from: 2.5, to: 6.5 } as const;
-/** The side of a crate. */
-export const CRATE = 1.1;
-/** Where the crates are at first: two with one on top, and two alone. */
-export const CRATES = [[-7.1, CRATE / 2, 3], [-5.9, CRATE / 2, 3], [-6.5, CRATE * 1.5, 3], [-8.5, CRATE / 2, 7.5], [9.5, CRATE / 2, 2.5]] as const;
 
 // ---------------------------------------------------------------- How a token moves
 
