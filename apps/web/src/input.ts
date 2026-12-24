@@ -59,7 +59,9 @@ export function listenKeys(perform: (action: Action) => void, walks: () => boole
 
   addEventListener('keydown', (event) => {
     const target = event.target instanceof Element ? event.target : document.body;
-    if (STEPS[event.code] && walks() && !event.ctrlKey && !event.altKey && !event.metaKey && !document.querySelector('dialog:modal')) {
+    // The main key jumps, whichever it is. There is a second key for every direction.
+    const isJump = actionFor(event, settings.value.keys) === 'main';
+    if (STEPS[event.code] && walks() && !isJump && !event.ctrlKey && !event.altKey && !event.metaKey && !document.querySelector('dialog:modal')) {
       event.preventDefault();
       held.add(event.code);
       return step();

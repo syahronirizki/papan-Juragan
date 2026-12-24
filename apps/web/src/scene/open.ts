@@ -114,10 +114,15 @@ export function openTable(stage: Stage, scene: string | null, changed: (percent:
       if (!world || walk % 2 === 1) return null;
       const mine = ++walk;
       // The physics engine is as large as the rest of the scene together, so it only comes along for a walk.
-      const [{ Plaza }, { default: rapier }, loaded] = await Promise.all([import('./plaza.ts'), import('@dimforge/rapier3d-compat'), acquire(PLAZA_FILES)]);
-      await rapier.init();
-      if (mine !== walk) return null;
-      return (plaza = new Plaza(stage, world, new Map([...files, ...loaded]), rapier, visit()));
+      try {
+        const [{ Plaza }, { default: rapier }, loaded] = await Promise.all([import('./plaza.ts'), import('@dimforge/rapier3d-compat'), acquire(PLAZA_FILES)]);
+        await rapier.init();
+        if (mine !== walk) return null;
+        return (plaza = new Plaza(stage, world, new Map([...files, ...loaded]), rapier, visit()));
+      } catch (error) {
+        if (mine !== walk) return null; // nobody waits for it any longer
+        throw error;
+      }
     },
     leave,
     report: () => ({ textureMB: (world?.textureBytes() ?? 0) / 1024 / 1024, assets: cache.size }),

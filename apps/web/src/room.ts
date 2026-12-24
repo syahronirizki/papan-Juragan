@@ -10,6 +10,7 @@ import { EventQueue } from './queue';
 import { go, view as place } from './screen';
 import type { MatchView } from './scene/match';
 import type { Table } from './scene/open';
+import type { Step } from './scene/plaza';
 import { hear } from './speaker';
 import { recall, remember } from './storage';
 
@@ -138,6 +139,9 @@ export const purses = signal<Readonly<Record<string, number>>>({});
 const IDLE = 5 * 60_000;
 let idle: ReturnType<typeof setTimeout> | undefined;
 
+/** Only to a server that knows us: a step that overtakes the welcome would end the connection. */
+const step = (what: Step): void => void (status.value === 'open' && send({ t: 'plazaMove', ...what }));
+
 /** From the lobby to the Plaza. */
 export async function enterPlaza(): Promise<void> {
   if (!table || !go('plaza')) return;
@@ -146,8 +150,8 @@ export async function enterPlaza(): Promise<void> {
     const plaza = await table.enter(() => ({
       guests: room.value!.seats,
       me: mySeat.value,
-      tell(step) {
-        send({ t: 'plazaMove', ...step });
+      tell(what) {
+        step(what);
         // Only what moves is told, so this is when our token moved last.
         clearTimeout(idle);
         idle = setTimeout(() => {
@@ -170,7 +174,7 @@ export function leavePlaza(): void {
   if (place.value.screen !== 'plaza') return;
   clearTimeout(idle);
   table?.leave();
-  if (strolling.value) send({ t: 'plazaMove', at: null, crates: [] });
+  if (strolling.value) step({ at: null, crates: [] });
   strolling.value = false;
   go('lobby');
 }

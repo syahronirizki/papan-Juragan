@@ -327,6 +327,49 @@ test('after the connection was gone the walk begins again at the entrance', asyn
   await expect(page.getByTestId('plaza')).toBeVisible();
 });
 
+test('no step is sent before the server knows again who this is', async ({ page }) => {
+  await enter(page, LOBBY);
+  await stroll(page);
+  await page.keyboard.down('w');
+  await page.waitForTimeout(300);
+  await page.evaluate(() => dispatchEvent(new Event('offline'))); // the page lets go of the connection and makes another
+  await heard(page);
+  await expect.poll(async () => (await heard(page)).map(({ t }) => t), { timeout: 10_000 }).toEqual(['hello']);
+  await page.waitForTimeout(500);
+  expect(await heard(page)).toEqual([]);
+  await say(page, { t: 'welcome', seat: 's0', token: '0'.repeat(32), snapshot: LOBBY });
+  await expect.poll(async () => steps(await heard(page)).length).toBeGreaterThan(0);
+  await page.keyboard.up('w');
+});
+
+test('AC-4.1 the main key jumps, also when it is one of the walking keys', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('settings', JSON.stringify({ keys: { main: 'w' } })));
+  await enter(page, LOBBY);
+  await stroll(page);
+  await page.waitForTimeout(400);
+  const start = (await token(page))!;
+  await page.keyboard.press('w');
+  await expect.poll(async () => (await token(page))!.y, { intervals: [16] }).toBeGreaterThan(0.6);
+  expect((await token(page))!.z).toBeCloseTo(start.z, 1);
+});
+
+test('whoever has left hears nothing about a Plaza that did not open', async ({ page, problems }) => {
+  let fail = () => {};
+  const asked = new Promise<void>((resolve) => void page.route(/\/rapier-/, (route) => {
+    fail = () => void route.abort();
+    resolve();
+  }));
+  await enter(page, LOBBY);
+  await page.getByRole('button', { name: 'Ke alun-alun' }).click();
+  await asked;
+  await page.keyboard.press('Escape');
+  await expect(lobby(page)).toBeVisible();
+  fail();
+  await page.waitForTimeout(500);
+  await expect(lobby(page)).not.toContainText('Alun-alun belum bisa dibuka.');
+  problems.length = 0; // the browser reports the script that did not come
+});
+
 test('without the physics engine the player stays in the lobby and reads why', async ({ page, problems }) => {
   await page.route(/\/rapier-/, (route) => route.abort());
   await enter(page, LOBBY);
