@@ -2,7 +2,7 @@
 import { legalActions, publicView, type PublicState } from '@juragan/engine';
 import type { Snapshot } from '@juragan/protocol';
 import type { Page } from '@playwright/test';
-import { enter, ending, moment, say, SEATS, serve, show, snapshotOf } from './fake.ts';
+import { enter, ending, moment, record, say, SEATS, serve, show, snapshotOf } from './fake.ts';
 
 const can = (state: PublicState, me: number, type: string) => legalActions(state, me).some((option) => option.type === type);
 const mine = (state: PublicState, me: number) => state.turn === me;
@@ -30,6 +30,14 @@ const trading: PublicState = {
 const clock = (kind: 'turn' | 'auction' = 'turn', left = 31_000) => ({ clock: { kind, at: left }, now: 0 });
 const people = SEATS.map((seat, i) => ({ ...seat, bot: i === 1 }));
 const playing = (name: string) => snapshotOf(MOMENTS[name]!, { ...clock(), seats: people });
+/** The page hears three rounds of a match, as they happened. */
+export async function tell(page: Page, { seed = 3, from = 40, count = 60 } = {}): Promise<void> {
+  const { batches } = record(seed);
+  await show(page, snapshotOf(batches[from - 1]!.match, { ...clock(), seats: people }));
+  for (const { events, match } of batches.slice(from, from + count)) await say(page, { t: 'events', events, match, ...clock() });
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); // straight to the end of it
+}
+
 type Shot = { snapshot?: Snapshot; then?: (page: Page) => Promise<unknown> };
 const key = (name: string) => (page: Page) => page.keyboard.press(name);
 export const SHOTS: Record<string, Shot> = {
@@ -81,6 +89,13 @@ export const SHOTS: Record<string, Shot> = {
   },
   pause: { snapshot: playing('end'), then: key('Escape') },
   paused: { snapshot: snapshotOf(end, { phase: 'paused', seats: people, clock: { kind: 'pause', at: 170_000 } }) },
+  history: {
+    snapshot: playing('others'),
+    then: async (page) => {
+      await tell(page);
+      await page.locator('.round').click();
+    },
+  },
   results: { snapshot: ending(3) },
 };
 

@@ -64,6 +64,25 @@ for (const name of Object.keys(SHOTS))
     await check('en', false, [1366, 768], [360, 800]);
   });
 
+test('AC-4.3 AC-6.8 the list of what happened fits every screen, in both languages', async ({ newPlayer }) => {
+  test.setTimeout(90_000);
+  for (const language of ['id', 'en'] as const) {
+    const page = await newPlayer({ viewport: { width: 360, height: 640 }, hasTouch: true, isMobile: true });
+    await visit(page, 'history', { language });
+    const list = page.getByTestId('history');
+    for (const [width, height] of [[360, 640], [640, 360], [360, 800], [800, 360], [768, 1024], [1366, 768], [1920, 1080]] as const) {
+      await page.setViewportSize({ width, height });
+      const where = `${width}×${height} ${language}`;
+      await expect.poll(() => flaws(page, true), where).toEqual([]);
+      const box = (await list.boundingBox())!;
+      expect(box.y >= 0 && box.y + box.height <= height, where).toBe(true);
+      await expect(list.getByRole('button'), where).toBeInViewport({ ratio: 1 }); // the only one, and the way back
+      expect(await list.locator('.say').evaluate((element) => element.clientHeight), `room to read at ${where}`).toBeGreaterThan(150);
+    }
+    await page.context().close();
+  }
+});
+
 test('AC-6.8 words on the board itself can be read on any background', async ({ page }) => {
   await visit(page, 'end');
   const ratio = await page.locator('.round').evaluate((element) => {

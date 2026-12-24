@@ -363,6 +363,7 @@ dialog kbd {
 
 /* In a narrow window the buttons on the board are as small as on a phone. */
 @media (max-width: 60rem) {
+  .round kbd,
   .tool kbd {
     display: none;
   }
@@ -669,17 +670,23 @@ input[type='checkbox'],
 
 .round {
   display: flex;
-  flex-direction: column;
-  justify-content: center;
+  align-items: center;
+  gap: 0.5rem;
   min-height: 2.75rem;
   margin-right: auto;
   padding: 0.125rem 0.875rem;
+  border: 0;
   border-radius: 1.375rem;
+  text-align: left;
   color: #fff;
   background: var(--glass);
   font-weight: 650;
   line-height: 1.25;
   font-variant-numeric: tabular-nums;
+}
+
+.round > span > span {
+  display: block;
 }
 
 .tool {
@@ -697,9 +704,19 @@ input[type='checkbox'],
   background: var(--glass);
 }
 
+.round svg {
+  flex: none;
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
 .tool svg {
   width: 1.375rem;
   height: 1.375rem;
+}
+
+.round svg,
+.tool svg {
   fill: none;
   stroke: currentColor;
   stroke-width: 2.2;
@@ -1436,6 +1453,43 @@ dialog section {
 
 dialog h3 {
   color: var(--night);
+}
+
+/* What happened: whose turn, and what it did to your own money at the end of the line. */
+.history h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.history h3 img {
+  width: 1.75rem;
+  height: auto;
+}
+
+.history h3 small {
+  margin-left: auto;
+  font-weight: 500;
+}
+
+.history ul {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.history li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.history li:has(b) {
+  color: var(--night);
+  font-weight: 650;
+}
+
+.history li b {
+  flex: none;
 }
 
 .choices,

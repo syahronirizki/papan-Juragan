@@ -88,13 +88,18 @@ function Top({ state, me }: { state: PublicState; me: Seat }) {
   const roll = lastRoll.value;
   return (
     <header class="top" ref={panel}>
-      <div class="round">
-        <p>{t('round', { round: state.round, cap: state.cap })}</p>
-        <p class={roll ? '' : 'spoken'}>
-          {roll && `${t('dice')} `}
-          <b data-testid="dice">{roll && `${roll[0]} + ${roll[1]}`}</b>
-        </p>
-      </div>
+      <button type="button" class="round" data-key="history" title={t('history')} aria-haspopup="dialog" onClick={() => open('history')}>
+        <span>
+          <span>{t('round', { round: state.round, cap: state.cap })}</span>
+          <span class={roll ? '' : 'spoken'}>
+            {roll && `${t('dice')} `}
+            <b data-testid="dice">{roll && `${roll[0]} + ${roll[1]}`}</b>
+          </span>
+          <span class="spoken">{t('history')}</span>
+        </span>
+        <Icon path="M6 9l6 6 6-6" />
+        <Key action="history" />
+      </button>
       <p class="spoken" aria-live="polite" data-testid="said">
         {said.value}
       </p>
@@ -487,12 +492,15 @@ function Deed({ state, me, tile }: { state: PublicState; me: Seat; tile: number 
   );
 }
 
+/** How many sentences stay there for whoever goes back to one. */
+const READ_ALOUD = 8;
+
 /** Reads aloud what happens, one sentence after the other. */
 function Spoken({ state }: { state: PublicState }) {
   const reader = { me: myself(state), name: (seat: Seat) => nameOf(state, seat) };
   return (
     <div class="spoken" role="log" aria-live="polite" data-testid="log">
-      {log.value.map(({ id, event }) => {
+      {log.value.slice(-READ_ALOUD).map(({ id, event }) => {
         const text = sentence(event, reader);
         return text && <p key={id}>{text}</p>;
       })}

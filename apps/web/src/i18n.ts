@@ -181,6 +181,12 @@ const id = {
   resume: 'Lanjutkan',
   outOfGame: 'Kamu bangkrut. Kamu masih bisa menonton sampai selesai.',
 
+  // ---- What happened
+  history: 'Yang sudah terjadi',
+  inRound: 'Putaran {n}',
+  earlier: 'Sebelumnya',
+  noHistory: 'Belum ada apa-apa sejak halaman ini dibuka.',
+
   // ---- Hints in the first match
   gotIt: 'Mengerti',
   hintRoll: 'Tombol besar selalu langkah berikutnya. Seret papan untuk melihat sekeliling, pilih petak untuk membaca kartunya.',
@@ -540,6 +546,11 @@ const en: Record<TextKey, string> = {
   pausedText: '{name} can continue at any time.',
   resume: 'Continue',
   outOfGame: 'You are bankrupt. You can watch until the end.',
+
+  history: 'What happened',
+  inRound: 'Round {n}',
+  earlier: 'Before that',
+  noHistory: 'Nothing yet since this page was opened.',
 
   gotIt: 'Got it',
   hintRoll: 'The big button is always the next step. Drag the board to look around, pick a tile to read its card.',

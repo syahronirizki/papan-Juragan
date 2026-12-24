@@ -1,7 +1,7 @@
 // While the others play: the screen stays on, the tab calls, and what happened can be read afterwards.
-import { publicView } from '@juragan/engine';
+import { publicView, type GameEvent } from '@juragan/engine';
 import type { Page } from '@playwright/test';
-import { ending, enter, meIn, moment, show, snapshotOf } from './fake';
+import { ending, enter, meIn, moment, say, SEATS, show, snapshotOf } from './fake';
 import { expect, test } from './fixtures';
 
 const MINE = publicView(moment((state, me) => state.turn === me && state.step.type === 'end' && state.round === 3));
@@ -116,4 +116,64 @@ test('the tab says when the match waits for the player', async ({ page }) => {
   await expect(page).toHaveTitle('Giliran kamu! Juragan');
   await show(page, ending(3));
   await expect(page).toHaveTitle('Juragan');
+});
+
+const other = (me + 1) % MINE.players.length;
+const nameOf = (seat: number) => SEATS.find(({ id }) => id === MINE.players[seat]!.id)!.name;
+const RENT: GameEvent[] = [
+  { type: 'turnStarted', seat: other, round: 3 },
+  { type: 'diceRolled', seat: other, dice: [2, 3] },
+  { type: 'paid', seat: other, to: me, amount: 45, reason: 'rent' },
+  { type: 'paid', seat: other, to: null, amount: 30, reason: 'tax' },
+];
+
+for (const [language, words] of [
+  ['id', { open: /Yang sudah terjadi/, close: 'Tutup', turn: `Giliran ${nameOf(other)}`, mine: 'Giliran kamu', got: '+Rp45 jt', lost: '−Rp60 jt', empty: 'Belum ada apa-apa sejak halaman ini dibuka.', now: 'Giliran kamu!' }],
+  ['en', { open: /What happened/, close: 'Close', turn: `${nameOf(other)}'s turn`, mine: 'Your turn', got: '+Rp45m', lost: '−Rp60m', empty: 'Nothing yet since this page was opened.', now: 'Your turn!' }],
+] as const)
+  test(`the list of what happened shows the newest first, and what changed your own money (${language})`, async ({ page }) => {
+    await page.addInitScript((settings) => localStorage.setItem('settings', settings), JSON.stringify({ language, motion: 'less' }));
+    await enter(page, snapshotOf(THEIRS));
+    const list = page.getByTestId('history');
+    const opener = page.getByRole('button', { name: words.open });
+    await opener.click();
+    await expect(list).toContainText(words.empty);
+    await list.getByRole('button', { name: words.close }).click();
+    await expect(list).toBeHidden();
+
+    let { revision } = THEIRS;
+    const happened = (events: GameEvent[], match = THEIRS) => say(page, { t: 'events', events, match: { ...match, revision: ++revision }, clock: { kind: 'turn', at: 30_000 }, now: 0 });
+    await happened([{ type: 'turnStarted', seat: me, round: 3 }, { type: 'bought', seat: me, tile: 1, amount: 60 }]);
+    await happened(RENT);
+    await page.keyboard.press('r');
+    await expect(list).toBeVisible();
+    await expect(list.getByRole('heading', { level: 3 })).toHaveText([new RegExp(words.turn), new RegExp(words.mine)]);
+    const lines = list.getByRole('listitem');
+    await expect(lines).toHaveCount(4);
+    await expect(lines.nth(1)).toContainText(words.got);
+    await expect(lines.nth(3)).toContainText(words.lost);
+    // Only what is yours stands out: the tax of somebody else does not.
+    await expect(list.locator('.gain, .loss')).toHaveText([words.got, words.lost]);
+
+    // It goes on while it is open. When the match waits for the player it says so, and does not vanish under a finger.
+    await happened([{ type: 'turnStarted', seat: me, round: 3 }], { ...MINE, step: { type: 'roll' } });
+    await expect(list.getByRole('heading', { level: 3 })).toHaveCount(3);
+    await list.getByRole('button', { name: words.now }).click();
+    await expect(list).toBeHidden();
+
+    // A gap in what the page has heard: what it had is no longer the whole story.
+    await show(page, snapshotOf({ ...THEIRS, revision: revision + 5 }));
+    await opener.click();
+    await expect(list).toContainText(words.empty);
+  });
+
+test('the list of what happened holds the last sixty events', async ({ page }) => {
+  await enter(page, snapshotOf(THEIRS));
+  const events = Array.from({ length: 100 }, (_, i): GameEvent => ({ type: 'salaryPaid', seat: other, amount: i }));
+  await say(page, { t: 'events', events, match: { ...THEIRS, revision: THEIRS.revision + 1 }, clock: null, now: 0 });
+  await page.keyboard.press('r');
+  const lines = page.getByTestId('history').getByRole('listitem');
+  await expect(lines).toHaveCount(60);
+  await expect(lines.first()).toContainText('Rp99 jt');
+  await expect(lines.last()).toContainText('Rp40 jt');
 });

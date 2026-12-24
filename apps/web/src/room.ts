@@ -6,6 +6,7 @@ import type { ClientMessageInput, Emote, Piece, ServerMessage, Snapshot } from '
 import { batch, computed, effect, signal } from '@preact/signals';
 import { Connection } from './connection';
 import { t, type TextKey } from './i18n';
+import type { Entry } from './news';
 import { EventQueue } from './queue';
 import { go, view as place } from './screen';
 import type { MatchView } from './scene/match';
@@ -39,8 +40,8 @@ export const lastRoll = signal<[number, number] | null>(null);
 /** The card drawn in this turn. */
 export const lastCard = signal<string | null>(null);
 /** What the board has shown lately, the newest at the end. */
-export const log = signal<readonly { id: number; event: GameEvent }[]>([]);
-const LOG_LENGTH = 8;
+export const log = signal<readonly Entry[]>([]);
+const LOG_LENGTH = 60;
 let logged = 0;
 /** Night has fallen on the table. */
 export const night = signal(false);

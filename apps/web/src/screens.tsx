@@ -5,9 +5,10 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { PLAYER_COLORS } from './colors';
 import { money, t, type TextKey } from './i18n';
+import { byTurn, earned, sentence } from './news';
 import { usePanel } from './panels';
 import { BackButton, keyName, Main, myself, nameOf, Notice, Picture, seatInfo, Sheet, tileName } from './parts';
-import { alone, choosePiece, createRoom, enterPlaza, giveUp, joinRoom, leave, mySeat, nickname, practise, problem, purses, room, roomCode, send, status } from './room';
+import { alone, called, choosePiece, createRoom, enterPlaza, giveUp, joinRoom, leave, log, mySeat, nickname, practise, problem, purses, room, roomCode, send, status } from './room';
 import { close, go, open } from './screen';
 import { ACTIONS, bind, change, DEFAULT_KEYS, settings, type Action, type Settings } from './settings';
 import { hear } from './speaker';
@@ -284,6 +285,49 @@ export function Results({ state }: { state: PublicState }) {
   );
 }
 
+// ---------------------------------------------------------------- What happened
+
+/** What the board has shown lately. It goes on while it is open. */
+export function HistorySheet({ state }: { state: PublicState }) {
+  const me = myself(state);
+  const name = (seat: Seat) => nameOf(state, seat);
+  const turns = byTurn(log.value);
+  return (
+    <Sheet title={t('history')} name="history" timed>
+      <div class="say history" tabIndex={0} role="region" aria-label={t('history')}>
+        {turns.length === 0 && <p>{t('noHistory')}</p>}
+        {turns.map(({ id, start, entries }, i) => {
+          const seat = start?.seat ?? (i === 0 ? state.turn : null);
+          return (
+            <section key={id}>
+              <h3>
+                {seat !== null && <Picture piece={seatInfo(state, seat).piece} />}
+                {seat === null ? t('earlier') : seat === me ? t('yourTurn') : t('turn', { name: name(seat) })}
+                {start && <small>{t('inRound', { n: start.round })}</small>}
+              </h3>
+              <ul>
+                {entries.map(({ id, event }) => {
+                  const text = sentence(event, { me, name });
+                  const cash = earned(event, me);
+                  return (
+                    text && (
+                      <li key={id}>
+                        {text}
+                        {cash !== 0 && <b class={cash > 0 ? 'gain' : 'loss'}>{`${cash > 0 ? '+' : '−'}${money(Math.abs(cash))}`}</b>}
+                      </li>
+                    )
+                  );
+                })}
+              </ul>
+            </section>
+          );
+        })}
+      </div>
+      {called.value ? <Main timed onPress={close}>{`${t('yourTurn')}!`}</Main> : <BackButton>{t('close')}</BackButton>}
+    </Sheet>
+  );
+}
+
 // ---------------------------------------------------------------- The menu during a match
 
 export function PauseSheet() {
@@ -400,6 +444,7 @@ const DOES: Record<Action, TextKey> = {
   full: 'doFull',
   emote: 'doEmote',
   mute: 'doMute',
+  history: 'history',
   menu: 'doMenu',
   next: 'doNext',
   previous: 'doPrevious',

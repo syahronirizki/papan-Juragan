@@ -56,3 +56,53 @@ export function sentence(event: GameEvent, { me, name }: Reader): string | null 
       return say(event.type);
   }
 }
+
+/** What it did to the cash of this player: more, less, or 0. */
+export function earned(event: GameEvent, seat: Seat): number {
+  switch (event.type) {
+    case 'salaryPaid':
+    case 'received':
+    case 'potCollected':
+    case 'sold':
+    case 'mortgaged':
+      return event.seat === seat ? event.amount : 0;
+    case 'bought':
+    case 'auctionEnded':
+    case 'built':
+    case 'redeemed':
+      return event.seat === seat ? -event.amount : 0;
+    case 'paid':
+      return event.seat === seat ? -event.amount : event.to === seat ? event.amount : 0;
+    case 'bankrupt':
+      return event.seat === seat ? -event.cash : event.to === seat ? event.cash : 0;
+    case 'tradeAccepted': {
+      const { from, to, give, get } = event.trade;
+      return seat === from ? get.cash - give.cash : seat === to ? give.cash - get.cash : 0;
+    }
+    default:
+      return 0;
+  }
+}
+
+export interface Entry {
+  id: number;
+  event: GameEvent;
+}
+export interface Turn {
+  /** Of the first event that is known of it. */
+  id: number;
+  /** Null when its beginning is no longer known. */
+  start: Extract<GameEvent, { type: 'turnStarted' }> | null;
+  entries: Entry[];
+}
+
+/** The newest turn first, and in each the newest event first. */
+export function byTurn(log: readonly Entry[]): Turn[] {
+  const turns: Turn[] = [];
+  for (const entry of log) {
+    const start = entry.event.type === 'turnStarted' ? entry.event : null;
+    if (start || turns.length === 0) turns.unshift({ id: entry.id, start, entries: [] });
+    if (!start) turns[0]!.entries.unshift(entry);
+  }
+  return turns;
+}

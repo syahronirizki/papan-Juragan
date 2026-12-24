@@ -9,7 +9,7 @@ import { myself } from './parts';
 import { Plaza } from './plaza';
 import { called, followLink, jump, leavePlaza, night, room, selected, shown, walk } from './room';
 import { view, type Sheet } from './screen';
-import { ControlsSheet, HelpSheet, Join, Lobby, Menu, PauseSheet, Results, SettingsSheet } from './screens';
+import { ControlsSheet, HelpSheet, HistorySheet, Join, Lobby, Menu, PauseSheet, Results, SettingsSheet } from './screens';
 import { calm, change, settings, type Action } from './settings';
 import { pieceFor } from './sound';
 import { piece, quiet } from './speaker';
@@ -84,6 +84,8 @@ function Open({ sheet }: { sheet: Sheet }) {
       return <HelpSheet />;
     case 'pause':
       return <PauseSheet />;
+    case 'history':
+      return state && <HistorySheet state={state} />;
     case 'property':
       return state && <PropertySheet state={state} me={myself(state)} />;
     case 'trade':

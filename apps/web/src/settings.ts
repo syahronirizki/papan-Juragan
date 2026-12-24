@@ -13,6 +13,7 @@ export const DEFAULT_KEYS = {
   full: 'f',
   emote: 'e',
   mute: 'u',
+  history: 'r',
   menu: 'Escape',
   next: 'ArrowLeft',
   previous: 'ArrowRight',

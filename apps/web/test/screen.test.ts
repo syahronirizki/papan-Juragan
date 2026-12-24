@@ -52,9 +52,10 @@ describe('AC-3.9 the screens', () => {
   });
 
   it('opens nothing on top of a decision, and nothing twice', () => {
+    expect(SHEETS).toContain('history');
     at('match', 'trade');
     for (const sheet of SHEETS) expect(open(sheet), sheet).toBe(false);
     at('match', 'pause');
-    for (const sheet of ['pause', 'property', 'trade'] as const) expect(open(sheet), sheet).toBe(false);
+    for (const sheet of ['pause', 'property', 'trade', 'history'] as const) expect(open(sheet), sheet).toBe(false);
   });
 });
