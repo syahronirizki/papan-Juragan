@@ -98,14 +98,59 @@ test('the lanterns come on in one moment, with their sound, and the music of the
   expect(await lit()).toBe(0);
   await say(page, { t: 'events', events: batches[falls]!.events, match: batches[falls]!.match, clock: null, now: 0 });
   await settled(page, batches[falls]!.match.revision);
-  const names = await played(page);
+  const names: string[] = [];
+  // Unpacking a minute of music takes a moment.
+  await expect.poll(async () => names.push(...(await played(page))) && names).toContain('malam.webm');
   expect(names.filter((name) => name === 'lamps.wav')).toHaveLength(1);
-  expect(names).toContain('malam.webm');
   // A match that goes on after a reload is dark at once, and says nothing about it.
   await enter(page, snapshotOf(batches[falls]!.match));
   await tap(page);
   await expect.poll(() => music(page), { timeout: 20_000 }).toContain('malam.webm');
   expect(await played(page)).not.toContain('lamps.wav');
+});
+
+test('in Tuntas night waits for the next turn, so that the lanterns are seen coming on', async ({ page }) => {
+  const { batches } = record(1, 'tuntas');
+  const dark = batches.findIndex(({ match }) => daytime(match) >= NIGHT);
+  expect(batches[dark]!.events.some(({ type }) => type === 'turnStarted')).toBe(false); // a rent or a sale brings it
+  await listen(page);
+  await enter(page, snapshotOf(batches[dark - 1]!.match, { mode: 'tuntas' }));
+  await expect.poll(() => music(page), { timeout: 20_000 }).toContain('siang.webm');
+  const night = () => page.evaluate(() => window.__ears.played.filter(({ name }) => name === 'lamps.wav' || name === 'malam.webm').map(({ name }) => name));
+  for (let i = dark; ; i++) {
+    const { events, match } = batches[i]!;
+    await say(page, { t: 'events', events, match, clock: null, now: 0 });
+    await settled(page, match.revision);
+    if (events.some(({ type }) => type === 'turnStarted')) break;
+    expect(await night()).toEqual([]);
+  }
+  await expect.poll(night).toEqual(['lamps.wav', 'malam.webm']);
+});
+
+test('music that did not arrive is asked for again', async ({ page, problems }) => {
+  let refused = 0;
+  await page.route(/siang.*\.webm$/, (route) => (refused++ ? route.continue() : route.abort()));
+  await listen(page);
+  await enter(page, playing);
+  await expect.poll(() => music(page), { timeout: 20_000 }).toContain('siang.webm');
+  expect(refused).toBeGreaterThan(1);
+  expect(problems.splice(0)).toHaveLength(1); // the file that was refused
+});
+
+test('the music of the night ends with its match, even if there was no board by then', async ({ page }) => {
+  await listen(page);
+  await enter(page, snapshotOf(DARK));
+  await expect.poll(() => music(page), { timeout: 20_000 }).toContain('malam.webm');
+  // The next match begins at the moment when the graphics card is back and the board has to be built again.
+  await page.evaluate(async (snapshot) => {
+    const { renderer } = window.__juragan.stage;
+    const card = renderer.getContext().getExtension('WEBGL_lose_context')!;
+    renderer.domElement.addEventListener('webglcontextrestored', () => (window as unknown as { say(message: unknown): void }).say({ t: 'snapshot', snapshot }), { once: true });
+    card.loseContext();
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    card.restoreContext();
+  }, playing);
+  await expect.poll(() => music(page), { timeout: 20_000 }).toContain('siang.webm');
 });
 
 test('AC-7.2 a match sounds like what happens in it', async ({ page }) => {

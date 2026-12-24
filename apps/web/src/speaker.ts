@@ -12,6 +12,8 @@ type File = keyof typeof list;
 const CROSS_FADE = 2.5;
 /** Short enough to be silent within half a second of leaving the game. */
 const HUSH = 0.25;
+/** In milliseconds: how long to wait before asking again for music that did not arrive. */
+const AGAIN = 5000;
 /** Knocks and clinks sound alike but never the same. Anything with a melody stays in tune. */
 const VARIED = new Set<Effect>(['die', 'hop', 'coin', 'stamp', 'gavel', 'bid', 'card', 'build', 'plate']);
 
@@ -106,7 +108,11 @@ class Mixer {
     this.#piece = name;
     const buffer = name && (await this.#unpack(`${name}.webm`));
     if (name !== this.#piece) return; // changed again in the meantime
-    if (name && !buffer) this.#piece = null;
+    if (name && !buffer) {
+      this.#piece = null;
+      // Only if it did not arrive. What this browser cannot read, it cannot read the next time either.
+      if (!files.has(`${name}.webm`)) setTimeout(() => piece.value === name && void this.setMusic(name), AGAIN);
+    }
     if (this.#playing) {
       glide(this.#playing.gain.gain, 0, CROSS_FADE, this.context.currentTime);
       this.#playing.source.stop(this.context.currentTime + CROSS_FADE * 1.5);

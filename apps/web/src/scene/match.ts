@@ -273,7 +273,8 @@ export class MatchView {
     for (const die of this.#dice) die.visible = cast.dice !== null;
     this.#active = state && state.step.type !== 'over' ? state.turn : -1;
     if (!played && this.#active === cast.me && tokens) this.#comeTo(cast.me);
-    this.#setTime(state ? Math.max(since, daytime(state)) : 0);
+    // During a turn the time stands still, so that night always falls at the start of one, where everybody sees it.
+    if (!played || state?.step.type === 'over') this.#setTime(state ? Math.max(since, daytime(state)) : 0);
     const night = this.#time >= NIGHT;
     if (night !== this.#night) this.onNight?.(night);
     if (night !== this.#night || !played) world.setLanterns(night ? 1 : 0);

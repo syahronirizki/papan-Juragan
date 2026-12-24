@@ -110,7 +110,10 @@ export function attach(next: MatchView | null): void {
   next.hear = hear;
   next.onNight = (dark) => (night.value = dark);
   next.highlight(focused.value);
-  settle(false);
+  batch(() => {
+    night.value = false; // a new board begins by day, and only tells when that changes
+    settle(false);
+  });
 }
 
 effect(() => {
