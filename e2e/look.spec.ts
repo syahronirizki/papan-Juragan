@@ -66,6 +66,41 @@ for (const name of Object.keys(SHOTS))
     await check('en', false, [1366, 768], [360, 800]);
   });
 
+/** What a phone lying down leaves beside the bars of its browser, and how much of that the notch and the line at the bottom take. */
+const LYING: [phone: string, width: number, height: number, side: number, bottom: number][] = [
+  ['iPhone with a notch', 844, 342, 47, 21],
+  ['iPhone SE', 667, 325, 0, 0],
+  ['Pixel 9', 756, 308, 0, 0],
+  ['Pixel 5', 802, 293, 0, 0],
+];
+for (const name of Object.keys(SHOTS))
+  test(`AC-6.8 ${name} fits a phone lying down, beside the bars of its browser`, async ({ newPlayer, browserName }) => {
+    test.setTimeout(60_000);
+    for (const language of ['id', 'en'] as const) {
+      const page = await newPlayer({ viewport: { width: 844, height: 342 }, hasTouch: true, isMobile: true });
+      await visit(page, name, { language });
+      for (const [phone, width, height, side, bottom] of LYING) {
+        // Only Chromium can pretend to have a notch.
+        if (browserName === 'chromium') await (await page.context().newCDPSession(page)).send('Emulation.setSafeAreaInsetsOverride', { insets: { left: side, right: side, bottom } });
+        await page.setViewportSize({ width, height });
+        const where = `${phone} ${language}`;
+        await expect.poll(() => flaws(page, true), where).toEqual([]);
+        const seen = await page.evaluate(() => {
+          const inside = (element: Element) => {
+            const { top, bottom } = element.getBoundingClientRect();
+            return top >= 0 && bottom <= innerHeight;
+          };
+          const say = document.querySelector('.deed .say') ?? document.querySelector('.now .say');
+          return { panels: [...document.querySelectorAll('.players .plate, .now, .deed, dialog')].every(inside), text: say ? [say.clientHeight, say.scrollHeight] : [0, 0], emotes: [...document.querySelectorAll('.emotes button')].every(inside) };
+        });
+        expect(seen.panels && seen.emotes, `nothing over the edge: ${where}`).toBe(true);
+        // A long text may scroll, but two lines can always be seen, and on a deed and in an auction all of it.
+        expect(seen.text[0], `text in the panel: ${where}`).toBeGreaterThanOrEqual(['auction', 'deed'].includes(name) ? seen.text[1]! : Math.min(seen.text[1]!, 38));
+      }
+      await page.context().close();
+    }
+  });
+
 for (const name of ['history', 'player'])
   test(`AC-4.3 AC-6.8 the page "${name}" fits every screen, in both languages`, async ({ newPlayer }) => {
     test.setTimeout(90_000);

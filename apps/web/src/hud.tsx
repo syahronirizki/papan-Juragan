@@ -334,7 +334,7 @@ function Controls({ state, me, options, busy }: { state: PublicState; me: Seat; 
     main = <Main move={refusal} busy={busy} timed onPress={() => act({ type: refusal })}>{label(refusal)}</Main>;
   }
   return (
-    <>
+    <div class="moves">
       {main}
       <div class="tray">
         {refusal && !refusalIsMain && (
@@ -359,7 +359,7 @@ function Controls({ state, me, options, busy }: { state: PublicState; me: Seat; 
           </Second>
         )}
       </div>
-    </>
+    </div>
   );
 }
 

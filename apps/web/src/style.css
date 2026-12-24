@@ -973,6 +973,10 @@ input[type='checkbox'],
   text-underline-offset: 3px;
 }
 
+.moves {
+  display: contents;
+}
+
 /* The field and the button side by side: an auction is quick. */
 .bid {
   display: grid;
@@ -1075,51 +1079,98 @@ input[type='checkbox'],
   }
 }
 
-/* A phone lying down: hardly any height, so everything that can stands side by side. */
+/* A phone lying down: hardly any height, so everything that can stands side by side. Beside the bars of its browser that is 293 pixels. */
 @media (orientation: landscape) and (max-height: 32rem) {
-  .facts {
-    grid-template-columns: 1fr;
-    gap: 0.5rem;
+  :root {
+    /* As wide as it gets with 18rem left for the board. */
+    --panel: clamp(17rem, 100vw - var(--left) - var(--right) - 26.5rem, 22rem);
   }
 
   /* Between the players and what to do now. */
   .messages {
     z-index: 1;
     left: calc(var(--left) + 11rem);
-    right: calc(var(--right) + 17.75rem);
+    right: calc(var(--right) + var(--panel) + 0.75rem);
     width: auto;
     translate: none;
   }
 
+  /* Up to the buttons at the top. */
   .now,
   .deed {
-    width: 17rem;
-    max-height: calc(100dvh - 4.25rem);
+    --pad: 0.75rem;
+    width: var(--panel);
+    gap: 0.375rem;
+    max-height: calc(100dvh - var(--top) - 3.25rem - var(--bottom));
+  }
+
+  .now:not(:has(> .band)) {
+    padding-top: 0.5rem;
+  }
+
+  /* Two columns of figures. */
+  .deed {
+    width: max(var(--panel), 20rem);
+  }
+
+  .now h2,
+  .deed h2 {
+    font-size: 1.125rem;
   }
 
   .main {
     min-height: 3rem;
   }
 
-  .tray .second {
-    flex-basis: 5.5rem;
+  /* All the buttons in as few rows as they fit in, beginning with the big one. */
+  .moves {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 0.5rem;
+  }
+
+  .moves .tray,
+  .bid {
+    display: contents;
+  }
+
+  .moves .main {
+    flex: 3 1 10rem;
+    width: auto;
+  }
+
+  .moves .amount {
+    flex: 3 1 8.5rem;
+  }
+
+  .moves .bid .main {
+    flex: 2 1 5.5rem;
+  }
+
+  .moves .second {
+    flex-basis: 5rem;
+    padding: 0.25rem;
     font-size: 0.8125rem;
   }
 
-  /* Between the players and the round, where nothing else is. */
+  .facts {
+    gap: 0.5rem;
+    font-size: 0.875rem;
+  }
+
+  /* Ends above the big button. */
+  .emotes:popover-open {
+    gap: 0.25rem;
+    padding: 0.25rem;
+  }
+
+  /* Under the round, between the players and what to do now. */
   .hint {
     position: fixed;
-    top: var(--top);
-    right: calc(var(--right) + 22.75rem);
-    left: calc(var(--left) + 11rem);
-  }
-}
-
-/* The smallest phones have no room there, so under the round and beside what to do now. */
-@media (orientation: landscape) and (max-height: 32rem) and (max-width: 52rem) {
-  .hint {
     top: calc(var(--top) + 3.25rem);
-    right: calc(var(--right) + 17.75rem);
+    right: calc(var(--right) + var(--panel) + 0.75rem);
+    left: calc(var(--left) + 11rem);
     flex-direction: column;
     align-items: stretch;
     gap: 0;
@@ -1759,6 +1810,39 @@ dialog h3 {
 
   dialog h2 {
     font-size: 1.5rem;
+  }
+
+  /* What it leads to stands beside the button that does it. */
+  dialog:has(.result) {
+    width: min(46rem, 100% - 1.5rem);
+  }
+
+  dialog form:has(.result) {
+    display: grid;
+    grid-template: auto minmax(0, 1fr) auto / 1.3fr 1fr;
+  }
+
+  dialog .tabs,
+  dialog .choices,
+  dialog .sides {
+    grid-column: 1 / -1;
+  }
+
+  dialog .choices,
+  dialog .sides {
+    grid-row: 2;
+  }
+
+  dialog .result,
+  dialog .result + .buttons {
+    grid-row: 3;
+    align-self: center;
+  }
+
+  /* The title of the dialog says it already. */
+  .partners legend {
+    position: absolute;
+    clip-path: inset(50%);
   }
 
   .choices {
