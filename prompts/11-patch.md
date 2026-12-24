@@ -19,7 +19,7 @@ No criterion of `spec/acceptance.md` may get worse. No new packages without aski
 | Version | What | State |
 |---|---|---|
 | 1.0.1 | The camera turns to the side of your token. A build plugin with known weaknesses is gone | live since 2026-12-24 |
-| 1.0.2 | Nobody misses their turn: the screen stays on, the tab says when it is your turn, and there is a list of what happened | live since 2026-12-24. The tag waits for the check with the iPhone |
+| 1.0.2 | Nobody misses their turn: the screen stays on, the tab says when it is your turn, and there is a list of what happened | live since 2026-12-24 |
 
 ### 1.0.1
 

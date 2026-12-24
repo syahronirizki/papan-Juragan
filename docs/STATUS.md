@@ -28,7 +28,6 @@ A row is `passed` only when its Proof column names a test, a measured number or 
 | Watch whether "Buat ruangan" is ever slow on the live site. On 2026-12-24 Cloudflare sometimes hung for 12 seconds on a new room and then failed, while its status page listed Workers as degraded. Since the same day the page's function takes another code after 2 seconds. Afterwards 177 of 177 rooms were made within 0.8 seconds, but none of them needed a second code, so on the live site the fix is still unproven | 06 |
 | `npm run deploy:web` cannot build while `npm run dev` runs, because Vite allows one build per project at a time. Stop the dev server first, or deploy from a fresh copy | 10 |
 | Players who trade a lot make matches harsher: with bots offering a trade every third turn, 4-player Normal ended with a bankruptcy in 98% of matches instead of 56%. The numbers in `board.json` are unchanged; decide when it is noticed in real matches | 11 |
-| Patch 1.0.2: lay the iPhone down for two minutes during a match and see that it does not lock. Then the tag `v1.0.2` | 11 |
 | How the camera feels when it swings round a corner. Roni approved the release, but nothing was noted about the speed. It is one number, `SWING_SPEED` in `scene/camera.ts` | 11 |
 | Model name of the iPhone, for `docs/PERF.md` | 09 |
 | Rows written, active time and requests of one real match, to compare with PRD 5.5. The table for them is in `docs/RELEASE.md` | 11 |
@@ -133,6 +132,7 @@ Changed in patch 1.0.1: the camera stands on the side of your token. While it fo
 |---|---|
 | The screen stays on, only while a match is played | `e2e/waiting.spec.ts`, "the screen stays on while a match is played, and only then": lobby, match, pause, a pause that is over at once, another tab, results. "a phone that refuses …" and "the match goes on in a browser that cannot …". These use a stand-in for the phone |
 | Real browsers allow it on our page, with our security headers | Asked by hand on 2026-12-24: WebKit and Firefox grant it in a match, get it back in a pause and grant it again; Edge grants it on the page. The Chromium of the tests refuses it on every page, also on an empty one, so it says nothing about ours |
+| A real phone does not lock | Roni laid his iPhone down during a match on the live site on 2026-12-24, and the screen stayed on |
 | The tab says when the match waits for you | `e2e/waiting.spec.ts`, "the tab says when the match waits for the player": turn, auction, pause, results |
 | The list of what happened | `e2e/waiting.spec.ts`, "the list of what happened …", in both languages, and "… holds the last sixty events" |
 | The amounts in the list are right | `apps/web/test/news.test.ts`, "says what every event did to the cash of a player, exactly as the engine counts it": 240 whole matches with 2, 3 and 4 players, every action, every player |
