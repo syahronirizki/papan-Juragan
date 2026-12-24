@@ -28,6 +28,8 @@ The stress scene: 4 players, 26 tiles owned, 40 building levels, night, dice in 
 | Sedang | 58 of 120 | 84,833 of 160,000 | 1.5 | 11.2 of 64 MB |
 | Rendah | 33 of 80 | 52,262 of 90,000 | 1 | 7.2 of 32 MB |
 
+The Plaza may have 60 draw calls. The highest numbers in 24 views all around with four tokens and every shadow drawn, from `e2e/plaza.spec.ts`, "at most 60 draw calls with everybody there and everything in view": 60 draw calls and 46,037 triangles at Tinggi on 2026-12-24.
+
 Draw calls and triangles include shadows and effects. Texture memory covers loaded textures, reflections and the shadow map. Frame buffers are left out, because they depend on the size of the window.
 
 ## Downloads
@@ -39,6 +41,11 @@ Compressed sizes on 2026-12-23. The limits are 1.5 MB before the menu works and 
 | Before the menu works | Page, script, styles, fonts | about 0.1 MB |
 | Before the board shows | three.js, effects, loaders, 24 models and textures | about 1.8 MB |
 | Before the first roll | The same and the physics engine (1.65 MB, in the background) | 3.56 MB in total |
+| On entering the Plaza | Six models and the physics engine once more, for the page itself | about 1.8 MB, 0.17 MB of it models |
+
+## The Plaza over a slow line
+
+Four browsers on one computer walk at the same time, each with 150 ms added in both directions (`e2e/plaza.spec.ts`, "four players see each other move without jumps or stalls …"). On 2026-12-24 no token moved more than 0.03 units farther between two pictures than its speed allows, and none stood still for longer than 118 ms, turning round included.
 
 ## Quality levels
 

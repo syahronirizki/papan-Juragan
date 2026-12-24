@@ -16,7 +16,7 @@ A row is `passed` only when its Proof column names a test, a measured number or 
 | 05 Playable match in 3D | done | 2026-12-23 | 143 unit and asset tests for the page, 40 browser tests. Two browsers play a full Cepat match, and the board equals the server's state after every turn. Recorded 4-player matches with all 26 kinds of events need no correction either. The controls are plain placeholders until phase 06. Live since 2026-12-23 at https://papan-juragan.pages.dev, where all 40 browser tests pass as well |
 | 06 Interface and controls | built, waits for Roni's match | 2026-12-24 | 191 unit and asset tests for the page, 131 browser tests. Whole Cepat matches by mouse, keyboard and touch, using only what can be seen; one test for each of the 21 actions and 9 kinds of tile; no accessibility problem on any of the 22 screens. Closes when Roni has played one match with someone else and his notes are in `docs/QA.md`. Live since 2026-12-24 at https://papan-juragan.pages.dev, where 130 of the 131 browser tests passed; the other one waited more than 10 seconds for a new room, which matches the fault under "Open items". After the fix the 46 tests that use real rooms or cover the screens pass there |
 | 07 Audio and polish | done | 2026-12-24 | 21 effects and 4 pieces of music, all made by code, 1.41 MB together and loaded after the board. 253 unit and asset tests for the page, 103 in the Workers runtime, 153 browser tests. Lanterns, counting money, a camera reaction to big rents, confetti and six emotes. Roni listened to all 25 sounds and kept them. A film of two minutes was reviewed from its pictures and its list of sounds, see "How a match sounds". Live since 2026-12-24 at https://papan-juragan.pages.dev, where 151 of the 153 browser tests passed. The other two expected a busy page to draw faster than it did; they were corrected and then passed there five times in a row |
-| 08 Plaza | built, not closed | 2026-12-24 | Code, tests and code review are finished. 358 unit and asset tests for the page, 73 in the Workers runtime, 14 browser tests for the Plaza pass. Still to do: the full browser suite after the fixes of the review (before them 164 of 165 passed; the other one was a mistake in the test and passes now), `npm run build`, the proofs in the tables below, the Plaza in `docs/PERF.md`, and the deploy, which needs Roni's word |
+| 08 Plaza | done, not live yet | 2026-12-24 | A fenced square with a banyan, two food carts, a ramp, five crates and coins, for the time in the lobby. 358 unit and asset tests for the page, 73 in the Workers runtime, all 168 browser tests pass. At most 60 draw calls. Four browsers with 150 ms of added delay each way see each other move without leaps; the longest standstill was 118 ms. Pictures in `docs/screenshots/phase-08`. Nothing about the Plaza is on the live site before Roni agrees to a deploy |
 | 09 Hardening | not started | | |
 | 10 Release | not started | | |
 
@@ -34,6 +34,7 @@ A row is `passed` only when its Proof column names a test, a measured number or 
 | In a close-up the names on the side rows are sideways, because the camera does not turn with the token. The panel shows the name and all prices. Decide after the match with someone else | 06 |
 | Model name of the Android test phone, for `docs/PERF.md` | 09 |
 | Watch and hear one film or real match with sound. The balance between music and effects was set by measuring loudness, and nobody has judged it in a match yet | 07 |
+| Walk on the Plaza with a real phone: whether the stick and the jump button are where thumbs are, and whether the camera turns at a pleasant speed (AC-4.3). So far fingers are only simulated | 09 |
 | Sound on a real iPhone, iPad and Mac. Music is Opus in WebM. Safari is said to play that from version 17.4 on, which is not tested here. A browser that cannot read it plays the effects without music | 09 |
 
 ## How the board looks
@@ -82,7 +83,12 @@ The confetti was too small and too dark to see at night. It is larger now and sh
 - There is no `AudioContext` before the first tap or key. A player who comes back after a reload is in the match at once, and hears nothing until they touch something.
 - Settings are the one exception to silence during a pause: there the sound is on, because whoever moves a volume wants to hear it.
 - An emote that comes within two seconds of the last one is left out by the server, without an error.
-- Rapier runs in a worker that prepares one throw ahead, about 3.5 ms each. Without it the dice follow a script. It is in no other file, so the menu does not wait for it.
+- Rapier runs in a worker that prepares one throw ahead, about 3.5 ms each. Without it the dice follow a script. The menu does not wait for it.
+- The Plaza runs Rapier a second time, on the page itself, because a walking token cannot wait for a worker. That copy and six models are only downloaded when somebody enters, and freed when they leave.
+- On the Plaza every page moves its own token and the crates that token pushes. All others are shown 120 ms in the past (`trail.ts`). A crate follows one player at a time, for 300 ms after their last push; whoever pushes it as well is told where it is.
+- The server checks speed, bounds and reach, and keeps positions, crates and coins with the sockets. It writes no row for the Plaza and does not read the room for a step, except for the first one.
+- Steps on the Plaza may come in a bunch after a line has stalled. So the limit of 20 messages per second is measured over three seconds for all messages together, and over one second as well for everything that is not a step.
+- Four people who walk for five minutes cost about 600 of the 100,000 daily requests. Nothing is sent while a token stands still.
 
 ## The pace of a turn
 
@@ -119,6 +125,8 @@ Cases the PRD leaves open. Each takes the simplest reading and has a test in `pa
 - `rematch` returns the room to the lobby, where everyone gets ready again.
 - Joining twice with the same seat closes the older connection.
 - The server also sends `emote`, which PRD 5.6 does not list among its messages.
+- Coins from the Plaza last as long as the connection. After a reload the count begins again at 0.
+- On the Plaza the walking keys cannot be changed. The main key jumps, whichever it is, also when it is W or an arrow. After five minutes without a step the player is back in the lobby.
 
 ## Match statistics
 
@@ -169,23 +177,23 @@ Cases the PRD leaves open. Each takes the simplest reading and has a test in `pa
 
 | ID | Criterion | Phase | Proof type | Status | Proof |
 |---|---|---|---|---|---|
-| AC-3.1 | Movement responds to input | 05, 08 | e2e | open | Board half passes: `e2e/match.spec.ts`, "AC-5.8 AC-3.1 AC-11.1 AC-11.9 two browsers go from the menu to the results of a Cepat match by mouse / keyboard / touch …". The Plaza half is phase 08 |
-| AC-3.2 | Collision between players, objects, boundaries | 05, 08 | unit | open | Dice half passes: `apps/web/test/dice.test.ts`, "never pass through each other (AC-3.2)" and the 1,000 throws. The Plaza half is phase 08 |
-| AC-3.3 | Gravity, jumping, acceleration | 05, 08 | unit | open | Dice half passes: `apps/web/test/dice.test.ts`, "fall with the same gravity until they touch something (AC-3.3)". The Plaza half is phase 08 |
-| AC-3.4 | Nothing passes through solids | 05, 08 | unit | open | Dice half passes: `apps/web/test/dice.test.ts`, "show the server's number in 1,000 throws, level, inside the tray, at 30, 60 and 144 Hz". The Plaza half is phase 08 |
-| AC-3.5 | Physics independent of frame rate | 05, 08 | unit | open | Dice half passes: the same 1,000 throws; the simulation always steps by 1/60 s. The Plaza half is phase 08 |
+| AC-3.1 | Movement responds to input | 05, 08 | e2e | passed | Plaza: `e2e/plaza.spec.ts`, "AC-3.1 the token answers a key within 100 milliseconds" (measured: 19 to 50 ms for six keys). Board: `e2e/match.spec.ts`, "AC-5.8 AC-3.1 AC-11.1 AC-11.9 two browsers go from the menu to the results of a Cepat match by mouse / keyboard / touch …" |
+| AC-3.2 | Collision between players, objects, boundaries | 05, 08 | unit | passed | Plaza: `apps/web/test/square.test.ts`, "AC-3.2 AC-11.3 crates and other tokens"; `npm run assets:check`, "AC-3.2 what stands on the Plaza looks as big as it is solid". Dice: `apps/web/test/dice.test.ts`, "never pass through each other (AC-3.2)" and the 1,000 throws |
+| AC-3.3 | Gravity, jumping, acceleration | 05, 08 | unit | passed | Plaza: `apps/web/test/square.test.ts`, "AC-3.3 walking and jumping". Dice: `apps/web/test/dice.test.ts`, "fall with the same gravity until they touch something (AC-3.3)" |
+| AC-3.4 | Nothing passes through solids | 05, 08 | unit | passed | Plaza: `apps/web/test/square.test.ts`, "AC-3.4 nothing passes through what is solid": 60 seconds at top speed against the fence in eight directions, at 30, 60 and 144 pictures a second. Dice: `apps/web/test/dice.test.ts`, "show the server's number in 1,000 throws, level, inside the tray, at 30, 60 and 144 Hz" |
+| AC-3.5 | Physics independent of frame rate | 05, 08 | unit | passed | Plaza: `apps/web/test/square.test.ts`, "AC-3.5 jumps equally high at 30 / 60 / 144 pictures a second, within 2%" and "AC-3.5 ends in the same place on every display". Dice: the same 1,000 throws. Both always step by 1/60 s |
 | AC-3.6 | Win and lose conditions | 02 | unit | passed | `packages/engine/test/money.test.ts`, "the end of a match" and "debt" |
 | AC-3.7 | NPC behaviour follows its logic | 02 | unit | passed | `packages/engine/test/matches.test.ts`, 10,000 matches, and `bots.test.ts` |
-| AC-3.8 | Collectibles and rewards | 02, 08 | unit | open | Salary, pot and cards pass: `packages/engine/test/turn.test.ts`, "rolling and moving", "tiles" and "cards". Coins in the Plaza are phase 08 |
+| AC-3.8 | Collectibles and rewards | 02, 08 | unit | passed | Salary, pot and cards: `packages/engine/test/turn.test.ts`, "rolling and moving", "tiles" and "cards". Coins in the Plaza: `apps/server/test/plaza.test.ts`, "AC-3.8 gives a coin to the first who touches it, and to nobody else"; `e2e/plaza.spec.ts`, "AC-3.8 a coin counts for whoever found it, and only the lobby shows it" |
 | AC-3.9 | Menu, gameplay, pause, game over transitions | 03, 06 | unit, e2e | passed | `apps/server/test/match.test.ts`, "refuses every step that does not fit the phase"; `apps/web/test/screen.test.ts`, "changes only along the ways that exist, and leaves everything as it was otherwise"; `e2e/interface.spec.ts`, "an invitation opens the room, a reload brings the seat back, and leaving gives it up" |
 
 ### 4. Controls
 
 | ID | Criterion | Phase | Proof type | Status | Proof |
 |---|---|---|---|---|---|
-| AC-4.1 | Keyboard | 06 | e2e | passed | `e2e/controls.spec.ts`, the three "AC-4.1 …" tests: everything by keyboard, focus stays inside a dialog, no key presses a hidden button. WASD in the Plaza is phase 08 |
+| AC-4.1 | Keyboard | 06 | e2e | passed | `e2e/controls.spec.ts`, the three "AC-4.1 …" tests: everything by keyboard, focus stays inside a dialog, no key presses a hidden button. Plaza: `e2e/plaza.spec.ts`, the two "AC-4.1 …" tests |
 | AC-4.2 | Mouse camera and interaction | 06 | e2e | passed | `e2e/controls.spec.ts`, "AC-4.2 the mouse turns the camera, comes closer, and opens a deed" |
-| AC-4.3 | Touch | 06, 08 | e2e, device | open | Browser half passes: `e2e/controls.spec.ts`, "AC-4.3 one finger turns the camera, two come closer, a tap opens a deed"; `e2e/look.spec.ts` measures every target at 44 px or more. A real phone and the Plaza (phase 08) are still to come |
+| AC-4.3 | Touch | 06, 08 | e2e, device | open | Browser half passes: `e2e/controls.spec.ts`, "AC-4.3 one finger turns the camera, two come closer, a tap opens a deed"; `e2e/look.spec.ts` measures every target at 44 px or more; `e2e/plaza.spec.ts`, "AC-4.3 a thumb on the stick walks while another one jumps or looks around", upright and lying down. A real phone is still to come |
 | AC-4.4 | No stuck input after focus loss | 06 | e2e | passed | `e2e/controls.spec.ts`, "AC-4.4 nothing stays held when the window loses the focus" |
 | AC-4.5 | Shortcuts do not fight the browser | 06 | e2e | passed | `e2e/controls.spec.ts`, "AC-4.5 shortcuts of the browser and typing are left alone" |
 | AC-4.6 | Responsive under heavy rendering | 09 | device | open | |
@@ -241,7 +249,7 @@ Cases the PRD leaves open. Each takes the simplest reading and has a test in `pa
 | AC-8.5 | Failed requests handled | 04 | e2e | passed | `e2e/scene.spec.ts`, "AC-8.5 a file that will not load is tried three times, replaced by a plain shape, and can be asked for again" |
 | AC-8.6 | Compression where useful | 04 | unit | passed | `npm run assets:check`, "AC-8.6 …". The KTX2 file holds plain pixels and is packed with gzip, see "Technical notes" |
 | AC-8.7 | Caching | 01, 09 | e2e | open | First half passes locally and on the live site: `e2e/skeleton.spec.ts`, "AC-8.7 hashed files are cached for a year, HTML is revalidated". The size of a second visit is phase 09 |
-| AC-8.8 | Release unused assets | 04, 08 | e2e | open | `e2e/scene.spec.ts`, "AC-2.9 AC-8.8 opening and closing 20 times leaves nothing behind". The Plaza half is phase 08 |
+| AC-8.8 | Release unused assets | 04, 08 | e2e | passed | `e2e/scene.spec.ts`, "AC-2.9 AC-8.8 opening and closing 20 times leaves nothing behind"; `e2e/plaza.spec.ts`, "AC-8.8 leaving the Plaza gives back all it took, and a match begins as if nobody had been there": geometries, textures and assets are back at what the lobby had |
 
 ### 9. Compatibility
 
@@ -275,7 +283,7 @@ Cases the PRD leaves open. Each takes the simplest reading and has a test in `pa
 |---|---|---|---|---|---|
 | AC-11.1 | From first load to completion | 06 | e2e | passed | `e2e/match.spec.ts`, "AC-5.8 AC-3.1 AC-11.1 AC-11.9 two browsers go from the menu to the results of a Cepat match by mouse / keyboard / touch …" |
 | AC-11.2 | All movement and interaction | 06 | e2e | passed | `e2e/moves.spec.ts`: one test for each of the 21 actions and 9 kinds of tile |
-| AC-11.3 | Collision edge cases | 08 | unit | open | |
+| AC-11.3 | Collision edge cases | 08 | unit | passed | `apps/web/test/square.test.ts`, "AC-3.2 AC-11.3 crates and other tokens": a crate in a corner, stacked crates, and four tokens pushing one crate in the open, at the fence and in a corner, each with 30, 150 and 300 ms of delay. Two dice stacked: `apps/web/test/dice.test.ts`, "never pass through each other (AC-3.2)" |
 | AC-11.4 | High object counts | 09 | device | open | |
 | AC-11.5 | 30-minute sessions | 09 | e2e | open | |
 | AC-11.6 | Resize and orientation | 09 | e2e | open | |
