@@ -19,6 +19,7 @@ No criterion of `spec/acceptance.md` may get worse. No new packages without aski
 | Version | What | State |
 |---|---|---|
 | 1.0.1 | The camera turns to the side of your token. A build plugin with known weaknesses is gone | live since 2026-12-24 |
+| 1.0.2 | Nobody misses their turn: the screen stays on, the tab says when it is your turn, and there is a list of what happened | proposed on 2026-12-24 |
 
 ### 1.0.1
 
@@ -31,10 +32,30 @@ No criterion of `spec/acceptance.md` may get worse. No new packages without aski
 
 **Done when** the tests prove both, `npm audit` finds nothing, and Roni has played a few turns and is content with how the camera moves.
 
+### 1.0.2
+
+Nothing new was reported from real play, so this comes from looking for what can go wrong while others play. Measured on the live site on 2026-12-24, in two practice matches: 21 to 33 seconds pass between your own turns with three bots. With people it takes longer.
+
+1. **The screen stays on during a match.** Phones often lock after 30 seconds without a touch. Then the connection ends, and after 60 seconds a bot takes the seat. Nothing in 1.0.1 prevents that.
+   - Browsers have a function for it, the Screen Wake Lock. It needs no permission question and no change to our security headers.
+   - Only while a match is being played. In the menu, in the lobby, on the results and during a pause the phone may sleep as usual.
+   - The browser takes it away when the page is out of sight, so it is asked for again on coming back. If the phone refuses, for example with a low battery, everything goes on as before, without a message.
+2. **The tab says when it is your turn.** Whoever looks at another tab gets no sign today, because sound is off there on purpose. The title of the page becomes "Giliran kamu!" while the match waits for you, also in an auction, for an offer or for a debt, and goes back afterwards.
+3. **A list of what happened.** The panel shows the last two sentences. In 400 simulated Normal matches with four players, your money had changed during the others' turns before 37% of your turns, and before 30% it was because of something the panel no longer showed, Rp107 jt on average.
+   - "Putaran 3 dari 12" at the top becomes a button that opens the list, so it takes no extra room on a phone. There is a key for it as well.
+   - The newest is at the top, grouped by turn, and what changed your own money stands out. It uses the sentences that exist already.
+   - It holds the last 60 events. After a reload it begins anew, because the server does not keep it.
+
+The rules, the numbers and the server stay as they are.
+
+**Done when** browser tests prove all three, in both languages and at the seven screen sizes for the list, and Roni has laid his iPhone down for two minutes during a match without it locking. A browser on a computer cannot prove that last one.
+
 ## Later, or not at all
 
-| Item | Why it is not in 1.0.1 |
+| Item | Why it waits |
 |---|---|
 | Matches get harsher when players trade a lot | Only bots have shown it so far. Decide when it is noticed in real matches |
 | A limit on creating rooms | Needs a domain of one's own, see `docs/QA.md` |
+| Your own token stands on the name of its tile | The panel says the name. Moving the token would hide the price or a building instead |
+| Bots play faster | The wait is mostly watching what they do. Decide when somebody finds it long |
 | "Buat ruangan" is slow at times | Not seen again since the fix. Look again if it returns |
