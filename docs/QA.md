@@ -8,10 +8,10 @@ Phase 06 closes when Roni has played one match with another person and written d
 
 | | |
 |---|---|
-| Date | |
-| Who played, on which device and browser | |
-| Mode, and how long it took | |
-| Finished without help? | |
+| Date | 2026-12-24, reported by Roni |
+| Who played, on which device and browser | Roni and one other person. Devices and networks were not noted |
+| Mode, and how long it took | Not noted |
+| Finished without help? | "It went smoothly" is all Roni reported, so no problem is known. The questions below were not answered one by one; they stay here for the next match |
 
 Watch for these, and write what you saw rather than what you think of it:
 

@@ -27,6 +27,7 @@ A PRD and eleven prompts that take this folder from empty to a 3D online board g
 | 08 Plaza | Walk-around waiting area (can be skipped) |
 | 09 Hardening | Performance, leak, browser and failure tests |
 | 10 Release | Production deploy and signed-off checklist |
+| 11 Patches | Small updates to the live game, one version number each |
 
 `optional-higgsfield-assets.md` replaces the generated models with nicer ones. It spends Higgsfield credits, so it asks first. Run it any time after phase 05.
 
