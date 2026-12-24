@@ -14,12 +14,13 @@ async function stroll(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Ke alun-alun' }).click();
   await page.waitForFunction(() => window.__juragan.table.plaza && document.querySelector('.stick'), null, { timeout: 30_000 });
 }
-/** Where a token stands, in the units of the square. Null while it is not there. */
+/** Where a token stands, to a thousandth of a unit: it settles by less than that after landing. Null while it is not there. */
 const token = (page: Page, seat = 0) =>
   page.evaluate((seat) => {
     const root = window.__juragan.table.world!.group.getObjectByName('plaza')!.getObjectByName(`token-${seat}`)!;
     const { x, y, z } = root.position;
-    return root.visible ? { x: x * 3, y: y * 3, z: z * 3 } : null;
+    const round = (n: number) => Math.round(n * 3000) / 1000 || 0; // and no -0
+    return root.visible ? { x: round(x), y: round(y), z: round(z) } : null;
   }, seat);
 const steps = (messages: ClientMessageInput[]) => messages.flatMap((message) => (message.t === 'plazaMove' ? [message] : []));
 const memory = (page: Page) =>
