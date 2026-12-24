@@ -20,7 +20,7 @@ No criterion of `spec/acceptance.md` may get worse. No new packages without aski
 |---|---|---|
 | 1.0.1 | The camera turns to the side of your token. A build plugin with known weaknesses is gone | live since 2026-12-24 |
 | 1.0.2 | Nobody misses their turn: the screen stays on, the tab says when it is your turn, and there is a list of what happened | live since 2026-12-24 |
-| 1.0.3 | Everybody can see how they stand: net worth and tiles of every player, who leads, and when the last round begins | proposed on 2026-12-24 |
+| 1.0.3 | Everybody can see how they stand: net worth and tiles of every player, who leads, and when the last round begins | built on 2026-12-24, waits for Roni to try it |
 
 ### 1.0.1
 
@@ -74,7 +74,7 @@ In the second half 17 to 24 tiles have an owner (medians). To see what one playe
 AC-6.3 says "net worth is score". It counts as passed because of the ranking at the end; this patch makes it true during the match as well.
 
 1. **A tap on a player shows how they stand.** Net worth and place, made up of cash, land and buildings, then their tiles by region, with buildings, mortgages and complete regions.
-   - The players at the top become buttons, so it takes no extra room. Inside you can switch between players. The key is P and starts with yourself.
+   - The players at the top become buttons, so it takes no extra room. Inside you can switch between players, and the net worth of each stands under their name. The key is P and starts with yourself.
    - A tap on a tile in it shows that tile on the board.
 2. **The leader has a small mark** on their picture at the top, and a word for screen readers. By net worth, not by cash.
 3. **The last round is announced.** The top says "Putaran terakhir" instead of "Putaran 12 dari 12", and the panel says once that the richest wins after it, counting tiles and buildings.
