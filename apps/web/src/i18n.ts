@@ -303,6 +303,8 @@ const id = {
   motionAuto: 'Ikuti perangkat',
   motionLess: 'Sedikit',
   motionFull: 'Penuh',
+  pace: 'Kecepatan animasi',
+  paceFast: 'Cepat',
 
   // ---- Controls
   controls: 'Kontrol',
@@ -676,6 +678,8 @@ const en: Record<TextKey, string> = {
   motionAuto: 'As on this device',
   motionLess: 'Less',
   motionFull: 'Full',
+  pace: 'Animation speed',
+  paceFast: 'Fast',
 
   controls: 'Controls',
   keyboard: 'Keyboard',

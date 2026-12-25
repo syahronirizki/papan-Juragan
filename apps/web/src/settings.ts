@@ -47,6 +47,8 @@ const schema = z.object({
   invert: z.boolean().catch(false),
   /** `auto` follows the device. */
   motion: z.enum(['auto', 'less', 'full']).catch('auto'),
+  /** How fast the board plays what happened. */
+  pace: z.enum(['normal', 'fast']).catch('normal'),
   keys: keys.catch(DEFAULT_KEYS),
   /** Hints that were shown and understood. */
   seen: z.array(z.string()).catch([]),

@@ -12,6 +12,7 @@ import { go, view as place } from './screen';
 import type { MatchView } from './scene/match';
 import type { Table } from './scene/open';
 import type { Step } from './scene/plaza';
+import { settings } from './settings';
 import { hear } from './speaker';
 import { recall, remember } from './storage';
 
@@ -117,6 +118,7 @@ export function attach(to: Table | null): void {
   if (!next) return;
   next.onPick = (tile) => (selected.value = shown.value && tile !== selected.value ? tile : null);
   next.hear = hear;
+  hasten();
   next.onNight = (dark) => (night.value = dark);
   next.highlight(focused.value);
   batch(() => {
@@ -124,6 +126,13 @@ export function attach(to: Table | null): void {
     settle(false);
   });
 }
+
+/** Bots and quick players get ahead of the board; then it catches up instead of falling further behind. */
+function hasten(): void {
+  const chosen = settings.value.pace === 'fast' ? 2 : 1;
+  if (view) view.motion.speed = Math.max(chosen, queue.behind > 6 ? 2 : queue.behind > 3 ? 1.4 : 1);
+}
+effect(hasten);
 
 effect(() => {
   const tile = focused.value;
@@ -377,9 +386,7 @@ function receive(message: ServerMessage): void {
       problem.value = null;
       queue.push({ events, match });
       playing.value = !queue.idle;
-      // Bots and quick players get ahead of the board; then it catches up instead of falling further behind.
-      if (view) view.motion.speed = queue.behind > 6 ? 2 : queue.behind > 3 ? 1.4 : 1;
-      return;
+      return hasten();
     }
     case 'emote':
       return say(message.seat, message.emote);

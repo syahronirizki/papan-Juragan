@@ -5,11 +5,11 @@ describe('AC-6.7 stored settings', () => {
   const defaults = parseSettings(null);
 
   it('starts with defaults that need no choice', () => {
-    expect(defaults).toMatchObject({ language: 'id', quality: 'auto', motion: 'auto', sensitivity: 1, invert: false, keys: DEFAULT_KEYS, seen: [] });
+    expect(defaults).toMatchObject({ language: 'id', quality: 'auto', motion: 'auto', pace: 'normal', sensitivity: 1, invert: false, keys: DEFAULT_KEYS, seen: [] });
   });
 
   it('keeps what is good and repairs only what is not', () => {
-    const stored = JSON.stringify({ language: 'en', quality: 'ultra', music: 7, sensitivity: '2', invert: true, keys: { build: 'q', trade: 5 } });
+    const stored = JSON.stringify({ language: 'en', quality: 'ultra', pace: 'warp', music: 7, sensitivity: '2', invert: true, keys: { build: 'q', trade: 5 } });
     expect(parseSettings(stored)).toEqual({ ...defaults, language: 'en', invert: true, keys: { ...DEFAULT_KEYS, build: 'q' } });
   });
 

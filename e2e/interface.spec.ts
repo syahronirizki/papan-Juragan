@@ -315,6 +315,7 @@ test('AC-6.7 every setting works at once and is still there after a reload', asy
     await expect.poll(level).toBe(value);
   }
   await page.locator('[name=motion][value=less]').check();
+  await page.locator('[name=pace][value=fast]').check();
   await expect(page.locator('html')).toHaveClass(/calm/);
   for (const [id, value] of [['master', '0.3'], ['music', '0'], ['effects', '1'], ['sensitivity', '1.5']] as const) await page.locator(`#${id}`).fill(value);
   await page.locator('[name=invert]').check();

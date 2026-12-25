@@ -461,7 +461,7 @@ export function PauseSheet() {
 
 // ---------------------------------------------------------------- Settings
 
-function Choice<K extends 'language' | 'quality' | 'motion'>({ name, label, options }: { name: K; label: string; options: [Settings[K], string][] }) {
+function Choice<K extends 'language' | 'quality' | 'motion' | 'pace'>({ name, label, options }: { name: K; label: string; options: [Settings[K], string][] }) {
   return (
     <fieldset class="tabs">
       <legend>{label}</legend>
@@ -492,6 +492,7 @@ export function SettingsSheet() {
         <Choice name="language" label={t('language')} options={[['id', 'Bahasa Indonesia'], ['en', 'English']]} />
         <Choice name="quality" label={t('graphics')} options={(['auto', 'tinggi', 'sedang', 'rendah'] as const).map((level) => [level, t(level)])} />
         <Choice name="motion" label={t('motion')} options={[['auto', t('motionAuto')], ['less', t('motionLess')], ['full', t('motionFull')]]} />
+        <Choice name="pace" label={t('pace')} options={[['normal', t('normal')], ['fast', t('paceFast')]]} />
         <section>
           <h3>{t('camera')}</h3>
           <Slider name="sensitivity" min={0.25} max={3} />
