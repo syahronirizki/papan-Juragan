@@ -22,6 +22,7 @@ No criterion of `spec/acceptance.md` may get worse. No new packages without aski
 | 1.0.2 | Nobody misses their turn: the screen stays on, the tab says when it is your turn, and there is a list of what happened | live since 2026-12-24 |
 | 1.0.3 | Everybody can see how they stand: net worth and tiles of every player, who leads, and when the last round begins | live since 2026-12-24 |
 | 1.0.4 | Better on a phone: everything fits when it lies down, a back swipe does not end the match, and amounts go quickly by thumb | live since 2026-12-25 |
+| 1.0.5 | Less waiting: the board can play twice as fast, arrows on the deed lead to the next tile, and a phone draws less while nobody moves | proposed on 2026-12-25 |
 
 ### 1.0.1
 
@@ -110,6 +111,34 @@ The tests so far begin at a height of 360. The sizes of the Pixels come from Pla
 The rules, the numbers and the server stay as they are.
 
 **Done when** the test of all screens passes at the new sizes in both languages; an auction shows the highest bid at each of them; browser tests prove what back does with a page open, in a match, in the lobby and on the Plaza, and that the menu leads back to the seat; holding is proved for bids and trades and never goes beyond the limits; and Roni has played on his iPhone lying down, with one swipe back in the middle. An Android phone has never been tried by a person: if a friend has one, one match on it.
+
+### 1.0.5
+
+Nobody has reported a problem since 1.0.4, so this comes from the list below and from measuring. Two practice matches against three bots on 2026-12-25, 100 seconds each, frame by frame, with a script that answers at once:
+
+| | First match | Second match |
+|---|---|---|
+| Watching what happens on the board | 72 s | 83 s |
+| Waiting for a bot to decide | 14 s | 14 s |
+| Own decisions | 14 s | 3 s |
+| Pictures in which nothing had changed since the one before | 0 of 5,996 | 0 of 5,998 |
+
+Seven whole waits between two turns of one's own took 11 to 19 seconds, the median 15.
+
+1. **The board can play faster.** Six out of seven seconds of a wait are animation, not thinking.
+   - A new choice in the settings, "Kecepatan": "Normal" as today, and "Cepat", twice as fast. By calculation 15 seconds become about 9. It is saved like the other settings and works at once, also in the middle of a match.
+   - Everybody chooses for their own screen. The clock for a decision runs on the server and stays as it is, and the bots think as long as before.
+   - "Normal" stays the default, so nobody gets another pace without asking for it.
+2. **Arrows on the deed lead to the tile before and after.** With the whole board in view on a phone, half of the tiles are 26 pixels or smaller. By keyboard the arrow keys do this already; a thumb has nothing.
+   - They stand in the row of "Tutup". In a trial, two arrows beside the name made the deed 18 to 25 pixels higher, too much for a phone that lies down.
+3. **A phone draws less while nobody moves.** The tokens breathe all the time, so the board is drawn at the full rate even while everybody thinks.
+   - While nothing but the breathing goes on, every second picture is left out. As soon as something moves, or a finger touches the board, every picture is drawn again. AC-2.2 asks for 30 to 60 on a phone, so this stays inside.
+   - The measuring of the first two seconds, which picks the level of quality, keeps drawing every picture.
+   - What it does for the battery cannot be measured here.
+
+The rules, the numbers and the server stay as they are.
+
+**Done when** a test shows that "Cepat" takes half the time for the same events and ends with the same board, that it is kept after a reload, and that a change in the middle of a match works; the arrows go round the whole board in both directions, and the deed still fits every size, also lying down, in both languages; pictures are counted while nothing moves, while a token walks and while a finger turns the board; and Roni has judged on his iPhone whether "Cepat" can still be followed and whether the breathing looks smooth. The charge of the phone before and after a match would show whether the third change was worth it.
 
 ## Later, or not at all
 
