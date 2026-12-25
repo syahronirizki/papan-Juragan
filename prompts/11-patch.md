@@ -21,7 +21,7 @@ No criterion of `spec/acceptance.md` may get worse. No new packages without aski
 | 1.0.1 | The camera turns to the side of your token. A build plugin with known weaknesses is gone | live since 2026-12-24 |
 | 1.0.2 | Nobody misses their turn: the screen stays on, the tab says when it is your turn, and there is a list of what happened | live since 2026-12-24 |
 | 1.0.3 | Everybody can see how they stand: net worth and tiles of every player, who leads, and when the last round begins | live since 2026-12-24 |
-| 1.0.4 | Better on a phone: everything fits when it lies down, a back swipe does not end the match, and amounts go quickly by thumb | proposed on 2026-12-25 |
+| 1.0.4 | Better on a phone: everything fits when it lies down, a back swipe does not end the match, and amounts go quickly by thumb | built on 2026-12-25, waits for release |
 
 ### 1.0.1
 

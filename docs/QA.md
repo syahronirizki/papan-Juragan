@@ -28,6 +28,7 @@ Watch for these, and write what you saw rather than what you think of it:
 | Did the camera ever get in the way? | |
 | Did they agree with the ranking at the end? | |
 | Did they find out that a tap on a player shows their net worth? Did the mark on the leader change how they played? (from 1.0.3) | |
+| Did they hold the phone upright or lying down? Did they swipe back by accident, and find their way? (from 1.0.4) | |
 
 ## Deferred
 
