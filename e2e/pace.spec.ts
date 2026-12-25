@@ -33,7 +33,7 @@ const watch = (page: Page, some: typeof batches) =>
   }, some);
 
 const choose = async (page: Page, name: string) => {
-  await page.keyboard.press('Escape');
+  await page.locator('[data-key=menu]').click(); // the first Escape after a reload does not arrive in Firefox
   await page.getByRole('button', { name: 'Pengaturan' }).click();
   await page.getByRole('group', { name: 'Kecepatan animasi' }).getByRole('radio', { name }).check();
   await page.keyboard.press('Escape');

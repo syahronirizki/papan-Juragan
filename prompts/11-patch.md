@@ -22,7 +22,7 @@ No criterion of `spec/acceptance.md` may get worse. No new packages without aski
 | 1.0.2 | Nobody misses their turn: the screen stays on, the tab says when it is your turn, and there is a list of what happened | live since 2026-12-24 |
 | 1.0.3 | Everybody can see how they stand: net worth and tiles of every player, who leads, and when the last round begins | live since 2026-12-24 |
 | 1.0.4 | Better on a phone: everything fits when it lies down, a back swipe does not end the match, and amounts go quickly by thumb | live since 2026-12-25 |
-| 1.0.5 | Less waiting: the board can play twice as fast, arrows on the deed lead to the next tile, and a phone draws less while nobody moves | proposed on 2026-12-25 |
+| 1.0.5 | Less waiting: the board can play twice as fast, arrows on the deed lead to the next tile, and a phone draws less while nobody moves | built on 2026-12-25, waits for release |
 
 ### 1.0.1
 
@@ -147,9 +147,9 @@ The rules, the numbers and the server stay as they are.
 | Matches get harsher when players trade a lot | Only bots have shown it so far. Decide when it is noticed in real matches |
 | A limit on creating rooms | Needs a domain of one's own, see `docs/QA.md` |
 | Your own token stands on the name of its tile | The panel says the name. Moving the token would hide the price or a building instead |
-| Bots play faster | The wait is mostly watching what they do. Decide when somebody finds it long |
+| Bots think faster | They take about one second of every seven that one waits. Since 1.0.5 the board can play twice as fast |
 | A tab that stays open during a release | Looked at on 2026-12-24: all 37 files of 1.0.1 still answered after the release of 1.0.2, also the four that 1.0.2 no longer has. Cloudflare keeps them for up to a week, without a promise. If one is missing, the page says so and offers to try again |
 | The phone buzzes when it is your turn | Looked at on 2026-12-25: works in Chrome on Android, not in Safari on the iPhone. Worth doing once somebody with an Android phone can say how it feels |
-| Tiles are small under a finger | With the whole board in view on a phone, half of the tiles are 26 pixels or smaller, the narrowest 16. Two fingers bring them closer, and the page of a player has them as large rows since 1.0.3. Arrows to the next tile on the deed would help further |
-| The phone gets warm | The board is drawn 60 times a second, also while nothing moves. How much battery that takes is not known: note the charge of a phone before and after a match |
+| Tiles are small under a finger | With the whole board in view on a phone, half of the tiles are 26 pixels or smaller, the narrowest 16. Two fingers bring them closer, and the page of a player has them as large rows since 1.0.3. Since 1.0.5 arrows on the deed lead to the next one |
+| The phone gets warm | Since 1.0.5 the board is drawn 30 times a second while nothing moves. How much battery a match takes is still not known: note the charge of a phone before and after one |
 | "Buat ruangan" is slow at times | Not seen again since the fix. Look again if it returns |

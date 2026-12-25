@@ -28,7 +28,7 @@ for (const piece of PIECES) {
         const { stage, table } = window.__juragan;
         for (const element of document.querySelectorAll<HTMLElement>('#app > *:not(canvas)')) element.style.display = 'none';
         table.match!.settle(match, { pieces: [piece, other], me: -1, dice: null }, false);
-        table.match!.update = () => undefined; // or it marks whose turn it is
+        table.match!.update = () => true; // or it marks whose turn it is
         const group = table.world!.group;
         const token = group.getObjectByName('token-0')!;
         for (const child of group.children) child.visible = child === token || 'isLight' in child;

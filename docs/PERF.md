@@ -67,6 +67,8 @@ Four browsers on one computer walk at the same time, each with 150 ms added in b
 
 The game starts at Tinggi, measures two seconds, and picks a level: up to 22 ms for 95 of 100 frames keeps Tinggi, up to 40 ms gives Sedang, more gives Rendah. Later it steps down after three slow seconds, first by drawing fewer pixels, then by a level. Before any step it stops drawing for a quarter of a second. If the display ticks no faster then, it is the display that is slow, as in a battery saver, and the level stays.
 
+While nothing but the breathing of the tokens goes on, the board is drawn about 30 times a second since patch 1.0.5, on every level. That is not a slow computer, so those pictures are not judged. In 80 seconds of a practice match against three bots, with five seconds for every decision of one's own, 43.6 pictures a second were drawn instead of 60, 27% less. This counts pictures, on a laptop without a screen. What it saves of a battery is not known.
+
 ## Loading over a slow line
 
 A line of 10 Mbps with 40 ms of delay, simulated by Chromium, against the live site on 2026-12-24 (`e2e/hardening.spec.ts`, "AC-2.12 AC-8.7 …").
