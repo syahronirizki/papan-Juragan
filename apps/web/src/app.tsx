@@ -1,9 +1,8 @@
-import { TILES } from '@juragan/engine';
 import { computed, effect } from '@preact/signals';
 import { keepScreenOn } from './awake';
 import { catchBack } from './back';
 import { PropertySheet, TradeSheet } from './dialogs';
-import { closeDeed, Hud } from './hud';
+import { browse, closeDeed, Hud } from './hud';
 import { t } from './i18n';
 import { listenKeys } from './input';
 import { myself } from './parts';
@@ -14,16 +13,7 @@ import { ControlsSheet, HelpSheet, HistorySheet, Join, Lobby, Menu, PauseSheet, 
 import { calm, change, settings, type Action } from './settings';
 import { pieceFor } from './sound';
 import { piece, quiet } from './speaker';
-import { debugScene, lookAt, Table3D, Trouble } from './table';
-
-/** From tile to tile around the board, starting at the own token. */
-function browse(by: number): void {
-  const state = shown.value;
-  if (!state) return;
-  const from = selected.value ?? state.players[Math.max(myself(state), 0)]!.position;
-  selected.value = (from + by + TILES.length) % TILES.length;
-  lookAt(selected.value);
-}
+import { debugScene, Table3D, Trouble } from './table';
 
 /**
  * A key does what the button that carries it does, and nothing when that button is not there. Only during a match, and

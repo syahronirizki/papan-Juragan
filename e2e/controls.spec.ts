@@ -363,3 +363,42 @@ test('a dialog closes by itself when the server has decided first', async ({ pag
   await page.keyboard.press('Escape'); // and the page can still be used
   await expect(dialog(page)).toHaveAttribute('data-testid', 'pause');
 });
+
+test('the arrows on a deed lead around the whole board by thumb, in both directions, and stay where the thumb is', async ({ newPlayer }) => {
+  test.setTimeout(90_000);
+  const page = await newPlayer({ viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true });
+  await enter(page, snapshotOf(END));
+  await heard(page);
+  await page.keyboard.press('ArrowLeft');
+  const start = END.players[meIn(END)]!.position + 1;
+  const next = page.getByRole('button', { name: 'Petak berikutnya' });
+  const previous = page.getByRole('button', { name: 'Petak sebelumnya' });
+  const [left, right] = [(await next.boundingBox())!, (await previous.boundingBox())!];
+  expect(left.x).toBeLessThan(right.x); // on the board, too, the next tile lies on the left
+  for (let i = 1; i <= TILES.length; i++) {
+    await next.tap();
+    await expect(deed(page)).toHaveText(TILES[(start + i) % TILES.length]!.name);
+    expect(await next.boundingBox()).toEqual(left);
+  }
+  for (let i = 1; i <= TILES.length; i++) {
+    await previous.tap();
+    await expect(deed(page)).toHaveText(TILES[(start - i + TILES.length) % TILES.length]!.name);
+    expect(await previous.boundingBox()).toEqual(right);
+  }
+  expect(await moves(page)).toEqual([]);
+});
+
+test('AC-4.1 an arrow on a deed that was pressed by keyboard can be pressed again', async ({ page }) => {
+  await enter(page, snapshotOf(END));
+  await page.keyboard.press('ArrowLeft');
+  const start = END.players[meIn(END)]!.position + 1;
+  const next = page.getByRole('button', { name: 'Petak berikutnya' });
+  await next.focus();
+  for (let i = 1; i <= 3; i++) {
+    await page.keyboard.press('Tab'); // away and back, as somebody does who reads in between
+    await page.keyboard.press('Shift+Tab');
+    await next.press('Space');
+    await expect(deed(page)).toHaveText(TILES[(start + i) % TILES.length]!.name);
+    await expect(next).toBeFocused();
+  }
+});

@@ -12,12 +12,12 @@ import { sentence } from './news';
 import { usePanel } from './panels';
 import { Amount, Band, Cash, Countdown, Key, Main, myself, nameOf, Notice, Picture, seatInfo, tileName } from './parts';
 import { after, afterTrade, gains } from './preview';
-import { act, alone, lastCard, lastRoll, log, mySeat, playing, room, said, selected, send, unanswered } from './room';
+import { act, alone, lastCard, lastRoll, log, mySeat, playing, room, said, selected, send, shown, unanswered } from './room';
 import { open } from './screen';
 import { showPlayer } from './screens';
 import { change, settings, type Action } from './settings';
 import { leader } from './standing';
-import { lookAround, lookBack, Trouble } from './table';
+import { lookAround, lookAt, lookBack, Trouble } from './table';
 
 // ---------------------------------------------------------------- The three tools
 
@@ -440,6 +440,15 @@ export function costOf(kind: PropertyKind, tile: number): number {
 
 export const doText = (kind: PropertyKind, tile: number): string => t(`${kind}Do`, { cost: money(costOf(kind, tile)), tile: tileName(tile) });
 
+/** From tile to tile around the board, starting at the own token. */
+export function browse(by: number): void {
+  const state = shown.value;
+  if (!state) return;
+  const from = selected.value ?? state.players[Math.max(myself(state), 0)]!.position;
+  selected.value = (from + by + TILES.length) % TILES.length;
+  lookAt(selected.value);
+}
+
 export function closeDeed(): void {
   selected.value = null;
   lookBack();
@@ -500,9 +509,18 @@ function Deed({ state, me, tile }: { state: PublicState; me: Seat; tile: number 
             {t(kind)}
           </Second>
         ))}
-        <button type="button" class="second" onClick={closeDeed}>
-          {t('close')}
-        </button>
+        {/* On the board the next tile lies on the left. */}
+        <div class="along">
+          <button type="button" class="second" aria-label={t('doNext')} onClick={() => browse(1)}>
+            <Icon path="M15 6l-6 6 6 6" />
+          </button>
+          <button type="button" class="second" onClick={closeDeed}>
+            {t('close')}
+          </button>
+          <button type="button" class="second" aria-label={t('doPrevious')} onClick={() => browse(-1)}>
+            <Icon path="M9 6l6 6-6 6" />
+          </button>
+        </div>
       </div>
     </section>
   );
@@ -537,7 +555,7 @@ export function Hud({ state }: { state: PublicState }) {
         <Notice />
       </div>
       <Panel state={state} me={me} />
-      {tile !== null && <Deed key={tile} state={state} me={me} tile={tile} />}
+      {tile !== null && <Deed state={state} me={me} tile={tile} />}
       <Spoken state={state} />
     </main>
   );

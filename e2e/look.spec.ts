@@ -96,7 +96,7 @@ for (const name of Object.keys(SHOTS))
         }, name);
         expect(seen.panels && seen.emotes && seen.entrance, `nothing over the edge: ${where}`).toBe(true);
         // A long text may scroll, but two lines can always be seen, and on a deed and in an auction all of it.
-        expect(seen.text[0], `text in the panel: ${where}`).toBeGreaterThanOrEqual(['auction', 'deed'].includes(name) ? seen.text[1]! : Math.min(seen.text[1]!, 38));
+        expect(seen.text[0], `text in the panel: ${where}`).toBeGreaterThanOrEqual(['auction', 'deed', 'own'].includes(name) ? seen.text[1]! : Math.min(seen.text[1]!, 38));
       }
       await page.context().close();
     }

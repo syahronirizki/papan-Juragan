@@ -28,6 +28,10 @@ const trading: PublicState = {
   step: { type: 'trade', back: 'end', trade: { from: partner, to: me, give: { cash: 120, tiles: end.tiles.flatMap(({ owner, level }, tile) => (owner === partner && !level ? [tile] : [])).slice(0, 2), passes: 0 }, get: { cash: 0, tiles: end.tiles.flatMap(({ owner, level }, tile) => (owner === me && !level ? [tile] : [])).slice(0, 1), passes: 0 } } },
 };
 
+/** The tile of one's own with the most to do, and how many steps it is from the own token. */
+const own = end.tiles.map((_, tile) => legalActions(end, me).filter((option) => 'tile' in option && option.tile === tile).length);
+const steps = (own.indexOf(Math.max(...own)) - end.players[me]!.position + own.length) % own.length;
+
 const clock = (kind: 'turn' | 'auction' = 'turn', left = 31_000) => ({ clock: { kind, at: left }, now: 0 });
 const people = SEATS.map((seat, i) => ({ ...seat, bot: i === 1 }));
 const playing = (name: string) => snapshotOf(MOMENTS[name]!, { ...clock(), seats: people });
@@ -92,6 +96,12 @@ export const SHOTS: Record<string, Shot> = {
   },
   offer: { snapshot: snapshotOf(trading, { ...clock(), seats: people }) },
   deed: { snapshot: playing('buy'), then: key('ArrowLeft') },
+  own: {
+    snapshot: playing('end'),
+    then: async (page) => {
+      for (let i = 0; i < steps; i++) await page.keyboard.press('ArrowLeft');
+    },
+  },
   build: { snapshot: playing('end'), then: key('b') },
   fly: { snapshot: playing('flight'), then: key(' ') },
   trade: {
