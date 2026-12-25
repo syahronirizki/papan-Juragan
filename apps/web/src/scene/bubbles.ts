@@ -49,8 +49,9 @@ export class Bubbles {
     bubble.left = SHOWN;
   }
 
-  /** `height` is that of the picture, in the pixels of the page. */
-  update(delta: number, places: (seat: number) => Vector3 | null, camera: PerspectiveCamera, height: number): void {
+  /** `height` is that of the picture, in the pixels of the page. Says whether there is anything to see. */
+  update(delta: number, places: (seat: number) => Vector3 | null, camera: PerspectiveCamera, height: number): boolean {
+    let busy = false;
     for (let seat = 0; seat < this.#bubbles.length; seat++) {
       const bubble = this.#bubbles[seat];
       if (!bubble) continue;
@@ -59,6 +60,7 @@ export class Bubbles {
       const place = bubble.left > 0 ? places(seat) : null;
       sprite.visible = place !== null;
       if (!place) continue;
+      busy = true;
       sprite.position.copy(place).y += 0.55;
       const wanted = MathUtils.clamp(height * 0.085, 46, 68);
       bubble.spot.copy(sprite.position).project(camera);
@@ -68,6 +70,7 @@ export class Bubbles {
       const grown = this.#calm() ? 1 : bubble.left > SHOWN - POP ? pop((SHOWN - bubble.left) / POP) : Math.min(bubble.left / POP, 1);
       sprite.scale.set((size * grown * WIDTH) / HEIGHT, size * grown, 1);
     }
+    return busy;
   }
 
   /** Tokens often share a tile, so a bubble stands on top of those it would cover. */

@@ -1,6 +1,6 @@
 // The renderer, the one clock, the camera and the quality level. What stands on the stage is in world.ts.
 import { BloomEffect, EffectAttribute, EffectComposer, EffectPass, RenderPass, SMAAEffect, ToneMappingEffect, ToneMappingMode, VignetteEffect } from 'postprocessing';
-import { HalfFloatType, MathUtils, NeutralToneMapping, NoToneMapping, PCFShadowMap, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
+import { HalfFloatType, MathUtils, NeutralToneMapping, NoToneMapping, PCFShadowMap, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three';
 import { freeArea, type Box } from './area.ts';
 import { CameraRig, fovFor, tableView } from './camera.ts';
 import { Judge, LEVELS, type Level, type LevelName } from './quality.ts';
@@ -10,6 +10,10 @@ const LONGEST_STEP = 0.1;
 const LEAST = 0.35;
 /** How fast the picture moves to the part of the screen that is free now. */
 const SHIFT_SPEED = 7;
+/** So many milliseconds at least between two pictures while the board is at rest. That is 30 a second on displays of 60, 90 and 120, and a few more on others. */
+const RESTING = 26;
+/** What the camera moves less than this, in tiles, nobody sees. */
+const HARDLY = 1e-4;
 
 export interface Metrics {
   level: LevelName;
@@ -58,8 +62,11 @@ export class Stage {
   readonly camera = new PerspectiveCamera(40, 1, 0.1, 160);
   readonly rig: CameraRig;
   readonly metrics: Metrics;
-  /** Called every frame with the seconds since the last one. While there is none, nothing is drawn either. */
-  onFrame: ((delta: number) => void) | null = null;
+  /**
+   * Called for every picture with the seconds since the last one. While there is none, nothing is drawn either.
+   * Says whether anything is going on; if not, the board is at rest, and drawn less often to spare the battery.
+   */
+  onFrame: ((delta: number) => boolean) | null = null;
   onLevel: ((level: Level) => void) | null = null;
   /** A click or tap that was not a drag. From -1 to 1, as three's Raycaster wants it. */
   onTap: ((x: number, y: number) => void) | null = null;
@@ -87,6 +94,9 @@ export class Stage {
   #level: LevelName;
   #scale = 1;
   #last = 0;
+  #resting = false;
+  /** Where the camera was for the last picture. */
+  readonly #seenFrom = new Vector3();
   /** What the picture was made for. It changes without a resize when the window moves to another screen. */
   #devicePixels = 0;
   /** The camera's last order, if that was to show the whole table: then a resize has to fit it again. */
@@ -200,16 +210,20 @@ export class Stage {
 
   readonly #frame = (now: number): void => {
     const milliseconds = Math.max(now - this.#last, 0);
+    const rested = this.#resting;
+    if (rested && milliseconds < RESTING && !this.#moves) return;
     this.#last = now;
     if (!this.onFrame) return;
     if (devicePixelRatio !== this.#devicePixels) this.#resize();
     const delta = Math.min(milliseconds / 1000, LONGEST_STEP);
     this.renderer.info.reset();
-    this.onFrame(delta);
+    const busy = this.onFrame(delta);
     this.rig.update(delta);
     this.#shift(delta);
+    this.#resting = !busy && !this.#moves && !this.#judge?.measuring;
+    this.#seenFrom.copy(this.camera.position);
     if (!this.#judge || this.#judge.drawing) this.#render(delta);
-    const next = this.#judge?.add(milliseconds);
+    const next = rested ? null : this.#judge?.add(milliseconds); // at rest the time says nothing about the computer
     if (next) this.setLevel(next.level, next.scale);
     if (this.#judge?.drawing === false) return; // it is timing the empty display
 
@@ -228,6 +242,12 @@ export class Stage {
     const times = this.#times.slice(0, Math.min(this.#timesAt, this.#times.length)).sort();
     this.metrics.p95 = times[Math.floor(times.length * 0.95)] ?? 0;
     return this.metrics;
+  }
+
+  /** The camera has moved since the last picture, by itself or by hand, or the picture still glides to its place. */
+  get #moves(): boolean {
+    const { x, y, wide } = this.#lens;
+    return this.camera.position.distanceTo(this.#seenFrom) > HARDLY || Math.abs(this.#goal.x - x) + Math.abs(this.#goal.y - y) > 0.5 || Math.abs(this.#goal.wide - wide) > 0.001;
   }
 
   #render(delta: number): void {

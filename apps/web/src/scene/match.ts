@@ -314,19 +314,22 @@ export class MatchView {
     this.#frame.position.set(x, PLATE_TOP + 0.012, z);
   }
 
-  update(delta: number): void {
-    if (this.motion.busy) this.#stage.touch();
+  /** Says whether anything moves, apart from tokens that only breathe. */
+  update(delta: number): boolean {
+    let busy = this.motion.busy;
+    if (busy) this.#stage.touch();
     this.motion.update(delta);
-    this.#tokens?.update(delta * this.motion.speed);
+    if (this.#tokens?.update(delta * this.motion.speed)) busy = true;
     const { height, pixelRatio } = this.#stage.metrics;
-    this.#bubbles.update(delta, this.#place, this.#stage.camera, height / pixelRatio);
+    if (this.#bubbles.update(delta, this.#place, this.#stage.camera, height / pixelRatio)) busy = true;
     const token = this.#tokens?.list[this.#active];
     this.#ring.visible = token !== undefined && token.root.visible;
-    if (!token) return;
+    if (!token) return busy;
     const { x, y, z } = token.root.position;
     this.#ring.position.set(x, PLATE_TOP + 0.01, z);
     this.#ring.scale.setScalar(token.root.scale.x / (1 + (y - PLATE_TOP)));
     this.#beside(token.root.position); // over the board, not up and down with every hop
+    return busy;
   }
 
   /** Where a token is, as long as it is on the board. */

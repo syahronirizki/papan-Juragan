@@ -96,10 +96,12 @@ export function openTable(stage: Stage, scene: string | null, changed: (percent:
       await stage.prepare();
       if (mine !== visit) return null;
       stage.onFrame = (delta) => {
+        let busy = true;
         if (plaza) plaza.update(delta, performance.now());
-        else match?.update(delta);
+        else if (match) busy = match.update(delta);
         debug?.update(delta);
         built.update();
+        return busy;
       };
       stage.touch();
       now.done(BUILD);

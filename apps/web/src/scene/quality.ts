@@ -106,6 +106,11 @@ export class Judge {
   readonly #ticks = new Float32Array(TICKS);
   readonly #watch = new FrameWatch();
 
+  /** It needs the time of every single picture. */
+  get measuring(): boolean {
+    return !this.drawing || this.#time < BENCHMARK;
+  }
+
   /** Starts the benchmark. */
   start(): void {
     this.#time = -SETTLING;

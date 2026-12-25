@@ -169,12 +169,16 @@ export class Tokens {
   }
 
   /** Cross-fades by hand, so that a change in the middle of another change is no special case. */
-  update(delta: number): void {
+  /** Says whether a token does more than breathe where it stands. */
+  update(delta: number): boolean {
+    let busy = false;
     for (const token of this.list) {
+      if (token.acting === 'hop' || token.acting === 'cheer') busy = true;
       for (const act of ACTS) {
         const before = token.weights[act];
         const weight = MathUtils.clamp(before + (act === token.acting ? delta : -delta) / FADE, 0, 1);
         if (weight === before) continue;
+        busy = true;
         token.weights[act] = weight;
         token.actions[act].setEffectiveWeight(weight);
         if (weight === 0) token.actions[act].stop();
@@ -182,7 +186,9 @@ export class Tokens {
       token.mixer.update(delta);
       const off = Math.atan2(Math.sin(token.yaw - token.root.rotation.y), Math.cos(token.yaw - token.root.rotation.y));
       token.root.rotation.y += off * (1 - Math.exp(-TURNING * delta));
+      if (Math.abs(off) > 0.01) busy = true;
     }
+    return busy;
   }
 
   dispose(): void {

@@ -104,8 +104,8 @@ export async function measure(stage: Stage, table: Table, seconds: number, left:
   stage.onFrame = (delta) => {
     began = performance.now();
     if (timed) clock!.begin();
-    inner(delta);
     queueMicrotask(end);
+    return inner(delta);
   };
 
   const parts = !clock ? 0 : LEVELS[stage.metrics.level].post === 'none' ? 1 : 4;
