@@ -29,6 +29,7 @@ test('the page that explains the game says what holds in the mode being played',
     const text = await page.getByTestId('help').innerText();
     await page.keyboard.press('Escape');
     await page.keyboard.press('Escape');
+    await expect(page.locator('dialog')).toHaveCount(0); // or the next Escape comes before the page knows
     return text;
   };
   const start = publicView(moment(({ step }) => step.type === 'roll', 'klasik'));

@@ -62,6 +62,8 @@ export class Stage {
   readonly camera = new PerspectiveCamera(40, 1, 0.1, 160);
   readonly rig: CameraRig;
   readonly metrics: Metrics;
+  /** How much of the picture's height no panel covers, in the pixels of the page. */
+  free = 0;
   /**
    * Called for every picture with the seconds since the last one. While there is none, nothing is drawn either.
    * Says whether anything is going on; if not, the board is at rest, and drawn less often to spare the battery.
@@ -280,6 +282,7 @@ export class Stage {
     if (!width || !height) return;
     const { left, top, right, bottom } = freeArea(width, height, this.#panels);
     const down = Math.max(bottom - top, height * LEAST);
+    this.free = bottom - top;
     this.#shape = (right - left) / down;
     this.#goal.x = (left + right - width) / 2;
     this.#goal.y = (top + bottom - height) / 2;

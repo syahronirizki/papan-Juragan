@@ -118,6 +118,7 @@ export function attach(to: Table | null): void {
   if (!next) return;
   next.onPick = (tile) => (selected.value = shown.value && tile !== selected.value ? tile : null);
   next.hear = hear;
+  next.doubles = () => t('doubles');
   hasten();
   followAll();
   next.onNight = (dark) => (night.value = dark);

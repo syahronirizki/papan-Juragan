@@ -11,3 +11,6 @@ export const tileColor = (index: number): string => {
   const tile = TILES[index]!;
   return tile.type === 'city' ? REGIONS[tile.region]!.color : SIGN_COLORS[tile.type]!;
 };
+
+/** The yellow of a lamp: what is marked, pressed or counted. */
+export const LAMP = '#F6B73C';

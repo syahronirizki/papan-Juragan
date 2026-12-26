@@ -1,7 +1,7 @@
 // A match on the board. It plays what happened, and afterwards makes sure that the board shows what the server says.
 import { RULES, type GameEvent, type PublicState } from '@juragan/engine';
 import { BoxGeometry, Color, CylinderGeometry, Group, InstancedBufferAttribute, InstancedMesh, MathUtils, Matrix4, Mesh, MeshBasicMaterial, Quaternion, Raycaster, RingGeometry, Vector2, Vector3 } from 'three';
-import { PLAYER_COLORS, tileColor } from '../colors.ts';
+import { LAMP, PLAYER_COLORS, tileColor } from '../colors.ts';
 import { soundOf, type Effect } from '../sound.ts';
 import type { Asset } from './assets.ts';
 import { Bubbles } from './bubbles.ts';
@@ -13,6 +13,7 @@ import { dyed } from './materials.ts';
 import { arc, Motion, pop, smooth } from './motion.ts';
 import { FLOOR } from './throw.ts';
 import { Tokens } from './tokens.ts';
+import { Total } from './total.ts';
 import type { World } from './world.ts';
 import type { Stage } from './stage.ts';
 
@@ -27,7 +28,6 @@ export interface Cast {
 }
 
 const COINS = 14;
-const LAMP = '#F6B73C';
 const MARKET = 18;
 const JAM = 9;
 const MIDDLE = new Vector3(0, 0.4, 0);
@@ -70,6 +70,8 @@ export class MatchView {
   onPick: ((tile: number | null) => void) | null = null;
   /** Called when the camera moved, so that what the mouse pointed at may be somewhere else now. */
   onAway: (() => void) | null = null;
+  /** The word below the total of two equal dice. */
+  doubles: () => string = () => '';
   /** Called for every sound, at the moment it belongs to. */
   hear: (name: Effect, loudness?: number) => void = () => {};
   /** Called when night falls, and when it is day again because another match began. */
@@ -80,6 +82,7 @@ export class MatchView {
   readonly #files: ReadonlyMap<string, Asset>;
   readonly #thrower = new Thrower();
   readonly #dice: Group[];
+  readonly #total: Total;
   readonly #coins: InstancedMesh;
   readonly #stamp: Mesh;
   readonly #card: Group;
@@ -116,6 +119,7 @@ export class MatchView {
       world.adopt(die);
       return die;
     });
+    this.#total = new Total(world.group, () => stage.rig.calm);
     this.#coins = world.many('coin.glb', 'gloss', COINS, { cast: false });
     this.#coins.frustumCulled = false; // on the move whenever there are any
     this.#stamp = this.#prop(new Group().add(new Mesh(dyed(new CylinderGeometry(0.3, 0.34, 0.12, 28).translate(0, 0.06, 0), LAMP)), new Mesh(dyed(new CylinderGeometry(0.06, 0.09, 0.4, 14).translate(0, 0.32, 0), '#7A4A28')))).children[0] as Mesh;
@@ -152,7 +156,7 @@ export class MatchView {
       case 'diceRolled':
         this.#look(event.seat, () => rig.go(diceView(this.#sideOf(event.seat), this.#farther(event.seat)), 0.5));
         await this.#throw(event.seat, event.dice, signal, hear);
-        return wait(0.3);
+        return this.#count(event.dice, signal);
       case 'tokenMoved':
         this.#active = event.seat;
         this.#look(event.seat, () => rig.follow(this.#focus, spotOf(event.to).turn, this.#farther(event.seat)));
@@ -379,6 +383,7 @@ export class MatchView {
     this.#stage.onTap = null;
     this.#bubbles.dispose();
     this.#thrower.dispose();
+    this.#total.dispose();
     this.#tokens?.dispose();
     for (const die of this.#dice) this.#world.group.remove(die);
     this.#lamp.dispose(); // the rest is in the world's group, and goes with it
@@ -416,6 +421,16 @@ export class MatchView {
       this.#showDice(thrown, dice, t * seconds);
       for (; heard < knocks.length && knocks[heard]!.at <= t * seconds; heard++) hear(0.3 + 0.7 * knocks[heard]!.loudness);
     }, signal);
+  }
+
+  /** What the dice add up to. */
+  async #count([a, b]: Dice, signal: AbortSignal): Promise<void> {
+    this.#total.write(a + b, a === b ? this.doubles() : '');
+    try {
+      await this.motion.run(0.85, (t) => this.#total.show(t, this.#stage.camera, this.#stage.metrics.height / this.#stage.metrics.pixelRatio, this.#stage.free), signal);
+    } finally {
+      this.#total.hide();
+    }
   }
 
   #showDice(thrown: Throw, dice: Dice, seconds: number): void {
