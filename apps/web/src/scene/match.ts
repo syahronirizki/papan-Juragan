@@ -120,6 +120,7 @@ export class MatchView {
       return die;
     });
     this.#total = new Total(world.group, () => stage.rig.calm);
+    stage.onCamera = (camera) => this.#total.stay(camera);
     this.#coins = world.many('coin.glb', 'gloss', COINS, { cast: false });
     this.#coins.frustumCulled = false; // on the move whenever there are any
     this.#stamp = this.#prop(new Group().add(new Mesh(dyed(new CylinderGeometry(0.3, 0.34, 0.12, 28).translate(0, 0.06, 0), LAMP)), new Mesh(dyed(new CylinderGeometry(0.06, 0.09, 0.4, 14).translate(0, 0.32, 0), '#7A4A28')))).children[0] as Mesh;
@@ -381,7 +382,7 @@ export class MatchView {
   };
 
   dispose(): void {
-    this.#stage.onTap = null;
+    this.#stage.onTap = this.#stage.onCamera = null;
     this.#bubbles.dispose();
     this.#thrower.dispose();
     this.#total.dispose();

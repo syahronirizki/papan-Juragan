@@ -65,8 +65,6 @@ export class Total {
   show(t: number, camera: PerspectiveCamera, height: number, free: number): void {
     if (!this.#jumped) this.#spot.set(DISH.x, DISH.y, DISH.z).project(camera); // what the camera looks at during a throw
     this.#jumped = true;
-    this.#number.position.copy(this.#spot).unproject(camera);
-    this.#smoke.position.copy(this.#number.position);
     const calm = this.#calm();
     const out = calm ? 1 : Math.min(t / JUMP, 1);
     const tall = MathUtils.clamp(free * 0.3, 84, 180);
@@ -90,6 +88,14 @@ export class Total {
       cloud.scale.setScalar(full * big);
       cloud.center.set(0.5 - (Math.cos(turn) * 0.75 * far) / big, 0.5 - (Math.sin(turn) * 0.38 * far + 0.12 * age + 0.7 * lift) / big);
     }
+  }
+
+  /** For when the camera has moved in a frame: placed any earlier, it would always be one picture late. */
+  stay(camera: PerspectiveCamera): void {
+    if (!this.#number.visible) return;
+    camera.updateMatrixWorld();
+    this.#number.position.copy(this.#spot).unproject(camera);
+    this.#smoke.position.copy(this.#number.position);
   }
 
   hide(): void {

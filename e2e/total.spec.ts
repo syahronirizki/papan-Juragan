@@ -181,7 +181,7 @@ for (const [width, height] of [[360, 640], [640, 360], [360, 800], [800, 360], [
         const { stage, table } = window.__juragan;
         const total = table.world!.group.getObjectByName('total') as Sprite;
         const { clientWidth, clientHeight } = stage.renderer.domElement;
-        const moments: { tall: number; off: string[] }[] = [];
+        const moments: { tall: number; off: string[]; spot: [number, number] }[] = [];
         // Slowly, so that a busy computer does not miss it.
         Object.defineProperty(table.match!.motion, 'speed', { configurable: true, get: () => (total.visible ? 0.4 : 1), set: () => {} });
         while (!total.visible) await new Promise(requestAnimationFrame);
@@ -192,13 +192,15 @@ for (const [width, height] of [[360, 640], [640, 360], [360, 800], [800, 360], [
           const [x, y] = [((point.x + 1) / 2) * clientWidth, ((1 - point.y) / 2) * clientHeight + (total.center.y - 0.5) * tall];
           // What is painted of it: two digits, and a word that is as wide.
           const corners = [-0.27, 0, 0.27].flatMap((across) => [-0.43, 0, 0.43].map((up) => [x + across * wide, y + up * tall]));
-          moments.push({ tall, off: corners.filter(([x, y]) => document.elementFromPoint(x!, y!)?.tagName !== 'CANVAS').map((at) => at.map(Math.round).join()) });
+          moments.push({ tall, spot: [((point.x + 1) / 2) * clientWidth, ((1 - point.y) / 2) * clientHeight], off: corners.filter(([x, y]) => document.elementFromPoint(x!, y!)?.tagName !== 'CANVAS').map((at) => at.map(Math.round).join()) });
           await new Promise(requestAnimationFrame);
         }
         // From the jump until it shrinks away, also while the camera leaves with the token.
         const tall = Math.max(...moments.map(({ tall }) => tall));
         const whole = moments.filter((moment) => moment.tall > tall * 0.85);
-        return { tall, moments: whole.length, off: [...new Set(whole.flatMap(({ off }) => off))] };
+        // It does not tremble either: in every picture it is on the same spot.
+        const spread = [0, 1].map((axis) => Math.max(...moments.map(({ spot }) => spot[axis]!)) - Math.min(...moments.map(({ spot }) => spot[axis]!)));
+        return { tall, moments: whole.length, spread: Math.max(...spread), off: [...new Set(whole.flatMap(({ off }) => off))] };
       });
       const from = start.players[seat]!.position;
       const to = (from + 12) % start.tiles.length;
@@ -207,6 +209,7 @@ for (const [width, height] of [[360, 640], [640, 360], [360, 800], [800, 360], [
       await say(page, { t: 'events', events, match: { ...start, turn: seat, players, revision: ++revision }, clock: null, now: 0 });
       const found = await watched;
       expect(found.moments).toBeGreaterThan(3);
+      expect(found.spread, `pixels it moves, seat ${seat}`).toBeLessThan(1);
       expect(found.tall, `seat ${seat}`).toBeGreaterThan(80);
       expect(found.off, `seat ${seat}`).toEqual([]);
       await settled(page, revision);

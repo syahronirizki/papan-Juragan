@@ -69,6 +69,8 @@ export class Stage {
    * Says whether anything is going on; if not, the board is at rest, and drawn less often to spare the battery.
    */
   onFrame: ((delta: number) => boolean) | null = null;
+  /** The camera stands where the picture is taken from. For what keeps its place on the screen. */
+  onCamera: ((camera: PerspectiveCamera) => void) | null = null;
   onLevel: ((level: Level) => void) | null = null;
   /** A click or tap that was not a drag. From -1 to 1, as three's Raycaster wants it. */
   onTap: ((x: number, y: number) => void) | null = null;
@@ -222,6 +224,7 @@ export class Stage {
     const busy = this.onFrame(delta);
     this.rig.update(delta);
     this.#shift(delta);
+    this.onCamera?.(this.camera);
     this.#resting = !busy && !this.#moves && !this.#judge?.measuring;
     this.#seenFrom.copy(this.camera.position);
     if (!this.#judge || this.#judge.drawing) this.#render(delta);
