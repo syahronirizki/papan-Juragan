@@ -154,6 +154,7 @@ Roni asked for these six. Each was looked at or tried out on 2026-12-26, and the
    | Passing Gajian | 150 | 200 |
    | Building | from two cities of a region on | only with the whole region, and nothing of it mortgaged |
    | Rent with the whole region | bare land double, built land a quarter more | bare land double, built land as the deed says |
+   | Mortgaging a city | when it has no building itself | only when the whole region has none |
    | Landing on Macet by dice | stuck | only passing by |
    | Tries to roll out of Macet | 2 | 3 |
    | Bandara | book a flight | the flight is cancelled, straight to Macet |
@@ -170,7 +171,7 @@ Roni asked for these six. Each was looked at or tried out on 2026-12-26, and the
    | 3 | 26, 93%, round 1 | 37, 72%, round 8 |
    | 4 | 30, 93%, round 1 | 43, 75%, round 7 |
 
-   - For these figures the bots looked for a trade four times as often as today. With today's habit, four players need 47 minutes. They get the new habit in Klasik only.
+   - For these figures the bots looked for a trade four times as often as today. With today's habit, four players need 47 minutes. The rule for mortgaging was not part of this trial, so the figures are measured again when it is built. They get the new habit in Klasik only.
    - The page that explains the game, the deed and all sentences say what holds in the mode being played.
 2. **Owners can be seen from afar.** Today an owner has a flag of a few pixels. The upper half of an owned tile gets the colour of its owner, with a sign: circle, diamond, square or triangle, the same as on the player's card, because red and green look alike to some people. `docs/screenshots/patch-1.0.6/trial-owners.jpg` shows before and after. A strip in front of the tile and a bigger flag were tried too: on a phone the strip can hardly be seen.
 3. **More details on every screen.**
