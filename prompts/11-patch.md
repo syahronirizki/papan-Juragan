@@ -23,6 +23,7 @@ No criterion of `spec/acceptance.md` may get worse. No new packages without aski
 | 1.0.3 | Everybody can see how they stand: net worth and tiles of every player, who leads, and when the last round begins | live since 2026-12-24 |
 | 1.0.4 | Better on a phone: everything fits when it lies down, a back swipe does not end the match, and amounts go quickly by thumb | live since 2026-12-25 |
 | 1.0.5 | Less waiting: the board can play twice as fast, arrows on the deed lead to the next tile, and a phone draws less while nobody moves | live since 2026-12-25 |
+| 1.0.6 | Classic rules as a fourth mode, owners that can be seen from afar, more details on every screen, a camera that follows everybody, the total of the dice in a puff of smoke, and two new characters | proposed on 2026-12-26 |
 
 ### 1.0.1
 
@@ -139,6 +140,53 @@ Seven whole waits between two turns of one's own took 11 to 19 seconds, the medi
 The rules, the numbers and the server stay as they are.
 
 **Done when** a test shows that "Cepat" takes half the time for the same events and ends with the same board, that it is kept after a reload, and that a change in the middle of a match works; the arrows go round the whole board in both directions, and the deed still fits every size, also lying down, in both languages; pictures are counted while nothing moves, while a token walks and while a finger turns the board; and Roni has judged on his iPhone whether "Cepat" can still be followed and whether the breathing looks smooth. The charge of the phone before and after a match would show whether the third change was worth it.
+
+### 1.0.6
+
+Roni asked for these six. Each was looked at or tried out on 2026-12-26, and the trials were taken out again.
+
+1. **A fourth mode, "Klasik", with the classic rules.** The three modes that exist stay exactly as they are, and Normal stays the default.
+
+   | | Today, in every mode | Klasik |
+   |---|---|---|
+   | Land at the start | two cities each | none |
+   | Cash at the start | 1,200, and 20 more for each later seat | 1,500 for everybody |
+   | Passing Gajian | 150 | 200 |
+   | Building | from two cities of a region on | only with the whole region, and nothing of it mortgaged |
+   | Rent with the whole region | bare land double, built land a quarter more | bare land double, built land as the deed says |
+   | Landing on Macet by dice | stuck | only passing by |
+   | Tries to roll out of Macet | 2 | 3 |
+   | Bandara | book a flight | the flight is cancelled, straight to Macet |
+   | Taxes and fees | into the pot of Pasar Malam | to the bank, and Pasar Malam is a rest |
+   | End | after 12 to 60 rounds, depending on the mode | the last one left. After 60 rounds the richest wins |
+
+   - Classic in every mode already: another roll after doubles, Macet after three, an auction when somebody declines, even building, half the price back for buildings, 10% on redeeming, trading.
+   - Left out, because they need another board or other prices: the two utilities, a fifth level of building, and a limited number of houses. The card that sends a player to Bandara stays out of the deck in Klasik.
+   - It takes long, which is why the other modes differ. Bots, 300 matches for each line, minutes at 16 seconds for a turn as in the PRD, which is an estimate:
+
+   | Players | Tuntas today: minutes, one left at the end, first building | Klasik: minutes, one left at the end, first building |
+   |---|---|---|
+   | 2 | 24, 79%, round 2 | 32, 40%, round 12 |
+   | 3 | 26, 93%, round 1 | 37, 72%, round 8 |
+   | 4 | 30, 93%, round 1 | 43, 75%, round 7 |
+
+   - For these figures the bots looked for a trade four times as often as today. With today's habit, four players need 47 minutes. They get the new habit in Klasik only.
+   - The page that explains the game, the deed and all sentences say what holds in the mode being played.
+2. **Owners can be seen from afar.** Today an owner has a flag of a few pixels. The upper half of an owned tile gets the colour of its owner, with a sign: circle, diamond, square or triangle, the same as on the player's card, because red and green look alike to some people. `docs/screenshots/patch-1.0.6/trial-owners.jpg` shows before and after. A strip in front of the tile and a bigger flag were tried too: on a phone the strip can hardly be seen.
+3. **More details on every screen.**
+   - The card of a player gets a row of eight dots, one for each region: empty, partly or wholly owned. On a computer and an iPad also the net worth, where a phone has no room.
+   - While others play, the panel says what the tile they stopped on costs, whose it is and what the rent is. Today it often holds only "Giliran Bu Sri".
+   - On a computer, pointing at a tile shows its name, price, owner and rent without a click. On an iPad and a phone a tap opens the deed as before.
+4. **The camera goes to whoever's turn it is.** Today it comes only to your own token, and shows the whole table while others play. It will go to every token at the start of a turn and follow it, a little farther away for the others. The setting "Ikuti semua pemain" turns that off. As before, whoever moves the camera keeps it until their own turn, and "Gerakan: Sedikit" stays without close-ups.
+5. **The total of the dice.** The number jumps out of the dish in a puff of smoke, with "Dobel!" below it after doubles: `trial-total.jpg`. It adds about half a second to a roll, half of that with "Cepat". With little motion the number appears without smoke.
+6. **Two new characters**, eight in all: ondel-ondel, the giant figure of Betawi feasts, and a komodo. `trial-characters.jpg` shows the first try; the komodo still needs shorter legs and a tail without gaps.
+
+What this changes besides the page:
+
+- **The server, for the first time since 1.0.0**, because it knows the modes and the characters. It goes live before the page. A tab that still has the old page then asks to be reloaded.
+- **The PRD**: point 4 of the journey, the rules, and the list of tokens. `spec/board.json` gets the numbers of Klasik. `spec/acceptance.md` stays as it is.
+
+**Done when** each line of the table of Klasik has a test that fails today, 1,000 matches of bots in it end without an illegal move or a stall, and a whole match in it passes in the browser; the numbers of the three old modes are proved unchanged; the four owners can be told apart in a picture without colours; the cards, the panel and the picker with eight characters fit every size, also lying down, in both languages; the camera goes to each player's token, no panel covers it, and the setting is kept; the total equals the dice in every roll of a match; the budgets for drawing hold on every level; `node tools/cheat.ts` finds nothing; and Roni has judged on his iPhone whether the camera moves too much, and has played one match of Klasik.
 
 ## Later, or not at all
 
