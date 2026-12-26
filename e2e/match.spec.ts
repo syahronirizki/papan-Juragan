@@ -52,7 +52,7 @@ test(`AC-5.8 AC-3.1 AC-11.1 AC-11.9 two browsers go from the menu to the results
     const [first, second] = await Promise.all(pages.map((page) => settled(page, before.revision + 1)));
     state = first!.state;
     expect(second!.state).toEqual(state);
-    seen.add(state.players[0]!.position);
+    for (const { position } of state.players) seen.add(position);
     // Every page, after every turn and whatever it brought.
     if (state.turn !== before.turn || state.round !== before.round || state.step.type === 'over') {
       turns++;
