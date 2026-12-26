@@ -69,6 +69,8 @@ export const SHOTS: Record<string, Shot> = {
     snapshot: snapshotOf(null, { phase: 'lobby', seats: people.map((seat, i) => ({ ...seat, ready: i !== 3 })) }),
     then: (page) => say(page, { t: 'plazaState', tokens: [], crates: [], coins: null, purses: [{ seat: 's0', coins: 12 }, { seat: 's3', coins: 4 }] }),
   },
+  /** Room for one more, and both kinds of bot. */
+  bots: { snapshot: snapshotOf(null, { phase: 'lobby', seats: SEATS.slice(0, 3).map((seat, i) => ({ ...seat, sharp: i === 2 })) }) },
   /** The longest text there is under the choice of modes. */
   klasik: { snapshot: snapshotOf(null, { phase: 'lobby', mode: 'klasik', seats: people }) },
   rules: {

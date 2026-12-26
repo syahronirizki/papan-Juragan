@@ -172,11 +172,11 @@ export function Lobby() {
           )}
         </div>
         <ul class="seats">
-          {seats.map(({ id, name, piece, bot, ready, connected }) => (
+          {seats.map(({ id, name, piece, bot, sharp, ready, connected }) => (
             <li key={id}>
               <Picture piece={piece} />
               <span>
-                <b>{name}</b> <small class={ready || id === host ? 'gain' : ''}>{id === host ? t('host') : bot ? t('bot') : !connected ? t('away') : t(ready ? 'isReady' : 'notReady')}</small>
+                <b>{name}</b> <small class={ready || id === host ? 'gain' : ''}>{id === host ? t('host') : bot ? t(sharp ? 'sharp' : 'bot') : !connected ? t('away') : t(ready ? 'isReady' : 'notReady')}</small>
                 {purses.value[id] ? <small> {t('coins', { n: purses.value[id] })}</small> : null}
               </span>
               {isHost && id !== host && (
@@ -190,9 +190,14 @@ export function Lobby() {
           ))}
         </ul>
         {isHost && seats.length < MAX_SEATS && (
-          <button type="button" class="second" onClick={() => send({ t: 'addBot' })}>
-            {t('addBot')}
-          </button>
+          <div class="tray">
+            <button type="button" class="second" onClick={() => send({ t: 'addBot' })}>
+              {t('addBot')}
+            </button>
+            <button type="button" class="second" onClick={() => send({ t: 'addBot', sharp: true })}>
+              {t('addSharp')}
+            </button>
+          </div>
         )}
       </section>
       <fieldset class="pieces">

@@ -123,7 +123,7 @@ export async function create(page: Page, bots = 0, hands: Hands = 'mouse'): Prom
   const seats = page.getByTestId('lobby').getByRole('listitem');
   await expect(seats).toHaveCount(1);
   for (let i = 0; i < bots; i++) {
-    await use(page, page.getByRole('button', { name: 'Tambah bot' }), hands);
+    await use(page, page.getByRole('button', { name: 'Tambah bot', exact: true }), hands);
     await expect(seats).toHaveCount(i + 2);
   }
   return page.getByTestId('room-code').innerText();

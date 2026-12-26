@@ -151,8 +151,8 @@ function Players({ state, me }: { state: PublicState; me: Seat }) {
   return (
     <ul class="players" ref={panel} aria-label={t('seats')}>
       {state.players.map(({ id, cash, out, jam }, seat) => {
-        const { name, piece, bot, connected, standIn } = seatInfo(state, seat);
-        const note = out !== null ? t('bankrupt') : standIn ? t('standIn') : !bot && !connected ? t('away') : jam > 0 ? t('stuck') : bot ? t('bot') : null;
+        const { name, piece, bot, sharp, connected, standIn } = seatInfo(state, seat);
+        const note = out !== null ? t('bankrupt') : standIn ? t('standIn') : !bot && !connected ? t('away') : jam > 0 ? t('stuck') : bot ? t(sharp ? 'sharp' : 'bot') : null;
         return (
           <li key={id} class={`plate player ${seat === active ? 'turn' : ''} ${out === null ? '' : 'out'}`} style={{ '--rim': PLAYER_COLORS[seat] }} aria-current={seat === active ? 'true' : undefined}>
             <Picture piece={piece} />
