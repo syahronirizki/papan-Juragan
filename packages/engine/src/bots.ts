@@ -3,16 +3,21 @@ import { reduce } from './reduce.ts';
 import { isLegal, legalActions, publicView, redeemCost, rentFor, waitingFor } from './rules.ts';
 import type { GameEvent, MatchState, Move, Option, PublicState, Rolls, Seat, TileState, Trade } from './types.ts';
 
-export type BotStyle = 'careful' | 'bold';
+/** `sharp` is the strong one, for whoever asks for it. It sees no more than the others. */
+export type BotStyle = 'careful' | 'bold' | 'sharp';
 
 const STYLES: Record<BotStyle, { reserve: number; caution: number; bid: number; share: number }> = {
   // reserve: cash kept back. caution: the same as a part of the worst rent others can charge. bid: how much of a tile's worth it offers in an auction.
   // share: how much of the other side's gain it wants for itself before accepting a trade.
   careful: { reserve: 150, caution: 1.2, bid: 0.85, share: 0.5 },
   bold: { reserve: 80, caution: 0.8, bid: 1.05, share: 0.25 },
+  // Instead of a part of the worst rent it keeps back what its next roll can cost.
+  sharp: { reserve: 30, caution: 0, bid: 0.95, share: 0.5 },
 };
+/** What `sharp` keeps back is enough for this many of the 36 ways the dice can fall. */
+const ENOUGH = 33;
 /**
- * odds: a bot looks for a trade once in this many turns. Every offer is priced to be accepted, so more often makes matches much harsher.
+ * odds: a bot looks for a trade once in this many turns. Every offer is priced to be accepted, so more often makes matches much harsher. `sharp` looks four times as often.
  * pair, full: extra worth of owning two cities in a region, or all of it, because that allows building.
  */
 const TRADING = { odds: 12, pair: 0.35, full: 0.6 };
@@ -64,8 +69,11 @@ export function chooseMove(view: PublicState, seat: Seat, style: BotStyle, rolls
     case 'trade':
       return { type: accepts(view, seat, step.trade, style) ? 'acceptTrade' : 'rejectTrade' };
 
-    case 'debt':
-      return { type: 'settleDebt' };
+    case 'debt': {
+      // Settling sells buildings first, for half of what they cost. A mortgage can be paid back.
+      const [cheapest] = style === 'sharp' ? options.flatMap((option) => (option.type === 'mortgage' ? [option.tile] : [])).sort((a, b) => priceOf(a) - priceOf(b)) : [];
+      return cheapest === undefined ? { type: 'settleDebt' } : { type: 'mortgage', tile: cheapest };
+    }
 
     case 'roll': {
       if (has('usePass')) return { type: 'usePass' };
@@ -80,11 +88,11 @@ export function chooseMove(view: PublicState, seat: Seat, style: BotStyle, rolls
       if (redeemable !== undefined) return { type: 'redeem', tile: redeemable };
       const buildable = tilesFor('build').findLast((index) => {
         const tile = TILES[index]!;
-        return tile.type === 'city' && cash - tile.build >= reserve + 60;
+        return tile.type === 'city' && cash - tile.build >= reserve + (style === 'sharp' ? 0 : 60);
       });
-      if (buildable !== undefined && rolls(4) > 0) return { type: 'build', tile: buildable };
+      if (buildable !== undefined && (style === 'sharp' || rolls(4) > 0)) return { type: 'build', tile: buildable };
       const trading = options.find((option) => option.type === 'offerTrade');
-      if (trading?.type === 'offerTrade' && view.offers === 0 && rolls(tradingOf(view).odds) === 0) {
+      if (trading?.type === 'offerTrade' && view.offers === 0 && rolls(Math.ceil(tradingOf(view).odds / (style === 'sharp' ? 4 : 1))) === 0) {
         const offer = bestTrade(view, seat, trading, style);
         if (offer) return offer;
       }
@@ -96,11 +104,26 @@ export function chooseMove(view: PublicState, seat: Seat, style: BotStyle, rolls
 /** Cash to keep back: a fixed amount, or part of the worst rent on the board once that is higher. */
 function reserveFor(view: PublicState, seat: Seat, style: BotStyle): number {
   const { reserve, caution } = STYLES[style];
+  if (style === 'sharp') return Math.max(reserve, nextRollCost(view, seat));
   let worst = 0;
   view.tiles.forEach(({ owner }, index) => {
     if (owner !== null && owner !== seat) worst = Math.max(worst, rentFor(view, index));
   });
   return Math.max(reserve, worst * caution);
+}
+
+/** The rent or tax that the next roll does not exceed in ENOUGH of its 36 ways. */
+function nextRollCost(view: PublicState, seat: Seat): number {
+  const costs: number[] = [];
+  for (let first = 1; first <= 6; first++) {
+    for (let second = 1; second <= 6; second++) {
+      const index = (view.players[seat]!.position + first + second) % TILES.length;
+      const tile = TILES[index]!;
+      const { owner } = view.tiles[index]!;
+      costs.push(tile.type === 'tax' ? tile.amount : owner !== null && owner !== seat ? rentFor(view, index) : 0);
+    }
+  }
+  return costs.sort((a, b) => a - b)[ENOUGH - 1]!;
 }
 
 /** The most expensive free city within budget. */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { chooseMove, createMatch, isLegal, playOut, publicView, tileIndex } from '../src/index.ts';
-import type { BotStyle, Goods, MatchState, Seat } from '../src/index.ts';
+import { chooseMove, createMatch, isLegal, playOut, publicView, standings, tileIndex } from '../src/index.ts';
+import type { BotStyle, Goods, MatchState, ModeId, Seat } from '../src/index.ts';
 import { blank, landOn, nextCard, own, play, seeded, tile } from './helpers.ts';
 
 const at = tileIndex;
@@ -145,4 +145,51 @@ describe('bots', () => {
     expect(offers.length).toBeGreaterThan(0);
     for (const offer of offers) expect(choose(play(state, 0, offer).state, 1).type).toBe('acceptTrade');
   });
+});
+
+describe('the sharp bot', () => {
+  it('keeps only what the next roll can cost', () => {
+    const { state } = landOn(blank(), 'padang');
+    own(state, 1, 'jakarta');
+    tile(state, 'jakarta').level = 2; // charges 500
+    state.players[0]!.cash = 400;
+    // Too far away for the next roll.
+    expect([choose(state, 0), choose(state, 0, 'sharp')]).toEqual([{ type: 'decline' }, { type: 'buy' }]);
+    // Seven tiles ahead, where one roll in six ends.
+    Object.assign(state.tiles[(state.players[0]!.position + 7) % state.tiles.length]!, { owner: 1 });
+    Object.assign(state.players[0]!, { position: at('jakarta') - 7, cash: 700 });
+    expect(choose(state, 0, 'sharp')).toEqual({ type: 'decline' });
+  });
+
+  it('mortgages before it sells a building', () => {
+    const start = blank();
+    own(start, 0, 'kupang', 'labuan-bajo', 'padang');
+    tile(start, 'kupang').level = 1;
+    start.players[0]!.cash = 10;
+    const { state } = landOn(start, 'pajak-parkir');
+    expect(choose(state, 0, 'sharp')).toEqual({ type: 'mortgage', tile: at('labuan-bajo') });
+    for (const id of ['labuan-bajo', 'padang']) tile(state, id).mortgaged = true;
+    expect(choose(state, 0, 'sharp')).toEqual({ type: 'settleDebt' });
+  });
+
+  it('looks for a trade more often than the others', () => {
+    const state = ending((s) => {
+      own(s, 0, 'padang');
+      own(s, 1, 'medan');
+    });
+    const offers = (style: BotStyle) => Array.from({ length: 300 }, (_, seed) => choose(state, 0, style, seed)).filter(({ type }) => type === 'offerTrade').length;
+    expect(offers('sharp')).toBeGreaterThan(offers('bold') * 2);
+  });
+
+  it.each(['cepat', 'normal', 'tuntas', 'klasik'] as ModeId[])('wins %s far more often than its share against three others', (mode) => {
+    const MATCHES = 300;
+    let wins = 0;
+    for (let seed = 0; seed < MATCHES; seed++) {
+      const rolls = seeded(seed);
+      const styles = Array.from({ length: 4 }, (_, i): BotStyle => (i === seed % 4 ? 'sharp' : i % 2 ? 'careful' : 'bold'));
+      const end = playOut(createMatch({ mode, players: ['a', 'b', 'c', 'd'] }, rolls), styles, rolls);
+      if (standings(end)[0]!.seat === seed % 4) wins++;
+    }
+    expect(wins / MATCHES).toBeGreaterThan(0.4); // its share is a quarter
+  }, 60_000);
 });

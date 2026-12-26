@@ -155,11 +155,12 @@ function fingerprint(mode: ModeId): string {
   return (hash >>> 0).toString(16);
 }
 
-// Taken from 1.0.5 before Klasik was added. Whoever changes these modes or the bots on purpose takes new ones.
+// Taken from 1.0.5 before Klasik was added, and for Klasik from 1.0.7 before the sharp bot. Whoever changes these modes or the bots on purpose takes new ones.
 it.each([
   ['cepat', '7325ffc8'],
   ['normal', '40128b18'],
   ['tuntas', 'f81bd0bc'],
+  ['klasik', '9fc136db'],
 ] as [ModeId, string][])('%s is played exactly as before', (mode, before) => {
   expect(fingerprint(mode)).toBe(before);
 }, 60_000);
