@@ -24,6 +24,7 @@ No criterion of `spec/acceptance.md` may get worse. No new packages without aski
 | 1.0.4 | Better on a phone: everything fits when it lies down, a back swipe does not end the match, and amounts go quickly by thumb | live since 2026-12-25 |
 | 1.0.5 | Less waiting: the board can play twice as fast, arrows on the deed lead to the next tile, and a phone draws less while nobody moves | live since 2026-12-25 |
 | 1.0.6 | Classic rules as a fourth mode, owners that can be seen from afar, more details on every screen, a camera that follows everybody, the total of the dice in a puff of smoke, and two new characters | live since 2026-12-26 |
+| 1.0.7 | Trading that shows what a tile is good for, less waiting for the others again, and a way to the results once only bots are left | proposed on 2026-12-26 |
 
 ### 1.0.1
 
@@ -198,6 +199,52 @@ Built on 2026-12-26. Measured again with the finished rules, 1,000 matches for e
 | 4 | 30, 93%, round 1 | 42, 81%, round 7 |
 
 What came out differently from this plan is under "Patch 1.0.6" in `docs/STATUS.md`.
+
+### 1.0.7
+
+Nobody has reported a problem with 1.0.6, so this comes from measuring on 2026-12-26. The matches are played by bots, four players each.
+
+1. **Trading shows what a tile is good for.** In Klasik nobody builds without a whole region, and hardly anybody gets one without trading:
+
+   | 1,200 matches for each line | Wins | Builds at least once |
+   |---|---|---|
+   | Klasik, offers trades like a bot | 26% | 71% |
+   | Klasik, never offers one | 15% | 50% |
+   | Normal, offers trades like a bot | 25% | 74% |
+   | Normal, never offers one | 17% | 60% |
+
+   Yet the dialog is a list of names: no price, no region, and nothing that says which tile completes one. Whoever then offers the price on the deed for the last city of a region is refused by a bot in at least 94 of 100 cases, and is not told why.
+   - Each tile in the dialog gets its price, and one dot for each city of its region: filled for those that the player who would receive it already owns. The tile that completes a region comes first and is marked, on both sides, so that one also sees what one is about to give away. `docs/screenshots/patch-1.0.7/trial-trade.jpg` shows the dialog of today on the left and the trial on the right, in two different matches.
+   - When such a tile is asked from a bot, a line says what bots usually want: about 1.3 times the price in Normal, 1.6 times in Klasik. These are the medians of the least that they accept. This does not make anybody too strong: a player who always paid exactly the least won 21% in Normal and 27% in Klasik, against 25% and 26% without. The line was not part of the trial.
+   - The first time that somebody else owns the one city that is missing, a hint points to "Tukar", like the hints for building and for auctions.
+2. **Less waiting for the others.** 1.0.6 made it longer. The same 13 rolls of others, replayed on the live pages of both versions:
+
+   | | On the board for each roll of somebody else |
+   |---|---|
+   | 1.0.5 | 4.0 s |
+   | 1.0.6 | 4.8 s |
+   | Trial | 4.4 s |
+
+   - When others roll, their token sets off while the total is still in the air, instead of waiting until it is gone: `trial-total.jpg`. With three others that is about one and a half seconds less between two turns of one's own.
+   - The rest of the difference is the camera going to everybody, which was asked for and stays. One's own roll stays as it is.
+3. **Straight to the results once only bots are left.** Whoever goes bankrupt against bots can only watch, or leave without seeing the results:
+
+   | 500 matches for each line | Bankrupt before the end | Rolls left to watch: median, longest tenth |
+   |---|---|---|
+   | Normal | 21% | 16, 32 and more |
+   | Tuntas | 49% | 36, 84 and more |
+   | Klasik | 50% | 28, 67 and more |
+
+   At 4.8 seconds a roll that is more than two minutes in Klasik, and in every tenth case more than five.
+   - A button "Langsung ke hasil" in the panel. It appears only when every player still in the game is a bot, and only for the host, like the pause. Somebody who has lost the connection still counts as a person.
+   - The server plays the rest by the same rules and with the same bots, and sends only the end. Nothing is made up, and the highlights count everything.
+   - Working out the rest took 1.4 milliseconds in the median and 13 at most on the laptop. The free plan of Cloudflare allows 10 for each message, so the server does it in pieces, with the alarm it already has. This point was calculated, not tried out.
+
+What this changes besides the page: **the server**, by one message. It goes live before the page, as for 1.0.6. The rules, the numbers, the habits of the bots and `spec/acceptance.md` stay as they are. The PRD gets a sentence about the button.
+
+Looked at and left out: showing in advance whether a bot will accept, because that would take the bargaining out of the game; and bots that think faster, because they are the smaller part of the wait.
+
+**Done when** a test for each side of the dialog finds the price, the dots and the mark on the right tiles, in Klasik and in Normal, and the dialog fits every size, also lying down, in both languages; the figures in the line about bots are checked by a test against the bots themselves; the same 13 rolls take at most 4.5 seconds each, and a test shows that one's own roll still waits for the total; the button is missing while a person is still in the game, the server refuses the message then, and a match that is finished this way has the same result as one played to its end with the same dice; no piece takes more than 10 milliseconds; and `node tools/cheat.ts` finds nothing. Roni judges whether the total can still be read when others roll.
 
 ## Later, or not at all
 
