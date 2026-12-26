@@ -18,7 +18,12 @@ export type PropertyKind = TileOption['type'];
 
 const KINDS: PropertyKind[] = ['fly', 'freeBuild', 'build', 'sell', 'mortgage', 'redeem'];
 /** These are over after one; of the others people often need several. */
-const ONCE = new Set<PropertyKind>(['fly', 'freeBuild', 'build']);
+const ONCE = new Set<PropertyKind>(['fly', 'freeBuild']);
+
+const regionOf = (tile: number | null): string | null => {
+  const info = tile === null ? null : TILES[tile]!;
+  return info?.type === 'city' ? info.region : null;
+};
 
 /** What the dialog starts with. */
 const start = signal<{ kind: PropertyKind; tile: number | null }>({ kind: 'build', tile: null });
@@ -70,11 +75,16 @@ export function PropertySheet({ state, me }: { state: PublicState; me: Seat }) {
   const kinds = KINDS.filter((kind) => options.some(({ type }) => type === kind));
   const [wanted, want] = useState(start.peek().kind);
   const [picked, pick] = useState(start.peek().tile);
-  useMoment(state, kinds.length > 0);
+  const [last, did] = useState<number | null>(null);
+  // When nothing is left of what somebody was doing, something else in the same place would meet a finger that is still
+  // tapping: right after the last sale a button that builds. Only a debt needs both sales and mortgages.
+  const goesOn = kinds.includes(wanted) || last === null || state.step.type === 'debt';
+  useMoment(state, kinds.length > 0 && goesOn);
   const kind = kinds.includes(wanted) ? wanted : kinds[0];
   if (!kind) return null;
   const tiles = options.flatMap(({ type, tile }) => (type === kind ? [tile] : []));
-  const tile = picked !== null && tiles.includes(picked) ? picked : tiles[0]!;
+  // Levels in a region may differ by one only, so after a building it is mostly the turn of its neighbour.
+  const tile = picked !== null && tiles.includes(picked) ? picked : (tiles.find((one) => last !== null && regionOf(one) === regionOf(last)) ?? tiles[0]!);
   const next = kind === 'fly' ? null : after(state, me, { type: kind, tile });
   const [was, will] = [state.tiles[tile]!, next?.tiles[tile]];
   const [before, then] = [rentFor(state, tile), next ? rentFor(next, tile) : 0];
@@ -82,9 +92,11 @@ export function PropertySheet({ state, me }: { state: PublicState; me: Seat }) {
     event.preventDefault();
     if (isBusy()) return;
     act({ type: kind, tile });
-    if (!ONCE.has(kind)) return;
-    close();
-    if (selected.value !== null) closeDeed();
+    want(kind);
+    pick(null);
+    did(tile);
+    if (ONCE.has(kind)) close();
+    if ((ONCE.has(kind) || kind === 'build') && selected.value !== null) closeDeed();
   };
   return (
     <Sheet title={t(kind)} name="property" timed>
