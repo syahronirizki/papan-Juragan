@@ -1,5 +1,6 @@
 // The few materials every model shares. Colour, roughness and glow come from the vertices, so one material draws them all.
 import { BufferAttribute, Color, MeshPhysicalMaterial, MeshStandardMaterial, type BufferGeometry, type MeshPhysicalMaterialParameters, type Texture, type WebGLProgramParametersWithUniforms } from 'three';
+import { PLAYER_COLORS } from '../colors.ts';
 import { ATLAS } from './layout.ts';
 
 export const KINDS = ['paint', 'gloss', 'glass', 'water', 'enamel', 'wood'] as const;
@@ -70,10 +71,22 @@ const FACE = `
     float icon = ink(textureGrad(uAtlas, (box + 0.5 + clamp(s, -0.49, 0.49)) / ${n(ATLAS.iconColumns)} + vec2(0.0, 0.5), stepX / 0.36 / ${n(ATLAS.iconColumns)}, stepY / 0.36 / ${n(ATLAS.iconColumns)}).b, pixel / 0.36 / ${n(ATLAS.iconColumns)} * ${n(ATLAS.size)}, 0.0);
     icon *= within(s) * step(0.0, vMark.z);
 
+    // Whose land it is: above the name the colour of the owner, and in its corner their sign, for whoever cannot tell the colours apart.
+    // A building hides most of that, so around one the whole face has the colour.
+    int owner = int(vOwned.x);
+    vec3 theirs = owner < 0 ? vec3(0.0) : uPlayers[owner];
+    vec3 onTheirs = dot(theirs, vec3(0.2126, 0.7152, 0.0722)) > 0.35 ? uInk : vec3(0.94);
+    float field = owner < 0 ? 0.0 : 1.0 - smoothstep(-pixel, pixel, max(abs(p.x) - 0.36 * vOwned.y, abs(p.y + 0.16 * (1.0 - vOwned.z)) - mix(0.2, 0.36, vOwned.z) * vOwned.y));
+    vec2 o = p + 0.265;
+    float shape = owner == 0 ? length(o) * 1.04 : owner == 1 ? (abs(o.x) + abs(o.y)) * 0.75 : owner == 2 ? max(abs(o.x), abs(o.y)) * 1.15 : max(abs(o.x) * 1.2 - o.y * 0.6, o.y * 1.35);
+    float sign = field * (1.0 - smoothstep(-pixel, pixel, shape - 0.07));
+
     vec3 face = diffuseColor.rgb * (1.0 - 0.1 * smoothstep(0.1, 0.5, length(p)));
-    face = mix(face, vTint, icon);
-    inked = max(max(name, price), icon);
-    face = mix(face, uInk, max(name, price));
+    face = mix(face, theirs, field);
+    face = mix(face, mix(vTint, onTheirs, field), icon);
+    face = mix(face, onTheirs, sign);
+    inked = max(max(max(name, price), icon), field);
+    face = mix(face, mix(uInk, onTheirs, field), max(name, price));
     diffuseColor.rgb = mix(face, mix(vTint, vec3(0.94), pattern * 0.92), band);
   }
 `;
@@ -122,15 +135,16 @@ export class Materials {
     if (enamel) {
       shader.uniforms.uAtlas = { value: this.#atlas };
       shader.uniforms.uInk = { value: new Color('#1B2350') };
+      shader.uniforms.uPlayers = { value: PLAYER_COLORS.map((color) => new Color(color)) };
     }
     const swap = (source: string, part: string, added: string) => source.replace(`#include <${part}>`, `#include <${part}>\n${added}`);
 
-    shader.vertexShader = `attribute vec4 _surface;\nattribute vec3 tint;\nvarying vec4 vSurface;\nvarying vec3 vTint;\n${enamel ? 'attribute vec3 mark;\nflat varying vec3 vMark;\nvarying vec2 vFace;\n' : ''}${shader.vertexShader}`;
-    shader.vertexShader = swap(shader.vertexShader, 'begin_vertex', `vSurface = _surface;\nvTint = tint;\n${enamel ? 'vMark = mark;\nvFace = uv;' : ''}`);
+    shader.vertexShader = `attribute vec4 _surface;\nattribute vec3 tint;\nvarying vec4 vSurface;\nvarying vec3 vTint;\n${enamel ? 'attribute vec3 mark;\nattribute vec3 owned;\nflat varying vec3 vMark;\nflat varying vec3 vOwned;\nvarying vec2 vFace;\n' : ''}${shader.vertexShader}`;
+    shader.vertexShader = swap(shader.vertexShader, 'begin_vertex', `vSurface = _surface;\nvTint = tint;\n${enamel ? 'vMark = mark;\nvOwned = owned;\nvFace = uv;' : ''}`);
 
     let fragment = `uniform vec3 uWindows;\nuniform vec3 uLanterns;\nvarying vec4 vSurface;\nvarying vec3 vTint;\n${
       enamel
-        ? `uniform sampler2D uAtlas;\nuniform vec3 uInk;\nflat varying vec3 vMark;\nvarying vec2 vFace;
+        ? `uniform sampler2D uAtlas;\nuniform vec3 uInk;\nuniform vec3 uPlayers[4];\nflat varying vec3 vMark;\nflat varying vec3 vOwned;\nvarying vec2 vFace;
 float ink(float distance, float texels, float bold) {
   float soft = clamp(texels * ${n(0.7 / (2 * ATLAS.spread))}, 0.004, 0.42);
   return smoothstep(0.5 - bold - soft, 0.5 - bold + soft, distance);

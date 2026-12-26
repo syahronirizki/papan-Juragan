@@ -9,6 +9,7 @@ import {
   HemisphereLight,
   InstancedBufferAttribute,
   InstancedMesh,
+  MathUtils,
   Matrix4,
   Mesh,
   MeshBasicMaterial,
@@ -23,7 +24,7 @@ import {
 } from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import board from '../../../../spec/board.json';
-import { tileColor } from '../colors.ts';
+import { PLAYER_COLORS, tileColor } from '../colors.ts';
 import { partOf, type Asset } from './assets.ts';
 import { BUILDING_BACK, DISH, ICONS, ISLANDS, OBSTACLES, PLATE_TOP, REGIONS, spotOf, TABLE_Y, TILES, type Region } from './layout.ts';
 import { lightAt } from './light.ts';
@@ -44,6 +45,8 @@ const SIGNS: Record<string, (typeof ICONS)[number]> = {
   bandara: 'bandara',
 };
 const BUILDINGS = ['warung', 'ruko', 'pasar', 'mal'] as const;
+/** How high the foot of a flag is in each, by level. The pole goes through the roof, so that the cloth is just above it. */
+const FEET = [0, 0, 0.25, 0.3, 0.5] as const;
 const UP = new Vector3(0, 1, 0);
 
 /** The same vertices with room for per-instance attributes, so that the shared asset stays as it was. */
@@ -68,7 +71,7 @@ export class World {
   readonly #stage: Stage;
   readonly #files: ReadonlyMap<string, Asset>;
   readonly #levels = new Uint8Array(TILES);
-  readonly #owners: (string | null)[] = Array.from({ length: TILES }, () => null);
+  readonly #owners: (number | null)[] = Array.from({ length: TILES }, () => null);
   readonly #mortgaged = new Uint8Array(TILES);
   readonly #plates: InstancedMesh;
   readonly #buildings: InstancedMesh[];
@@ -174,15 +177,20 @@ export class World {
     this.#stage.touch();
   }
 
-  /** The owner's colour, or null for the bank. */
-  setOwner(tile: number, color: string | null): void {
-    this.#owners[tile] = color;
+  /** The seat of the owner, or null for the bank. */
+  setOwner(tile: number, seat: number | null): void {
+    this.#owners[tile] = seat;
+    this.#setField(tile, 1);
+    this.#showFlags();
+  }
+
+  #showFlags(): void {
     let count = 0;
     const tint = this.#flags.geometry.getAttribute('tint') as InstancedBufferAttribute;
     this.#owners.forEach((owner, index) => {
-      if (!owner) return;
+      if (owner === null) return;
       this.#flags.setMatrixAt(count, this.#flagAt(index));
-      this.#paint(tint, count++, owner);
+      this.#paint(tint, count++, PLAYER_COLORS[owner]!);
     });
     this.#show(this.#flags, count);
   }
@@ -190,6 +198,7 @@ export class World {
   /** 0 for none, then warung, ruko, pasar, mal. */
   setLevel(tile: number, level: number): void {
     this.#levels[tile] = level;
+    this.#setField(tile, 1);
     this.#buildings.forEach((mesh, kind) => {
       let count = 0;
       const tint = mesh.geometry.getAttribute('tint') as InstancedBufferAttribute;
@@ -200,11 +209,12 @@ export class World {
       });
       this.#show(mesh, count);
     });
+    this.#showFlags(); // up to the roof, or down again
     const { x, z } = this.#at.setFromMatrixPosition(this.onTile(tile, 0, 0, BUILDING_BACK));
     this.setBlob(tile, x, PLATE_TOP + 0.004, z, level ? 0.46 : 0);
   }
 
-  ownerOf(tile: number): string | null {
+  ownerOf(tile: number): number | null {
     return this.#owners[tile]!;
   }
   levelOf(tile: number): number {
@@ -222,15 +232,32 @@ export class World {
     tint.needsUpdate = true;
   }
 
-  /** The size of a tile's flag or building while it comes or goes. Any change of owner or level makes it 1 again. */
+  /** The part of a plate in the owner's colour, from nothing to its full size. */
+  #setField(tile: number, size: number): void {
+    const owned = this.#plates.geometry.getAttribute('owned') as InstancedBufferAttribute;
+    owned.setXYZ(tile, this.#owners[tile] ?? -1, size, this.#levels[tile] ? 1 : 0);
+    owned.needsUpdate = true;
+  }
+
+  /** The size of a tile's flag, with the colour below it, or of its building, while it comes or goes. Any change of owner or level makes it 1 again. */
   setSize(what: 'flag' | 'building', tile: number, size: number): void {
-    const mesh = what === 'flag' ? this.#flags : this.#buildings[this.#levels[tile]! - 1];
-    if (!mesh || (what === 'flag' && !this.#owners[tile])) return;
-    let slot = 0;
-    for (let index = 0; index < tile; index++) if (what === 'flag' ? this.#owners[index] : this.#levels[index] === this.#levels[tile]) slot++;
-    const at = what === 'flag' ? this.#flagAt(tile) : this.onTile(tile, 0, PLATE_TOP, BUILDING_BACK);
-    mesh.setMatrixAt(slot, at.scale(this.#at.setScalar(Math.max(size, 0.001))));
-    mesh.instanceMatrix.needsUpdate = true;
+    const [flag, building] = what === 'flag' ? [size, 1] : [1, size];
+    const level = this.#levels[tile]!;
+    const mesh = this.#buildings[level - 1];
+    let [flags, buildings] = [0, 0];
+    for (let index = 0; index < tile; index++) {
+      if (this.#owners[index] !== null) flags++;
+      if (this.#levels[index] === level) buildings++;
+    }
+    if (this.#owners[tile] !== null) {
+      this.#setField(tile, MathUtils.clamp(flag, 0, 1));
+      this.#flags.setMatrixAt(flags, this.#flagAt(tile, flag, building));
+      this.#flags.instanceMatrix.needsUpdate = true;
+    }
+    if (mesh) {
+      mesh.setMatrixAt(buildings, this.onTile(tile, 0, PLATE_TOP, BUILDING_BACK).scale(this.#at.setScalar(Math.max(building, 0.001))));
+      mesh.instanceMatrix.needsUpdate = true;
+    }
     this.#stage.touch();
   }
 
@@ -246,8 +273,11 @@ export class World {
   }
   #clickable: InstancedMesh[] | null = null;
 
-  #flagAt(tile: number): Matrix4 {
-    return this.onTile(tile, -0.385, PLATE_TOP, 0.385);
+  /** In the corner of the tile, or on the roof of what stands there: seen from the other side of the board, that hides the tile. */
+  #flagAt(tile: number, size = 1, building = 1): Matrix4 {
+    const level = this.#levels[tile]!;
+    const at = level ? this.onTile(tile, -0.04, PLATE_TOP + FEET[level]! * building, BUILDING_BACK) : this.onTile(tile, -0.385, PLATE_TOP, 0.385);
+    return at.scale((level ? this.#at.set(3.5, 2.7, 2.7) : this.#at.setScalar(1)).multiplyScalar(Math.max(size, 0.001)));
   }
 
   /** A soft shadow for level Rendah. Slots 0 to 35 belong to the tiles' buildings, the rest to whatever moves. */
@@ -369,6 +399,7 @@ export class World {
     const plates = this.many('plate.glb', 'enamel', TILES, { cast: false });
     const mark = new InstancedBufferAttribute(new Float32Array(TILES * 3), 3);
     plates.geometry.setAttribute('mark', mark);
+    plates.geometry.setAttribute('owned', new InstancedBufferAttribute(new Float32Array(TILES * 3).fill(-1), 3));
     const tint = plates.geometry.getAttribute('tint') as InstancedBufferAttribute;
     board.tiles.forEach((tile, index) => {
       const word = tile.type === 'tax' ? 'pajak' : tile.id.split('-')[0]!;

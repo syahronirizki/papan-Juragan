@@ -227,15 +227,18 @@ export const onScreen = (page: Page, tile: number, height = 0.07): Promise<{ x: 
 
 /** Where the camera is, rounded so that it can be compared. */
 export const camera = (page: Page): Promise<number[]> => page.evaluate(() => window.__juragan.stage.camera.position.toArray().map((n) => Math.round(n * 100) / 100));
-/** Until the camera stands still: it is not on its way, and stays where it is for a few frames. */
+/** Until the camera stands still: it is not on its way, does not make room for a panel, and stays where it is for a few frames. */
 export async function still(page: Page): Promise<number[]> {
   await page.evaluate(async () => {
     const { rig, camera } = window.__juragan.stage;
     const before = camera.position.clone();
+    let lens = '';
     for (let quiet = 0, i = 0; quiet < 8; i++) {
       if (i > 900) throw new Error('the camera keeps moving');
       await new Promise(requestAnimationFrame);
-      quiet = !rig.moving && before.distanceTo(camera.position) < 0.001 ? quiet + 1 : 0;
+      const now = [camera.view?.offsetX ?? 0, camera.view?.offsetY ?? 0].map(Math.round).join();
+      quiet = !rig.moving && before.distanceTo(camera.position) < 0.001 && now === lens ? quiet + 1 : 0;
+      lens = now;
       before.copy(camera.position);
     }
   });

@@ -10,7 +10,7 @@ import { startProperty, type PropertyKind } from './dialogs';
 import { inMode, language, money, t, type TextKey } from './i18n';
 import { sentence } from './news';
 import { usePanel } from './panels';
-import { Amount, Band, Cash, Countdown, Key, Main, myself, nameOf, Notice, Picture, seatInfo, tileName } from './parts';
+import { Amount, Band, Cash, Countdown, Key, Main, myself, nameOf, Notice, Picture, seatInfo, Sign, tileName } from './parts';
 import { after, afterTrade, gains } from './preview';
 import { act, alone, lastCard, lastRoll, log, mySeat, playing, room, said, selected, send, shown, unanswered } from './room';
 import { open } from './screen';
@@ -142,7 +142,10 @@ function Players({ state, me }: { state: PublicState; me: Seat }) {
               </svg>
             )}
             <div>
-              <p class="name">{name}</p>
+              <p class="name">
+                <Sign seat={seat} />
+                {name}
+              </p>
               {seat === first && <p class="spoken">{t('leads')}</p>}
               <Cash amount={cash} />
               {note && <p class="note">{note}</p>}

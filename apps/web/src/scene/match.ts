@@ -242,12 +242,11 @@ export class MatchView {
     let wrong = 0;
     for (let tile = 0; tile < TILES; tile++) {
       const { owner, level, mortgaged } = state?.tiles[tile] ?? { owner: null, level: 0, mortgaged: false };
-      const color = owner === null ? null : PLAYER_COLORS[owner]!;
-      if (world.ownerOf(tile) !== color) wrong++;
+      if (world.ownerOf(tile) !== owner) wrong++;
       if (world.levelOf(tile) !== level) wrong++;
       if (world.isMortgaged(tile) !== mortgaged) wrong++;
       // After a cancelled animation something may be half its size, so set everything again.
-      if (world.ownerOf(tile) !== color || (!played && color)) world.setOwner(tile, color);
+      if (world.ownerOf(tile) !== owner || (!played && owner !== null)) world.setOwner(tile, owner);
       if (world.levelOf(tile) !== level || (!played && level)) world.setLevel(tile, level);
       if (world.isMortgaged(tile) !== mortgaged) world.setMortgaged(tile, mortgaged);
       if (!played) world.flip(tile, 0);
@@ -436,7 +435,7 @@ export class MatchView {
     try {
       await this.motion.run(0.26, (t) => stamp.position.set(x, PLATE_TOP + 1.7 * (1 - t * t), z), signal);
       hear();
-      this.#world.setOwner(tile, color);
+      this.#world.setOwner(tile, seat);
       this.#world.setSize('flag', tile, 0);
       await this.motion.run(0.12, () => undefined, signal);
       await Promise.all([
@@ -455,7 +454,7 @@ export class MatchView {
   /** Flags change hands, all at once. */
   async #handOver(tiles: readonly number[], seat: number, signal: AbortSignal): Promise<void> {
     if (tiles.length === 0) return;
-    for (const tile of tiles) this.#world.setOwner(tile, PLAYER_COLORS[seat]!);
+    for (const tile of tiles) this.#world.setOwner(tile, seat);
     await this.motion.run(0.4, (t) => {
       for (const tile of tiles) this.#world.setSize('flag', tile, pop(t));
     }, signal);

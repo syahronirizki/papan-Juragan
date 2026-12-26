@@ -56,11 +56,10 @@ export function gallery(stage: Stage, world: World, files: ReadonlyMap<string, A
 
 /** Four players, 26 tiles owned, 40 building levels, night, and dice in motion. */
 export function stress(stage: Stage, world: World, files: ReadonlyMap<string, Asset>): DebugScene {
-  const colors = ['#1D4E9E', '#C4311F', '#F6B73C', '#2F7D4F'];
   const cities: number[] = [];
   board.tiles.forEach((tile, index) => tile.type === 'city' && cities.push(index));
   const owned = [...cities, ...board.tiles.flatMap((tile, index) => (tile.type === 'transport' ? [index] : []))].slice(0, 26);
-  owned.forEach((tile, i) => world.setOwner(tile, colors[i % 4]!));
+  owned.forEach((tile, i) => world.setOwner(tile, i % 4));
   let left = 40;
   cities.forEach((tile, i) => {
     const level = Math.min(left, [4, 3, 2, 1][i % 4]!);

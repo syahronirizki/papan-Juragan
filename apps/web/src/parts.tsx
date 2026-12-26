@@ -3,6 +3,7 @@ import { TILES, type PublicState, type Seat } from '@juragan/engine';
 import type { Piece, SeatInfo } from '@juragan/protocol';
 import type { ComponentChildren, TargetedPointerEvent } from 'preact';
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { PLAYER_COLORS } from './colors';
 import { money, t } from './i18n';
 import { allowed, called, deadline, mySeat, problem, room, status } from './room';
 import { PATTERNS, REGIONS as REGION_IDS, type Region } from './scene/layout';
@@ -19,6 +20,14 @@ import pinisi from './pictures/pinisi.webp';
 
 const PICTURES: Record<Piece, string> = { becak, pinisi, angkot, gerobak, ayam, kancil };
 export const Picture = ({ piece }: { piece: Piece }) => <img src={PICTURES[piece]} alt="" width={160} height={160} draggable={false} />;
+
+/** By seat, the same as on the tiles they own: see the face of a plate in scene/materials.ts. */
+const SIGNS = ['M2 8a6 6 0 1 0 12 0a6 6 0 1 0-12 0', 'M8 1l7 7-7 7-7-7z', 'M3 3h10v10H3z', 'M8 2l7 12H1z'];
+export const Sign = ({ seat }: { seat: Seat }) => (
+  <svg class="sign" viewBox="0 0 16 16" aria-hidden="true">
+    <path d={SIGNS[seat]} fill={PLAYER_COLORS[seat]} />
+  </svg>
+);
 
 export const seatInfo = (state: PublicState, seat: Seat): SeatInfo => room.value!.seats.find(({ id }) => id === state.players[seat]!.id)!;
 export const nameOf = (state: PublicState, seat: Seat): string => seatInfo(state, seat).name;
