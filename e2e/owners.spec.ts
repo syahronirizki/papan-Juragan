@@ -68,7 +68,8 @@ test('four owners can be told apart by the colour of half the tile, and without 
   expect(free!.filter((color) => seatOf(color) >= 0).length).toBeLessThan(free!.length * 0.05);
 });
 
-for (const [name, width, height] of [['phone', 390, 844], ['phone lying down', 844, 390], ['tablet', 820, 1180], ['computer', 1366, 768]] as const)
+// The lowest quality is what weak phones and iPhones draw, and it shows the least.
+for (const [name, width, height, quality] of [['phone', 390, 844, 'rendah'], ['phone lying down', 844, 390, 'rendah'], ['tablet', 820, 1180, 'rendah'], ['computer', 1366, 768, 'tinggi']] as const)
 test(`with the whole board in view on a ${name}, every owner can be seen, whatever is built there`, async ({ page }) => {
   await page.setViewportSize({ width, height });
   const land = TILES.flatMap((tile, index) => ('price' in tile ? [index] : []));
@@ -77,7 +78,7 @@ test(`with the whole board in view on a ${name}, every owner can be seen, whatev
   const face = Array.from({ length: 625 }, (_, i) => ({ x: ((i % 25) / 24 - 0.5) * 0.66, y: (Math.floor(i / 25) / 24 - 0.5) * 0.66 }));
   // And as close to each other above it, for the flag on a roof.
   const air = Array.from({ length: 775 }, (_, i) => ({ x: ((i % 25) / 24 - 0.5) * 0.66, y: -0.14, up: 0.54 + Math.floor(i / 25) * 0.0275 }));
-  await enter(page, snapshotOf(owned(owners), { mode: 'klasik' }), { query: 'debug' });
+  await enter(page, snapshotOf(owned(owners), { mode: 'klasik' }), { query: `debug&quality=${quality}` });
   for (const level of [0, 1, 2, 3, 4]) {
     await show(page, snapshotOf({ ...owned(owners, level), revision: start.revision + level }, { mode: 'klasik' }));
     await page.evaluate(() => window.__juragan.stage.showTable(0));

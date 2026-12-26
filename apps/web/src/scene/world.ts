@@ -46,7 +46,7 @@ const SIGNS: Record<string, (typeof ICONS)[number]> = {
 };
 const BUILDINGS = ['warung', 'ruko', 'pasar', 'mal'] as const;
 /** How high the foot of a flag is in each, by level. The pole goes through the roof, so that the cloth is just above it. */
-const FEET = [0, 0, 0.25, 0.3, 0.5] as const;
+const FEET = [0, 0, 0.17, 0.22, 0.42] as const;
 const UP = new Vector3(0, 1, 0);
 
 /** The same vertices with room for per-instance attributes, so that the shared asset stays as it was. */
@@ -277,7 +277,7 @@ export class World {
   #flagAt(tile: number, size = 1, building = 1): Matrix4 {
     const level = this.#levels[tile]!;
     const at = level ? this.onTile(tile, -0.04, PLATE_TOP + FEET[level]! * building, BUILDING_BACK) : this.onTile(tile, -0.385, PLATE_TOP, 0.385);
-    return at.scale((level ? this.#at.set(3.5, 2.7, 2.7) : this.#at.setScalar(1)).multiplyScalar(Math.max(size, 0.001)));
+    return at.scale((level ? this.#at.set(3.9, 3.1, 3.1) : this.#at.setScalar(1)).multiplyScalar(Math.max(size, 0.001)));
   }
 
   /** A soft shadow for level Rendah. Slots 0 to 35 belong to the tiles' buildings, the rest to whatever moves. */
