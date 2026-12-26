@@ -90,6 +90,8 @@ Numbers come from `spec/board.json`. Money is in juta rupiah, shown as `Rp60 jt`
 
 **Only bots left.** Once every player still in the game is a bot, the host can skip to the results. The server plays the rest by the same rules and with the same bots, and sends only the end. Somebody who has lost the connection still counts as a person.
 
+**Two kinds of bot.** Since patch 1.0.8 the host chooses for each bot whether it is an ordinary one or a strong one, "bot jago". The strong one sees no more than a player does and has the same dice and money. It plays better: it keeps back only what its next roll can cost, offers trades more often, and mortgages before it sells buildings. Against three ordinary bots it wins 52 to 73 of 100 matches, depending on the mode. Whoever loses the connection is always replaced by an ordinary one.
+
 ### Balance evidence
 
 `node spec/economy-sim.mjs` plays 6,000 bot games per row. Minutes assume 16 seconds per turn, which is an estimate to check with real players.

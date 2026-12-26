@@ -25,7 +25,7 @@ No criterion of `spec/acceptance.md` may get worse. No new packages without aski
 | 1.0.5 | Less waiting: the board can play twice as fast, arrows on the deed lead to the next tile, and a phone draws less while nobody moves | live since 2026-12-25 |
 | 1.0.6 | Classic rules as a fourth mode, owners that can be seen from afar, more details on every screen, a camera that follows everybody, the total of the dice in a puff of smoke, and two new characters | live since 2026-12-26 |
 | 1.0.7 | Trading that shows what a tile is good for, less waiting for the others again, and a way to the results once only bots are left | live since 2026-12-26 |
-| 1.0.8 | A stronger bot for whoever wants one, building several in one go, and a button that does not change under the finger | proposed on 2026-12-26 |
+| 1.0.8 | A stronger bot for whoever wants one, building several in one go, and a button that does not change under the finger | built on 2026-12-26, not released yet |
 
 ### 1.0.1
 
@@ -282,6 +282,8 @@ Looked at and left out:
 - **Shorter animations.** In two matches played on the real page against three bots, the board took about 90 of 100 seconds, most of it for dice and tokens. 1.0.7 has just made that shorter, and "Cepat" under "Kecepatan animasi" halves it.
 
 **Done when** a test plays strong bots against the others in all four modes and they win clearly more than their share; whole matches of today's bots are the same as before, move by move; 10,000 matches with strong bots end without an illegal move or a stall; the choice in the lobby reaches the match, survives a rematch, only the host can make it, and it fits every size in both languages; four buildings take at most 6 presses by mouse, by finger and by keyboard, and the dialog closes when the money or the cities run out; after the last sale nothing else can be pressed in the same place, except while paying a debt; the page of 1.0.7 plays a match with the new server; and `node tools/cheat.ts` finds nothing. Roni judges whether the strong bot is fun to play against.
+
+What came out differently from this plan is under "Patch 1.0.8" in `docs/STATUS.md`.
 
 ## Later, or not at all
 

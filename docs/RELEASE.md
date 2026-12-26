@@ -104,11 +104,11 @@ npx wrangler pages deployment list --project-name papan-juragan
    npx wrangler rollback VERSION_ID -c apps/server/wrangler.jsonc
    ```
 
-Four limits:
+Five limits:
 
+- A server from before patch 1.0.8 does not know strong bots. Whoever presses "Tambah bot jago" then is told that their page is out of date, and a match with a strong bot in it stops working. The last version before it is `927bd998-bb43-4bad-8a12-9e99953dc8ac`.
 - A server from before patch 1.0.7 does not know the button "Langsung ke hasil". Whoever presses it then is told that their page is out of date, and has to load it again. The last version before it is `1557e146-38e7-4a3f-a427-f931909d038e`.
 - A server from before patch 1.0.6 does not know the mode Klasik or the characters ondel-ondel and komodo. Rooms that use them stop working if you go back that far. The last version before it is `b2af6ec6-c706-41f0-9e18-ad3701356973`.
-
 - Going back changes the code, not the rooms. A match that is running keeps its state and goes on with the older code.
 - Going back is refused across a change to `migrations` in `apps/server/wrangler.jsonc`. There has been only one so far, `v1`, from the first day, so every version can be chosen today.
 
