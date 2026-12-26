@@ -15,7 +15,7 @@ const list = (page: Page) => page.locator('.emotes');
 const bubbles = (page: Page) =>
   page.evaluate(() => {
     let seen = 0;
-    window.__juragan.table.world!.group.traverse((object) => 'isSprite' in object && object.visible && seen++);
+    window.__juragan.table.world!.group.traverseVisible((object) => 'isSprite' in object && seen++);
     return seen;
   });
 
@@ -72,7 +72,7 @@ test('players on the same tile do not cover what the other one says', async ({ p
   const floors = () =>
     page.evaluate(() => {
       const found: number[] = [];
-      window.__juragan.table.world!.group.traverse((object) => 'isSprite' in object && object.visible && found.push(Math.abs((object as Sprite).center.y)));
+      window.__juragan.table.world!.group.traverseVisible((object) => 'isSprite' in object && found.push(Math.abs((object as Sprite).center.y)));
       return found.sort();
     });
   await expect.poll(floors).toEqual([0, 1, 2, 3]);

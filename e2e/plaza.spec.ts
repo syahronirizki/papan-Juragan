@@ -377,6 +377,6 @@ test('without the physics engine the player stays in the lobby and reads why', a
   await enter(page, LOBBY);
   await page.getByRole('button', { name: 'Ke alun-alun' }).click();
   await expect(lobby(page)).toContainText('Alun-alun belum bisa dibuka.');
-  expect(await page.evaluate(() => window.__juragan.metrics().assets)).toBe(24);
+  expect(await page.evaluate(() => window.__juragan.metrics().assets)).toBe(26);
   problems.length = 0; // the browser reports the script that did not come
 });
