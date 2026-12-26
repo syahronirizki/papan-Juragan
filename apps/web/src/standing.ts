@@ -25,6 +25,15 @@ export function regionsOf(state: PublicState, seat: Seat): { region: string; has
   });
 }
 
+/** How many cities of its region the one who gets this tile has already, and whether it is the last one missing. Null when it is no city. */
+export function progress(state: PublicState, tile: number, to: Seat): { region: string; has: number; of: number; completes: boolean } | null {
+  const info = TILES[tile]!;
+  if (info.type !== 'city') return null;
+  const all = REGION_TILES[info.region]!;
+  const has = all.filter((one) => state.tiles[one]!.owner === to).length;
+  return { region: info.region, has, of: all.length, completes: state.tiles[tile]!.owner !== to && has === all.length - 1 };
+}
+
 export interface Holding {
   /** Null for the transports. */
   region: string | null;

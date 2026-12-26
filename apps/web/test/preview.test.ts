@@ -1,7 +1,7 @@
-import { mortgageValue, netWorth, publicView, rentFor, reduce, tileIndex, TILES, type MatchState } from '@juragan/engine';
+import { chooseMove, createMatch, legalActions, mortgageValue, netWorth, playOut, publicView, REGION_TILES, rentFor, reduce, tileIndex, TILES, type BotStyle, type MatchState, type ModeId } from '@juragan/engine';
 import { describe, expect, it } from 'vitest';
-import { blank, own, play, tile } from '../../../packages/engine/test/helpers';
-import { after, afterTrade, gains } from '../src/preview';
+import { blank, own, play, seeded, tile } from '../../../packages/engine/test/helpers';
+import { after, afterTrade, botsWant, gains } from '../src/preview';
 
 const at = (state: MatchState, step: MatchState['step']): MatchState => ({ ...state, step });
 
@@ -96,4 +96,54 @@ it('a mortgaged tile that comes back costs money and nothing else', () => {
   const next = after(publicView(state), 0, { type: 'redeem', tile: tileIndex('ubud') })!;
   expect(next.tiles[tileIndex('ubud')]!.mortgaged).toBe(false);
   expect(netWorth(next, 0)).toBeLessThanOrEqual(netWorth(state, 0) + 200);
+});
+
+describe('what bots usually want for the tile that completes a region', () => {
+  const STYLES: BotStyle[] = ['careful', 'bold', 'careful', 'bold'];
+
+  /** The least cash a bot takes for it, as a part of what the page says, at every first chance in many matches. */
+  function asked(mode: ModeId): number[] {
+    const found: number[] = [];
+    for (let seed = 1; seed <= 60; seed++) {
+      const rolls = seeded(seed);
+      const seen = new Set<string>();
+      playOut(createMatch({ mode, players: ['a', 'b', 'c', 'd'] }, rolls), STYLES, rolls, (state) => {
+        const { turn, step } = state;
+        if (step.type !== 'end') return;
+        const view = publicView(state);
+        const option = legalActions(view, turn).find(({ type }) => type === 'offerTrade');
+        if (option?.type !== 'offerTrade') return;
+        for (const [region, tiles] of Object.entries(REGION_TILES)) {
+          const missing = tiles.filter((index) => state.tiles[index]!.owner !== turn);
+          const partner = option.partners.find(({ tiles }) => tiles.includes(missing[0]!));
+          if (missing.length !== 1 || !partner || seen.has(`${turn} ${region}`)) continue;
+          seen.add(`${turn} ${region}`);
+          const info = TILES[missing[0]!]!;
+          if (info.type !== 'city') continue;
+          for (let cash = 10; ; cash += 10) {
+            const trade = { from: turn, to: partner.seat, give: { cash, tiles: [], passes: 0 }, get: { cash: 0, tiles: missing, passes: 0 } };
+            const answer = chooseMove({ ...view, step: { type: 'trade', back: 'end', trade } }, partner.seat, STYLES[partner.seat]!, rolls);
+            if (answer.type !== 'acceptTrade') continue;
+            found.push(cash / botsWant(mode, info.price));
+            break;
+          }
+        }
+      });
+    }
+    return found.sort((a, b) => a - b);
+  }
+
+  it.each(['cepat', 'normal', 'tuntas', 'klasik'] as const)('is about what they really take in %s', (mode) => {
+    const parts = asked(mode);
+    expect(parts.length).toBeGreaterThan(100);
+    const middle = parts[Math.floor(parts.length / 2)]!;
+    expect(middle).toBeGreaterThan(0.9);
+    expect(middle).toBeLessThan(1.1);
+    // "About" holds for nearly everybody.
+    expect(parts.filter((part) => part > 0.75 && part < 1.3).length / parts.length).toBeGreaterThan(0.85);
+  });
+
+  it('is a sum that can be offered', () => {
+    for (const mode of ['normal', 'klasik'] as const) for (const info of TILES) if (info.type === 'city') expect(botsWant(mode, info.price) % 10).toBe(0);
+  });
 });

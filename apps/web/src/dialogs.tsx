@@ -1,6 +1,6 @@
 // Decisions that need more than one button. Each shows what it leads to before it is confirmed, and closes by itself when
 // the match has moved on.
-import { legalActions, rentFor, RULES, rulesOf, TILES } from '@juragan/engine';
+import { legalActions, REGIONS, rentFor, RULES, rulesOf, TILES } from '@juragan/engine';
 import type { Goods, Option, PublicState, Seat, Trade } from '@juragan/engine';
 import { signal } from '@preact/signals';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
@@ -8,9 +8,10 @@ import { PLAYER_COLORS, tileColor } from './colors';
 import { closeDeed, costOf, doText, tradeResult } from './hud';
 import { money, t, type TextKey } from './i18n';
 import { Amount, BackButton, Main, nameOf, Picture, seatInfo, Sheet, tileName } from './parts';
-import { after, mayOffer } from './preview';
+import { after, botsWant, mayOffer } from './preview';
 import { act, playing, room, selected, unanswered } from './room';
 import { close, open } from './screen';
+import { progress } from './standing';
 
 type TileOption = Extract<Option, { tile: number }>;
 export type PropertyKind = TileOption['type'];
@@ -145,8 +146,35 @@ export function PropertySheet({ state, me }: { state: PublicState; me: Seat }) {
 
 const NONE: Goods = { cash: 0, tiles: [], passes: 0 };
 
-function Side({ side, have, goods, seat, onChange }: { side: 'give' | 'get'; have: Goods; goods: Goods; seat: Seat; onChange(goods: Goods): void }) {
+/** What a tile is good for in the hands of the player it would go to. */
+function Good({ state, tile, to, me }: { state: PublicState; tile: number; to: Seat; me: Seat }) {
+  const info = TILES[tile]!;
+  const found = progress(state, tile, to);
+  const [mine, name] = [to === me, nameOf(state, to)];
+  const region = found && REGIONS[found.region]!.name;
+  return (
+    <small>
+      {'price' in info && money(info.price)}
+      {found && region && (found.completes ? (
+        <b>{t(mine ? 'lastOne' : 'lastOneFor', { region, name })}</b>
+      ) : (
+        <>
+          <span class="dots" aria-hidden="true">
+            {Array.from({ length: found.of }, (_, i) => (
+              <i key={i} data-has={i < found.has || undefined} />
+            ))}
+          </span>
+          <span class="spoken">{t(mine ? 'youHave' : 'theyHave', { region, name, n: found.has, of: found.of })}</span>
+        </>
+      ))}
+    </small>
+  );
+}
+
+function Side({ side, state, have, goods, seat, to, me, onChange }: { side: 'give' | 'get'; state: PublicState; have: Goods; goods: Goods; seat: Seat; to: Seat; me: Seat; onChange(goods: Goods): void }) {
   const [typed, type] = useState('0');
+  const completes = (tile: number) => Number(progress(state, tile, to)?.completes ?? false);
+  const tiles = [...have.tiles].sort((a, b) => completes(b) - completes(a)); // the rest stays in the order of the board
   const cash = (value: string) => {
     type(value);
     onChange({ ...goods, cash: Number(value) });
@@ -155,8 +183,8 @@ function Side({ side, have, goods, seat, onChange }: { side: 'give' | 'get'; hav
     <fieldset class="side" style={{ '--color': PLAYER_COLORS[seat] }}>
       <legend>{t(side)}</legend>
       {have.tiles.length === 0 && <p>{t('noTiles')}</p>}
-      {have.tiles.map((tile) => (
-        <label key={tile} class="pick" style={{ '--region': tileColor(tile) }}>
+      {tiles.map((tile) => (
+        <label key={tile} class="pick" data-completes={completes(tile) || undefined} style={{ '--region': tileColor(tile) }}>
           <input
             type="checkbox"
             name={`${side}-tiles`}
@@ -164,7 +192,10 @@ function Side({ side, have, goods, seat, onChange }: { side: 'give' | 'get'; hav
             checked={goods.tiles.includes(tile)}
             onChange={({ currentTarget: { checked } }) => onChange({ ...goods, tiles: checked ? [...goods.tiles, tile] : goods.tiles.filter((one) => one !== tile) })}
           />
-          {tileName(tile)}
+          <span>
+            {tileName(tile)}
+            <Good state={state} tile={tile} to={to} me={me} />
+          </span>
         </label>
       ))}
       {have.passes > 0 && (
@@ -186,6 +217,8 @@ export function TradeSheet({ state, me }: { state: PublicState; me: Seat }) {
   const trade: Trade = { from: me, to: partner.seat, give, get };
   const possible = mayOffer(state, trade);
   const name = nameOf(state, partner.seat);
+  const last = seatInfo(state, partner.seat).bot ? get.tiles.find((tile) => progress(state, tile, me)?.completes) : undefined;
+  const info = last === undefined ? null : TILES[last]!;
   const confirm = (event: SubmitEvent) => {
     event.preventDefault();
     if (isBusy() || !possible) return;
@@ -215,11 +248,12 @@ export function TradeSheet({ state, me }: { state: PublicState; me: Seat }) {
           ))}
         </fieldset>
         <div class="sides">
-          <Side side="give" have={option.have} goods={give} seat={me} onChange={setGive} />
-          <Side key={partner.seat} side="get" have={partner} goods={get} seat={partner.seat} onChange={setGet} />
+          <Side side="give" state={state} have={option.have} goods={give} seat={me} to={partner.seat} me={me} onChange={setGive} />
+          <Side key={partner.seat} side="get" state={state} have={partner} goods={get} seat={partner.seat} to={me} me={me} onChange={setGet} />
         </div>
         <div class="result" aria-live="polite" data-testid="trade-result">
           <p>{possible ? tradeResult(state, trade, me).join(' ') : t('tradeEmpty')}</p>
+          {info && 'price' in info && <p>{t('botsWant', { tile: info.name, cost: money(botsWant(state.mode, info.price)) })}</p>}
         </div>
         <div class="buttons">
           <BackButton />

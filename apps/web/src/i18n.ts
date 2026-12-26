@@ -222,6 +222,7 @@ const id = {
   hintAuction: 'Tawaran tertinggi menang. Waktu mulai lagi setiap ada tawaran baru.',
   hintBuild: 'Kamu punya dua kota di satu wilayah, jadi bisa membangun. Sewanya naik banyak.',
   hintBuildKlasik: 'Kamu punya seluruh wilayah, jadi bisa membangun. Sewanya naik banyak.',
+  hintTrade: 'Kurang satu kota lagi untuk seluruh wilayah, dan pemiliknya pemain lain. Tawarkan sesuatu lewat Tukar.',
   hintDebt: 'Kalau waktunya habis, yang termurah dijual lebih dulu. Lebih baik pilih sendiri.',
 
   // ---- Dialogs
@@ -253,6 +254,11 @@ const id = {
   youBuild: 'Kamu bisa membangun di {region}.',
   theyComplete: '{name} punya seluruh {region}.',
   theyBuild: '{name} bisa membangun di {region}.',
+  lastOne: 'Melengkapi {region}',
+  lastOneFor: 'Melengkapi {region} bagi {name}',
+  youHave: '{region}: kamu punya {n} dari {of}',
+  theyHave: '{region}: {name} punya {n} dari {of}',
+  botsWant: 'Untuk {tile}, bot biasanya minta sekitar {cost}.',
 
   // ---- Deed
   price: 'Harga',
@@ -629,6 +635,7 @@ const en: Record<TextKey, string> = {
   hintAuction: 'The highest bid wins. The clock starts again with every new bid.',
   hintBuild: 'You own two cities in one region, so you can build. Rent goes up a lot.',
   hintBuildKlasik: 'You own a whole region, so you can build. Rent goes up a lot.',
+  hintTrade: 'You lack one city for a whole region, and another player owns it. Offer something for it with Trade.',
   hintDebt: 'When the time is up, the cheapest things are sold first. Better choose yourself.',
 
   close: 'Close',
@@ -659,6 +666,11 @@ const en: Record<TextKey, string> = {
   youBuild: 'You will be able to build in {region}.',
   theyComplete: '{name} will own all of {region}.',
   theyBuild: '{name} will be able to build in {region}.',
+  lastOne: 'Completes {region}',
+  lastOneFor: 'Completes {region} for {name}',
+  youHave: '{region}: you own {n} of {of}',
+  theyHave: '{region}: {name} owns {n} of {of}',
+  botsWant: 'For {tile}, bots usually want about {cost}.',
 
   price: 'Price',
   buildCost: 'Cost to build',

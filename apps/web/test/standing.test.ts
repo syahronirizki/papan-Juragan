@@ -1,7 +1,7 @@
 import { createMatch, netWorth, playOut, publicView, REGION_TILES, TILES, type PublicState } from '@juragan/engine';
 import { describe, expect, it } from 'vitest';
 import { seeded } from '../../../packages/engine/test/helpers';
-import { holdings, leader, placeOf, regionsOf } from '../src/standing';
+import { holdings, leader, placeOf, progress, regionsOf } from '../src/standing';
 
 const start = (seats: number, seed = 1) => createMatch({ mode: 'cepat', players: ['a', 'b', 'c', 'd'].slice(0, seats) }, seeded(seed));
 const seatsOf = ({ players }: PublicState) => players.map((_, seat) => seat);
@@ -55,6 +55,22 @@ describe('how a player stands', () => {
       { region: null, tiles: [transports[0], transports[3]], of: 4 },
     ]);
     expect(holdings(owned, 2)).toEqual([]);
+  });
+
+  it('tells what a tile is good for in the hands of somebody else', () => {
+    const state = publicView(start(3));
+    const [first, second, third] = REGION_TILES.jawa!;
+    const owners = new Map([[first, 0], [second, 0], [third, 1]]);
+    const owned = { ...state, tiles: state.tiles.map((tile, index) => ({ ...tile, owner: owners.get(index) ?? null })) };
+    const of = REGION_TILES.jawa!.length;
+    expect(of).toBe(3); // or the lines below do not say what they mean
+    expect(progress(owned, third!, 0)).toEqual({ region: 'jawa', has: 2, of, completes: true });
+    expect(progress(owned, first!, 1)).toEqual({ region: 'jawa', has: 1, of, completes: false });
+    expect(progress(owned, third!, 2)).toEqual({ region: 'jawa', has: 0, of, completes: false });
+    // A region of two is complete with the second one.
+    const pair = Object.values(REGION_TILES).find((tiles) => tiles.length === 2);
+    if (pair) expect(progress({ ...state, tiles: state.tiles.map((tile, index) => ({ ...tile, owner: index === pair[0] ? 0 : 1 })) }, pair[1]!, 0)).toMatchObject({ has: 1, completes: true });
+    for (const { type, index } of TILES) if (type !== 'city') expect(progress(owned, index, 0)).toBeNull();
   });
 
   it('tells for each of the eight regions whether a player has nothing, a part or all of it', () => {

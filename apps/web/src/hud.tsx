@@ -16,7 +16,7 @@ import { act, alone, lastCard, lastRoll, log, mySeat, playing, room, said, selec
 import { open } from './screen';
 import { showPlayer } from './screens';
 import { change, settings, type Action } from './settings';
-import { leader, regionsOf } from './standing';
+import { leader, progress, regionsOf } from './standing';
 import { lookAround, lookAt, lookBack, pointed, Trouble } from './table';
 
 // ---------------------------------------------------------------- The three tools
@@ -406,11 +406,12 @@ function Controls({ state, me, options, busy }: { state: PublicState; me: Seat; 
 
 // ---------------------------------------------------------------- Hints in the first match
 
-const HINTS: { id: string; text: TextKey; fits(state: PublicState, options: Option[]): boolean }[] = [
+const HINTS: { id: string; text: TextKey; fits(state: PublicState, options: Option[], me: Seat): boolean }[] = [
   { id: 'debt', text: 'hintDebt', fits: (_, options) => options.some(({ type }) => type === 'settleDebt') },
   { id: 'auction', text: 'hintAuction', fits: (_, options) => options.some(({ type }) => type === 'bid') },
   { id: 'buy', text: 'hintBuy', fits: (_, options) => options.some(({ type }) => type === 'buy') },
   { id: 'build', text: 'hintBuild', fits: (_, options) => options.some(({ type }) => type === 'build') },
+  { id: 'trade', text: 'hintTrade', fits: (state, options, me) => options.some((option) => option.type === 'offerTrade' && option.partners.some(({ tiles }) => tiles.some((tile) => progress(state, tile, me)?.completes))) },
   { id: 'roll', text: 'hintRoll', fits: (state, options) => state.players.every(({ jam, flight }) => jam === 0 && !flight) && options.some(({ type }) => type === 'roll') },
 ];
 
@@ -441,7 +442,7 @@ function Panel({ state, me }: { state: PublicState; me: Seat }) {
   const options = me >= 0 ? legalActions(state, me) : [];
   const { title, lines, tile } = describe(state, me);
   const card = lastCard.value;
-  const hint = HINTS.find(({ id, fits }) => fits(state, options) && !settings.value.seen.includes(id));
+  const hint = HINTS.find(({ id, fits }) => fits(state, options, me) && !settings.value.seen.includes(id));
   const mayResume = host === mySeat.value || alone.value;
   return (
     <section class={`plate now ${options.length ? 'mine' : ''}`} ref={panel} data-testid="controls" style={tile === undefined ? {} : { '--rim': tileColor(tile) }} aria-label={title}>

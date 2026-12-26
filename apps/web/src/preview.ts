@@ -1,7 +1,7 @@
 // What a move would lead to, so that a player sees the consequence before confirming. The engine works it out, with the
 // same rules as on the server. Only for moves in which nothing is left to chance, because the decks are not known here.
 import { isLegal, needsToBuild, reduce, REGION_TILES, rulesOf } from '@juragan/engine';
-import type { Action, MatchState, PublicState, Seat, Trade } from '@juragan/engine';
+import type { Action, MatchState, ModeId, PublicState, Seat, Trade } from '@juragan/engine';
 
 type Certain = { type: 'buy' } | { type: 'build' | 'sell' | 'mortgage' | 'redeem' | 'freeBuild'; tile: number };
 
@@ -33,6 +33,9 @@ export function afterTrade(state: PublicState, { from, to, give, get }: Trade): 
 }
 
 export const mayOffer = (state: PublicState, { from, to, give, get }: Trade): boolean => isLegal(state, { type: 'offerTrade', to, give, get, seat: from });
+
+/** What a bot usually takes for the tile that completes a region. Measured, and a test compares it with the bots. */
+export const botsWant = (mode: ModeId, price: number): number => Math.round((price * (mode === 'klasik' ? 1.6 : 1.3)) / 10) * 10;
 
 const owned = (state: PublicState, seat: Seat, region: string): number => REGION_TILES[region]!.filter((tile) => state.tiles[tile]!.owner === seat).length;
 

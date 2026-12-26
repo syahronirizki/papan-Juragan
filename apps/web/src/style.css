@@ -1874,8 +1874,46 @@ dialog h3 {
 }
 
 .side .pick {
-  padding-left: 0.5rem;
+  padding: 0.25rem 0.375rem 0.25rem 0.5rem;
   border-left: 6px solid var(--region);
+}
+
+.pick > span {
+  min-width: 0;
+}
+
+.pick small {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.5rem;
+  color: var(--quiet);
+  font-weight: 500;
+}
+
+.pick b {
+  color: var(--cobalt);
+}
+
+.pick[data-completes] {
+  border-radius: 0 8px 8px 0;
+  background: #fbe3b0;
+}
+
+.dots {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.dots i {
+  width: 0.5rem;
+  height: 0.5rem;
+  border: 1.5px solid var(--region);
+  border-radius: 50%;
+}
+
+.dots [data-has] {
+  background: var(--region);
 }
 
 .slider {
