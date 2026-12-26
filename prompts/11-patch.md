@@ -25,7 +25,7 @@ No criterion of `spec/acceptance.md` may get worse. No new packages without aski
 | 1.0.5 | Less waiting: the board can play twice as fast, arrows on the deed lead to the next tile, and a phone draws less while nobody moves | live since 2026-12-25 |
 | 1.0.6 | Classic rules as a fourth mode, owners that can be seen from afar, more details on every screen, a camera that follows everybody, the total of the dice in a puff of smoke, and two new characters | live since 2026-12-26 |
 | 1.0.7 | Trading that shows what a tile is good for, less waiting for the others again, and a way to the results once only bots are left | live since 2026-12-26 |
-| 1.0.8 | A stronger bot for whoever wants one, building several in one go, and a button that does not change under the finger | built on 2026-12-26, not released yet |
+| 1.0.8 | A stronger bot for whoever wants one, building several in one go, and a button that does not change under the finger | live since 2026-12-26 |
 
 ### 1.0.1
 
