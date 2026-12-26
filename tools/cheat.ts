@@ -161,6 +161,7 @@ const goods = (cash: number, tiles: number[] = [], passes = 0) => ({ cash, tiles
 
 // Once by the one whose turn it is, and once by the other.
 for (const [cheat, honest] of [[ani, budi], [budi, ani]] as const) {
+  await honest.standBy(); // the server may have hung up on them when it was their turn to cheat
   const mine = isTurnOf(cheat);
   const who = mine ? 'on turn' : 'out of turn';
   const seat = match.players.findIndex(({ id }) => id === cheat.seat);
