@@ -15,7 +15,7 @@ test('AC-1.2 AC-8.3 the gallery shows every asset without a missing file or a sh
   await page.goto('/?scene=gallery&quality=sedang');
   await shown(page);
   await expect(page.getByRole('alert')).toBeHidden(); // no plain shapes
-  expect(files).toHaveLength(24);
+  expect(files).toHaveLength(26);
   expect(files.every((status) => status === 200)).toBe(true);
   // A broken shader leaves a program that cannot run.
   expect(await page.evaluate(() => window.__juragan.stage.renderer.info.programs!.every((program) => !(program as { diagnostics?: unknown }).diagnostics))).toBe(true);

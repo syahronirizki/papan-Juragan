@@ -14,7 +14,7 @@ export const roomCodeSchema = z.string().regex(/^[2-9A-HJKMNP-Z]{5}$/);
 export const createdRoomSchema = z.object({ code: roomCodeSchema });
 
 export const MAX_SEATS = 4;
-export const PIECES = ['becak', 'pinisi', 'angkot', 'gerobak', 'ayam', 'kancil'] as const;
+export const PIECES = ['becak', 'pinisi', 'angkot', 'gerobak', 'ayam', 'kancil', 'ondel', 'komodo'] as const;
 export const pieceSchema = z.enum(PIECES);
 export type Piece = z.infer<typeof pieceSchema>;
 

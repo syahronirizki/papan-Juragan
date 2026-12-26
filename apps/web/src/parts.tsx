@@ -15,10 +15,12 @@ import becak from './pictures/becak.webp';
 import gerobak from './pictures/gerobak.webp';
 import kancil from './pictures/kancil.webp';
 import pinisi from './pictures/pinisi.webp';
+import komodo from './pictures/komodo.webp';
+import ondel from './pictures/ondel.webp';
 
 // ---------------------------------------------------------------- Who and what
 
-const PICTURES: Record<Piece, string> = { becak, pinisi, angkot, gerobak, ayam, kancil };
+const PICTURES: Record<Piece, string> = { becak, pinisi, angkot, gerobak, ayam, kancil, ondel, komodo };
 export const Picture = ({ piece }: { piece: Piece }) => <img src={PICTURES[piece]} alt="" width={160} height={160} draggable={false} />;
 
 /** By seat, the same as on the tiles they own: see the face of a plate in scene/materials.ts. */

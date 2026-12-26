@@ -1428,6 +1428,16 @@ input[type='checkbox'],
   font-size: 1.25rem;
 }
 
+/* One button fits beside the code, which leaves more of the choices below in sight. Two do not. */
+.invitation:not(:has(button + button)) {
+  grid-template-columns: 1fr auto;
+  align-items: center;
+}
+
+.invitation:not(:has(button + button)) > .tray {
+  grid-area: 1 / 2 / span 2;
+}
+
 .pages {
   display: flex;
   flex-wrap: wrap;
@@ -1462,7 +1472,7 @@ input[type='checkbox'],
 
 .pieces {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 0.375rem;
 }
 
@@ -1486,8 +1496,7 @@ input[type='checkbox'],
 }
 
 .pieces img {
-  width: 100%;
-  max-width: 3.5rem;
+  width: 2.5rem;
 }
 
 /* What to press stays in sight while the rest scrolls. */

@@ -3,14 +3,18 @@ import {
   BoxGeometry,
   BufferAttribute,
   BufferGeometry,
+  CatmullRomCurve3,
   CircleGeometry,
   ConeGeometry,
   ExtrudeGeometry,
+  IcosahedronGeometry,
   LatheGeometry,
   Shape,
   SphereGeometry,
   TorusGeometry,
+  TubeGeometry,
   Vector2,
+  Vector3,
 } from 'three';
 import { CART, CRATE, PLATFORM, PLAZA_UNITS, RAMP, TREE } from '../../apps/web/src/scene/square.ts';
 import { block, drum, flat, hip, loft, panel, Part, sheet, type Look, type Vec3 } from './shapes.ts';
@@ -469,6 +473,95 @@ function kancil(): Record<string, Part> {
   return { body, head };
 }
 
+/** A body along a bent spine, `[x, y, z, thickness]`. The ends have to be thin or inside something else, because they stay open. */
+function along(spine: [number, number, number, number][], steps = 16, sides = 9): BufferGeometry {
+  const path = new CatmullRomCurve3(spine.map(([x, y, z]) => new Vector3(x, y, z)));
+  const thickness = new CatmullRomCurve3(spine.map(([, , , r]) => new Vector3(r, 0, 0)));
+  const tube = new TubeGeometry(path, steps, 1, sides);
+  const { position, normal } = tube.attributes as { position: BufferAttribute; normal: BufferAttribute };
+  for (let ring = 0; ring <= steps; ring++) {
+    const t = path.getUtoTmapping(ring / steps, 0);
+    const middle = path.getPoint(t);
+    const r = Math.max(thickness.getPoint(t).x, 0.001);
+    for (let i = ring * (sides + 1); i < (ring + 1) * (sides + 1); i++)
+      position.setXYZ(i, middle.x + normal.getX(i) * r, middle.y + normal.getY(i) * r, middle.z + normal.getZ(i) * r);
+  }
+  return tube;
+}
+
+/** The giant figure of a Betawi feast: a red mask, a crown of paper flowers on sticks, and somebody inside who dances. */
+function ondel(): Record<string, Part> {
+  const mask: Look = { color: '#C8321F', rough: 0.4 };
+  const cloth: Look = { color: '#2F7D4F', rough: 0.8 };
+  const gold: Look = { color: '#E8B23A', rough: 0.45 };
+  const body = new Part()
+    .add(drum(0.088, 0.115, 0.13), { color: '#7A2E5D', rough: 0.85 })
+    .add(drum(0.1165, 0.1175, 0.018), gold, [0, 0.012, 0])
+    .add(drum(0.06, 0.09, 0.118), cloth, [0, 0.13, 0])
+    .add(drum(0.092, 0.092, 0.02), gold, [0, 0.128, 0])
+    .add(drum(0.028, 0.028, 0.03, 8), gold, [0, 0.21, 0.052], [1.2, 0, 0]);
+  for (const side of [-1, 1])
+    body.add(ball(0.022, 0.066, 0.024, 7), cloth, [side * 0.09, 0.185, 0.005], [0, 0, side * 0.3]).add(ball(0.017, 0.019, 0.017, 7), mask, [side * 0.111, 0.12, 0.008]);
+  const head = new Part('paint', [0, 0.245, 0])
+    .add(ball(0.07, 0.078, 0.066), mask, [0, 0.305, 0])
+    .add(ball(0.073, 0.056, 0.067, 10), INK, [0, 0.333, -0.014])
+    .add(drum(0.077, 0.074, 0.026), gold, [0, 0.35, 0])
+    .add(ball(0.074, 0.022, 0.074, 10), SAMBAL, [0, 0.374, 0])
+    .add(ball(0.011, 0.017, 0.016, 6), mask, [0, 0.302, 0.068])
+    .add(ball(0.027, 0.0075, 0.009, 7), ENAMEL, [0, 0.271, 0.059])
+    .add(ball(0.031, 0.007, 0.009, 7), INK, [0, 0.283, 0.062]);
+  for (const side of [-1, 1]) {
+    head.add(ball(0.017, 0.015, 0.009, 7), ENAMEL, [side * 0.028, 0.32, 0.057]).add(ball(0.0075, 0.0085, 0.006, 6), INK, [side * 0.027, 0.319, 0.065]);
+    head.add(block(0.034, 0.008, 0.008, 0.003), INK, [side * 0.029, 0.337, 0.06], [0, 0, side * 0.22]);
+    head.add(ball(0.01, 0.022, 0.014, 6), gold, [side * 0.073, 0.3, 0]);
+  }
+  // Kembang kelapa: paper flowers on thin sticks, all round the crown.
+  const petals = [SAMBAL, LAMP, { color: '#D8528C', rough: 0.6 }, ENAMEL, { color: '#3E8FC4', rough: 0.6 }];
+  for (let i = 0; i < 13; i++) {
+    const a = (i / 13) * Math.PI * 2;
+    const [lean, long] = [i % 2 ? 0.66 : 0.3, i % 2 ? 0.1 : 0.13];
+    const [x, z] = [Math.cos(a), Math.sin(a)];
+    const far = 0.045 + Math.sin(lean) * long;
+    head.add(drum(0.003, 0.003, long, 3, true), gold, [x * 0.045, 0.375, z * 0.045], [z * lean, 0, -x * lean]);
+    head.add(new IcosahedronGeometry(0.0185), petals[i % petals.length]!, [x * far, 0.375 + Math.cos(lean) * long, z * far]);
+  }
+  return { body, head };
+}
+
+/** Low and long, with its elbows out, and a tail in one piece that swings to one side. */
+function komodo(): Record<string, Part> {
+  const hide: Look = { color: '#77794F', rough: 0.9 };
+  const dark: Look = { color: '#4C5238', rough: 0.9 };
+  const pale: Look = { color: '#C9B88A', rough: 0.85 };
+  const spine: [number, number, number, number][] = [
+    [0, 0.128, 0.16, 0.03], [0, 0.112, 0.115, 0.044], [0, 0.1, 0.055, 0.062], [0, 0.097, -0.01, 0.07], [0, 0.09, -0.075, 0.057], [-0.006, 0.074, -0.13, 0.039],
+    [-0.035, 0.054, -0.18, 0.029], [-0.083, 0.036, -0.212, 0.021], [-0.135, 0.023, -0.208, 0.013], [-0.172, 0.014, -0.172, 0.004],
+  ];
+  const body = new Part().add(along(spine), hide).add(ball(0.054, 0.042, 0.12, 10), pale, [0, 0.067, 0.012]);
+  for (let i = 0; i < 8; i++) {
+    const [x, y, z, r] = spine[Math.min(i, 7)]!;
+    body.add(new ConeGeometry(0.4 * r, 0.7 * r + 0.008, 5), dark, [x, y + r + 0.2 * r, z]);
+  }
+  for (const side of [-1, 1])
+    for (const [z, out] of [[0.075, 0.098], [-0.08, 0.092]] as const) {
+      body.add(along([[side * 0.03, 0.095, z - 0.008, 0.03], [side * out * 0.82, 0.088, z - 0.004, 0.028], [side * out, 0.055, z, 0.02], [side * (out + 0.004), 0.008, z + 0.01, 0.018]], 5, 7), hide);
+      body.add(block(0.046, 0.014, 0.046, 0.005), hide, [side * (out + 0.006), 0, z + 0.018]);
+      for (const claw of [-1, 0, 1]) body.add(new ConeGeometry(0.006, 0.02, 4).rotateX(Math.PI / 2), dark, [side * (out + 0.006) + claw * 0.015, 0.006, z + 0.047]);
+    }
+  const head = new Part('paint', [0, 0.13, 0.135])
+    .add(ball(0.05, 0.037, 0.054, 10), hide, [0, 0.15, 0.178])
+    .add(ball(0.038, 0.023, 0.055, 10), hide, [0, 0.144, 0.222])
+    .add(ball(0.035, 0.014, 0.052, 8), pale, [0, 0.126, 0.215])
+    .add(sheet([[-0.005, 0.131, 0.262], [0.005, 0.131, 0.262], [0.014, 0.123, 0.312], [0, 0.128, 0.294], [-0.014, 0.123, 0.312]]), SAMBAL);
+  for (const side of [-1, 1])
+    head
+      .add(ball(0.0145, 0.0145, 0.0145, 7), LAMP, [side * 0.034, 0.173, 0.19])
+      .add(ball(0.007, 0.0095, 0.008, 6), INK, [side * 0.041, 0.174, 0.198])
+      .add(ball(0.017, 0.007, 0.017, 6), dark, [side * 0.034, 0.185, 0.186], [0, 0, -side * 0.25])
+      .add(ball(0.004, 0.004, 0.004, 5), INK, [side * 0.014, 0.156, 0.268]);
+  return { body, head };
+}
+
 /** `sway`: boats and carts rock while waiting. `spin`: wheels roll in a hop; heads nod instead. */
 function clips({ sway = 0, spin = false }): NonNullable<Model['clips']> {
   const nod = (angle: number, seconds: number): Turns => [[0, 0, 0, 0], [seconds / 2, angle, 0, 0], [seconds, 0, 0, 0]];
@@ -678,6 +771,8 @@ export const MODELS: Record<string, Model> = {
   gerobak: token(gerobak(), { sway: 0.012, spin: true }),
   ayam: token(ayam(), {}),
   kancil: token(kancil(), {}),
+  ondel: token(ondel(), {}),
+  komodo: token(komodo(), {}),
   market: { stage: 'surroundings', maxTriangles: 700, parts: { market: market() } },
   lantern: { stage: 'surroundings', maxTriangles: 200, parts: { lantern: lantern() } },
   coffee: { stage: 'surroundings', maxTriangles: 2000, parts: coffee() },

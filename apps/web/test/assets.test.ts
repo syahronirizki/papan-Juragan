@@ -8,7 +8,7 @@ import { MeshoptDecoder } from 'meshoptimizer';
 import { readdirSync, readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { beforeAll, describe, expect, test } from 'vitest';
-import { PLAZA } from '@juragan/protocol';
+import { PIECES, PLAZA } from '@juragan/protocol';
 import { MODELS } from '../../../tools/assets/models.ts';
 import { CART, CRATE, PLATFORM, PLAZA_UNITS, RAMP, TREE } from '../src/scene/square.ts';
 import { EFFECTS } from '../../../tools/assets/sound/effects.ts';
@@ -83,6 +83,23 @@ describe.each(models)('%s', (name, model) => {
         for (let i = 0; i < surface.getCount(); i++) most = Math.max(most, surface.getElement(i, [])[3]!);
       }
     expect(most > 0).toBe(name === 'lantern');
+  });
+});
+
+describe('the characters', () => {
+  test('there are eight to choose from, and each has a model', () => {
+    expect(PIECES).toEqual(['becak', 'pinisi', 'angkot', 'gerobak', 'ayam', 'kancil', 'ondel', 'komodo']);
+    expect(models.filter(([, { clips }]) => clips).map(([name]) => name)).toEqual([...PIECES]);
+  });
+
+  test.each(PIECES)('%s has every movement, and fits on a tile', async (name) => {
+    const document = await open(name);
+    expect(document.getRoot().listAnimations().map((clip) => clip.getName()).sort()).toEqual(['cheer', 'hop', 'idle', 'slump']);
+    const [width, height, depth] = manifest[`${name}.glb`]!.size!;
+    expect(width).toBeLessThan(0.6);
+    expect(depth).toBeLessThan(0.6);
+    expect(height).toBeGreaterThan(0.15);
+    expect(height).toBeLessThan(0.6);
   });
 });
 

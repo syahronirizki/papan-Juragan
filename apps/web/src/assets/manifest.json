@@ -156,6 +156,15 @@
       0.37
     ]
   },
+  "komodo.glb": {
+    "bytes": 43444,
+    "stage": "tokens",
+    "size": [
+      0.3,
+      0.21,
+      0.54
+    ]
+  },
   "lantern.glb": {
     "bytes": 5896,
     "stage": "surroundings",
@@ -181,6 +190,15 @@
       0.82,
       0.62,
       0.82
+    ]
+  },
+  "ondel.glb": {
+    "bytes": 55176,
+    "stage": "tokens",
+    "size": [
+      0.25,
+      0.51,
+      0.24
     ]
   },
   "palm.glb": {
