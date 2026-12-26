@@ -16,6 +16,7 @@ const MOMENTS: Record<string, PublicState> = Object.fromEntries(
     debt: (s: PublicState, me: number) => can(s, me, 'settleDebt'),
     flight: (s: PublicState, me: number) => mine(s, me) && can(s, me, 'fly'),
     last: (s: PublicState, me: number) => mine(s, me) && s.step.type === 'roll' && s.round === s.cap && s.doubles === 0 && !s.players[me]!.jam && !s.players[me]!.flight,
+    lost: (s: PublicState, me: number) => s.players[me]!.out !== null && s.step.type === 'roll' && s.round >= 9 && s.players.filter(({ out }) => out === null).length > 1,
     others: (s: PublicState, me: number) => !mine(s, me) && s.step.type === 'roll' && s.round >= 9 && s.players.some(({ out }) => out !== null),
   }).map(([name, fits]) => [name, publicView(moment(fits))]),
 );
@@ -92,6 +93,8 @@ export const SHOTS: Record<string, Shot> = {
   flight: { snapshot: playing('flight') },
   others: { snapshot: playing('others') },
   last: { snapshot: playing('last') },
+  /** Bankrupt, with only bots left who play. */
+  lost: { snapshot: { ...playing('lost'), seats: SEATS } },
   emotes: {
     snapshot: playing('roll'),
     then: async (page) => {

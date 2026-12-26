@@ -187,6 +187,7 @@ const id = {
   pausedText: '{name} bisa melanjutkan kapan saja.',
   resume: 'Lanjutkan',
   outOfGame: 'Kamu bangkrut. Kamu masih bisa menonton sampai selesai.',
+  toResults: 'Langsung ke hasil',
 
   // ---- What happened
   history: 'Yang sudah terjadi',
@@ -603,6 +604,7 @@ const en: Record<TextKey, string> = {
   pausedText: '{name} can continue at any time.',
   resume: 'Continue',
   outOfGame: 'You are bankrupt. You can watch until the end.',
+  toResults: 'Straight to the results',
 
   history: 'What happened',
   inRound: 'Round {n}',

@@ -444,6 +444,8 @@ function Panel({ state, me }: { state: PublicState; me: Seat }) {
   const card = lastCard.value;
   const hint = HINTS.find(({ id, fits }) => fits(state, options, me) && !settings.value.seen.includes(id));
   const mayResume = host === mySeat.value || alone.value;
+  // I am out as well, or I would be a person who plays.
+  const onlyBots = state.players.every(({ out }, seat) => out !== null || seatInfo(state, seat).bot);
   return (
     <section class={`plate now ${options.length ? 'mine' : ''}`} ref={panel} data-testid="controls" style={tile === undefined ? {} : { '--rim': tileColor(tile) }} aria-label={title}>
       {tile !== undefined && <Band tile={tile} />}
@@ -463,6 +465,12 @@ function Panel({ state, me }: { state: PublicState; me: Seat }) {
       {paused
         ? mayResume && <Main timed onPress={() => send({ t: 'resume' })}>{t('resume')}</Main>
         : options.length > 0 && phase === 'playing' && <Controls state={state} me={me} options={options} busy={busy} />}
+      {onlyBots && phase === 'playing' && host === mySeat.value && (
+        // Without a key: whoever presses the one for the next step just when they go bankrupt would miss the end.
+        <Second busy={false} onPress={() => send({ t: 'finish' })}>
+          {t('toResults')}
+        </Second>
+      )}
     </section>
   );
 }
