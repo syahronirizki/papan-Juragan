@@ -42,6 +42,8 @@ const seatSchema = z.object({
   name: z.string(),
   piece: pieceSchema,
   bot: z.boolean(),
+  /** A strong bot. A server from before 1.0.8 has none and does not say so. */
+  sharp: z.boolean().default(false),
   ready: z.boolean(),
   connected: z.boolean(),
   /** A bot plays for this person until they return. */
@@ -84,7 +86,7 @@ const clientMessageSchema = z.discriminatedUnion('t', [
   z.strictObject({ t: z.literal('setProfile'), ...profile }),
   z.strictObject({ t: z.literal('setReady'), ready: z.boolean() }),
   z.strictObject({ t: z.literal('configure'), mode: modeSchema }),
-  z.strictObject({ t: z.literal('addBot') }),
+  z.strictObject({ t: z.literal('addBot'), sharp: z.boolean().optional() }),
   /** Your own seat to leave, or as host someone else's in the lobby. */
   z.strictObject({ t: z.literal('removeSeat'), seat: seatIdSchema }),
   /** `finish`: once only bots are left, the host skips to the results. */

@@ -16,7 +16,7 @@ const IDLE_UNUSED = 10 * MINUTE;
 const PIECE = 40;
 const BOT_NAMES = ['Bu Sri', 'Pak Joko', 'Mas Bayu', 'Mbak Rini', 'Kang Asep', 'Uda Rizal'];
 
-export interface Seat extends SeatInfo {
+export interface Seat extends Omit<SeatInfo, 'sharp'> {
   style: BotStyle;
   /** SHA-256 of the session token. null for bots and for people who left. */
   tokenHash: string | null;
@@ -117,7 +117,7 @@ const clockKind = ({ type }: Step): Exclude<keyof typeof CLOCK, 'pause'> => (typ
 
 const presence = ({ host, seats }: Room) => ({
   host,
-  seats: seats.map(({ id, name, piece, bot, ready, connected, standIn }) => ({ id, name, piece, bot, ready, connected, standIn })),
+  seats: seats.map(({ id, name, piece, bot, ready, connected, standIn, style }) => ({ id, name, piece, bot, sharp: style === 'sharp', ready, connected, standIn })),
 });
 
 export function snapshot({ room, now }: Work): Snapshot {
@@ -283,14 +283,15 @@ function freePiece({ seats }: Room, wanted?: Piece): Piece {
   return free.find((piece) => piece === wanted) ?? free[0]!;
 }
 
-function addSeat(room: Room, seat: Pick<Seat, 'name' | 'piece' | 'bot' | 'tokenHash'>): Seat {
+/** `sharp` only on request. Everybody else has one of the other two styles, people as well, for when a bot stands in. */
+function addSeat(room: Room, seat: Pick<Seat, 'name' | 'piece' | 'bot' | 'tokenHash'>, sharp = false): Seat {
   const added: Seat = {
     ...seat,
     id: `s${room.nextSeat++}`,
     ready: seat.bot,
     connected: false,
     standIn: false,
-    style: randomBelow(2) === 0 ? 'careful' : 'bold',
+    style: sharp ? 'sharp' : randomBelow(2) === 0 ? 'careful' : 'bold',
     lastAction: null,
     left: false,
   };
@@ -380,7 +381,7 @@ export function handle(w: Work, seat: Seat, message: Exclude<ClientMessage, { t:
     case 'addBot': {
       if (isHost && inLobby && room.seats.length >= MAX_SEATS) return refuse('roomFull');
       const name = BOT_NAMES.find((candidate) => room.seats.every((other) => other.name !== candidate))!;
-      return changeLobby(isHost, () => addSeat(room, { name, piece: freePiece(room), bot: true, tokenHash: null }));
+      return changeLobby(isHost, () => addSeat(room, { name, piece: freePiece(room), bot: true, tokenHash: null }, message.sharp));
     }
     case 'removeSeat': {
       const target = room.seats.find(({ id }) => id === message.seat);

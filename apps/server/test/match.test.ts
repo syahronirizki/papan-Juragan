@@ -221,6 +221,28 @@ it('the host fills seats with bots and removes them; nobody else can', async () 
   expect(await budi.closed).toBe(CLOSE.removed);
 });
 
+it('the host can ask for a strong bot, which stays one in the match and after a rematch', async () => {
+  const room = await newRoom();
+  const [ani, budi] = [await join(room, 'Ani'), await join(room, 'Budi')];
+  const kinds = () => ani.view.seats.map(({ sharp }) => sharp);
+  budi.send({ t: 'addBot', sharp: true });
+  expect(await budi.next('error')).toMatchObject({ code: 'notAllowed' });
+  ani.send({ t: 'addBot', sharp: true });
+  ani.send({ t: 'addBot' });
+  await budi.until('four seats', () => budi.view.seats.length === 4);
+  expect(budi.view.seats.map(({ bot, sharp }) => [bot, sharp])).toEqual([[false, false], [false, false], [true, true], [true, false]]);
+  budi.send({ t: 'setReady', ready: true });
+  await ani.until('ready', () => ani.view.seats[1]!.ready);
+  ani.send({ t: 'start' });
+  await ani.until('playing', () => ani.view.phase === 'playing');
+  expect((await read(room)).seats.map(({ style }) => style === 'sharp')).toEqual([false, false, true, false]);
+  expect(kinds()).toEqual([false, false, true, false]);
+  await edit(room, (state) => void (state.phase = 'results'));
+  ani.send({ t: 'rematch' });
+  await ani.until('lobby', () => ani.view.phase === 'lobby');
+  expect(kinds()).toEqual([false, false, true, false]);
+});
+
 it('a bankrupt player stays and watches', async () => {
   const { room, turn, other } = await startMatch(1);
   await edit(room, ({ match }) => {

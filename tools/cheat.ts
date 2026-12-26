@@ -135,13 +135,14 @@ for (const path of ['abcde', 'AAAAAA', '..%2f..', '%00', 'O0O0O']) {
 const ROLL = { t: 'action', id: 'x', revision: 0, move: { type: 'roll' } };
 await attempt('a guest changes the mode', budi, ani, { t: 'configure', mode: 'tuntas' });
 await attempt('a guest adds a bot', budi, ani, { t: 'addBot' });
+await attempt('a guest adds a strong bot', budi, ani, { t: 'addBot', sharp: true });
 await attempt('a guest throws the host out', budi, ani, { t: 'removeSeat', seat: ani.seat });
 await attempt('a guest starts the match', budi, ani, { t: 'start' });
 await attempt('a move without a match', budi, ani, ROLL);
 await attempt('the token of the host', budi, ani, { t: 'setProfile', name: 'Budi', piece: ani.room!.seats[0]!.piece });
 await attempt('a second hello', budi, ani, { t: 'hello', token: null, name: 'Eve', piece: 'ayam' });
 for (const name of ['<b>x</b>', '‮Ani', 'a​b', 'x', 'y'.repeat(17), '"><img src=x>', '\u0000\u0000']) await attempt(`the name ${JSON.stringify(name)}`, budi, ani, { t: 'setProfile', name, piece: 'ayam' });
-for (const raw of ['', '{', 'null', '[]', '{"t":"start","t":"addBot"}', '{"__proto__":{"t":"start"}}', `{"t":"setReady","ready":true,"pad":"${'x'.repeat(5000)}"}`, new Blob([new Uint8Array([123, 125])]), '{"t":"setReady","ready":1}', '{"t":"setReady","ready":true,"host":true}', '{"t":"closed"}', '{"t":"welcome"}'])
+for (const raw of ['', '{', 'null', '[]', '{"t":"start","t":"addBot"}', '{"__proto__":{"t":"start"}}', `{"t":"setReady","ready":true,"pad":"${'x'.repeat(5000)}"}`, new Blob([new Uint8Array([123, 125])]), '{"t":"setReady","ready":1}', '{"t":"setReady","ready":true,"host":true}', '{"t":"closed"}', '{"t":"addBot","sharp":1}', '{"t":"addBot","style":"sharp"}', '{"t":"welcome"}'])
   await attempt(`the message ${String(raw).slice(0, 40)}`, budi, ani, raw);
 await attempt('two hundred messages at once', budi, ani, ...Array.from({ length: 200 }, () => ({ t: 'configure', mode: 'tuntas' })));
 for (let i = 0; i < 300 && budi.closed === null; i++) await sleep(10);

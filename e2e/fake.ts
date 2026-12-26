@@ -4,7 +4,7 @@ import { PIECES, type ClientMessageInput, type ServerMessage, type Snapshot } fr
 import type { Page } from '@playwright/test';
 import { seeded } from '../packages/engine/test/helpers.ts';
 
-export const SEATS = ['s0', 's1', 's2', 's3'].map((id, i) => ({ id, name: ['Roni', 'Bu Sri', 'Ani', 'Budi'][i]!, piece: PIECES[i]!, bot: i > 0, ready: true, connected: true, standIn: false }));
+export const SEATS = ['s0', 's1', 's2', 's3'].map((id, i) => ({ id, name: ['Roni', 'Bu Sri', 'Ani', 'Budi'][i]!, piece: PIECES[i]!, bot: i > 0, sharp: false, ready: true, connected: true, standIn: false }));
 export const ME = 's0';
 export const meIn = ({ players }: PublicState): number => players.findIndex(({ id }) => id === ME);
 
