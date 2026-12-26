@@ -10,7 +10,7 @@ declare module 'vitest' {
   }
 }
 
-const MODES: ModeId[] = ['cepat', 'normal', 'tuntas'];
+const MODES: ModeId[] = ['cepat', 'normal', 'tuntas', 'klasik'];
 const PER_PART = 2000;
 const part = inject('part');
 
@@ -22,7 +22,7 @@ it(`${PER_PART} bot matches finish without an illegal move, a stall or negative 
     const rolls = seeded(seed);
     const players = ['a', 'b', 'c', 'd'].slice(0, 2 + (seed % 3));
     const styles = players.map((_, i): BotStyle => ((seed + i) % 2 ? 'careful' : 'bold'));
-    const mode = MODES[Math.floor(seed / 3) % 3]!;
+    const mode = MODES[Math.floor(seed / 3) % MODES.length]!;
     if (playOut(createMatch({ mode, players }, rolls), styles, rolls).step.type === 'over') finished++;
   }
   expect(finished).toBe(PER_PART);

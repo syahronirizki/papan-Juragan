@@ -1,5 +1,5 @@
 {
- "$comment": "Source of truth for the board. Money is in juta rupiah: 60 is shown as 'Rp60 jt'. Tiles run clockwise from Gajian. rent[0] is bare land, rent[1..4] are building levels.",
+ "$comment": "Source of truth for the board. Money is in juta rupiah: 60 is shown as 'Rp60 jt'. Tiles run clockwise from Gajian. rent[0] is bare land, rent[1..4] are building levels. A mode may set some of the rules differently: that is what 'rules' inside a mode is for.",
  "rules": {
   "startCash": 1200,
   "startDeeds": 2,
@@ -8,13 +8,17 @@
   "salary": 150,
   "transportRent": [30, 70, 130, 220],
   "buildNeedsInRegion": 2,
+  "regionAsOne": false,
   "maxLevel": 4,
   "levelNames": ["Tanah kosong", "Warung", "Ruko", "Pasar", "Mal"],
   "fullRegionBareMultiplier": 2,
   "fullRegionBuiltBonus": 1.25,
   "jamTurns": 2,
+  "jamByLanding": true,
   "jamFee": 50,
+  "flights": true,
   "flightCost": 50,
+  "pot": true,
   "doublesToJam": 3,
   "mortgageRate": 0.5,
   "unmortgageRate": 0.55,
@@ -31,6 +35,22 @@
   },
   "tuntas": {
    "rounds": { "2": 60, "3": 60, "4": 60 }
+  },
+  "klasik": {
+   "rounds": { "2": 60, "3": 60, "4": 60 },
+   "rules": {
+    "startCash": 1500,
+    "startDeeds": 0,
+    "seatBonus": 0,
+    "salary": 200,
+    "buildNeedsInRegion": 3,
+    "regionAsOne": true,
+    "fullRegionBuiltBonus": 1,
+    "jamTurns": 3,
+    "jamByLanding": false,
+    "flights": false,
+    "pot": false
+   }
   }
  },
  "regions": {

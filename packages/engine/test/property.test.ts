@@ -4,7 +4,7 @@ import type { Action, GameEvent, Goods, MatchState, ModeId, Move, Option, Rolls 
 import { seeded } from './helpers.ts';
 
 /** What the bank pays out (positive) or takes in (negative) with each event. All other events move money between players and the pot. */
-function fromBank(event: GameEvent): number {
+function fromBank(event: GameEvent, mode: ModeId): number {
   switch (event.type) {
     case 'salaryPaid':
     case 'received':
@@ -16,6 +16,10 @@ function fromBank(event: GameEvent): number {
     case 'built':
     case 'redeemed':
       return -event.amount;
+    case 'paid':
+      return event.to === null && mode === 'klasik' ? -event.amount : 0;
+    case 'bankrupt':
+      return event.to === null && mode === 'klasik' ? -event.cash : 0;
     default:
       return 0;
   }
@@ -37,7 +41,9 @@ function check(state: MatchState): void {
     must(owner === null || state.players[owner]!.out === null, `tile ${index} belongs to a bankrupt player`);
   });
   const cards = [...state.decks.kabar, ...state.decks.rezeki, ...state.players.flatMap((player) => player.passes)];
-  must(cards.length === 24 && new Set(cards).size === 24, 'a card is missing or doubled');
+  const all = state.mode === 'klasik' ? 23 : 24;
+  must(cards.length === all && new Set(cards).size === all, 'a card is missing or doubled');
+  must(state.mode !== 'klasik' || state.pot === 0, 'Klasik has no pot');
 }
 
 const some = (have: Goods, rolls: Rolls): Goods => ({
@@ -56,7 +62,7 @@ function anyMove(option: Option, rolls: Rolls): Move {
 
 function randomMatch(seed: number): { start: MatchState; end: MatchState; actions: Action[] } {
   const rolls = seeded(seed);
-  const mode = (['cepat', 'normal', 'tuntas'] as ModeId[])[seed % 3]!;
+  const mode = (['cepat', 'normal', 'tuntas', 'klasik'] as ModeId[])[seed % 4]!;
   const start = createMatch({ mode, players: ['a', 'b', 'c', 'd'].slice(0, 2 + (seed % 3)) }, rolls);
   const actions: Action[] = [];
   let state = start;
@@ -72,7 +78,7 @@ function randomMatch(seed: number): { start: MatchState; end: MatchState; action
       continue;
     }
     actions.push(action);
-    const bank = result.events.reduce((sum, event) => sum + fromBank(event), 0);
+    const bank = result.events.reduce((sum, event) => sum + fromBank(event, mode), 0);
     must(total(result.state) - total(state) === bank, `${action.type} changed the total by something other than the bank`);
     must(result.state.revision === state.revision + 1, 'revision');
     check(result.state);

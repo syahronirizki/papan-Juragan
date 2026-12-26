@@ -89,7 +89,8 @@ export function play(players, rounds) {
   return { winner: alive[0].i, turns, actions, bankrupt, leadChanges, ended: alive.length === 1, rounds: Math.min(round, rounds), margin: alive[1] ? worth(alive[0]) / Math.max(worth(alive[1]), 1) : null, built: lvl.reduce((a, b) => a + b, 0), sold: own.filter(o => o >= 0).length };
 }
 const SEC = 16; // assumed average seconds per turn: dice 2.5 + hops 2 + decision ~11
-for (const mode of Object.keys(B.modes)) for (const n of [2, 3, 4]) {
+// Klasik is left out: its rules are not in here, and it needs the trading these bots do not do. The bots of the engine measure it.
+for (const mode of Object.keys(B.modes).filter(mode => !B.modes[mode].rules)) for (const n of [2, 3, 4]) {
   const rounds = B.modes[mode].rounds[n]; const g = Array.from({ length: GAMES }, () => play(n, rounds)); const avg = f => g.reduce((s, x) => s + f(x), 0) / GAMES;
   const wins = Array(n).fill(0); g.forEach(x => wins[x.winner]++);
   console.log(`${mode.padEnd(8)} ${n}p  cap ${String(rounds).padStart(2)} rounds | avg ${avg(x => x.rounds).toFixed(1)} rounds, ${avg(x => x.turns).toFixed(0)} turns, ~${(avg(x => x.turns) * SEC / 60).toFixed(0)} min | bankruptcy ${(100 * avg(x => x.bankrupt > 0)).toFixed(0)}% | ended early ${(100 * avg(x => x.ended)).toFixed(0)}% | sold ${avg(x => x.sold).toFixed(0)}/26 | levels ${avg(x => x.built).toFixed(0)} | lead changes ${avg(x => x.leadChanges).toFixed(1)} | seat wins ${wins.map(w => (100 * w / GAMES).toFixed(0)).join("/")} | actions ${avg(x => x.actions).toFixed(0)}`);

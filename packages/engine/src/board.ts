@@ -2,11 +2,15 @@ import board from '../../../spec/board.json' with { type: 'json' };
 import cards from '../../../spec/cards.json' with { type: 'json' };
 import type { Card, DeckId, ModeId, Tile } from './types.ts';
 
+/** What every mode starts from. Where a mode has its own number or rule, ask `rulesOf`. */
 export const RULES = board.rules;
 export const TILES = board.tiles as Tile[];
 export const REGIONS: Record<string, { name: string; color: string }> = board.regions;
-/** Round cap by number of players. */
-export const MODES: Record<ModeId, { rounds: Record<string, number> }> = board.modes;
+/** Round cap by number of players, and what this mode does differently. */
+export const MODES: Record<ModeId, { rounds: Record<string, number>; rules?: Partial<typeof RULES> }> = board.modes;
+
+const OF_MODE = Object.fromEntries(Object.entries(MODES).map(([mode, { rules }]) => [mode, { ...RULES, ...rules }])) as Record<ModeId, typeof RULES>;
+export const rulesOf = (mode: ModeId): typeof RULES => OF_MODE[mode];
 
 export const DECKS: Record<DeckId, string[]> = {
   kabar: cards.kabar.map((card) => card.id),

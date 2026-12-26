@@ -1,6 +1,6 @@
 /** Index of a player in turn order, from 0. */
 export type Seat = number;
-export type ModeId = 'cepat' | 'normal' | 'tuntas';
+export type ModeId = 'cepat' | 'normal' | 'tuntas' | 'klasik';
 export type DeckId = 'kabar' | 'rezeki';
 
 /** Returns a uniform integer in [0, limit). The engine never makes its own randomness. */
@@ -176,6 +176,8 @@ export type GameEvent =
   | { type: 'jamRollFailed'; seat: Seat; left: number }
   | { type: 'jamLeft'; seat: Seat; how: 'fee' | 'pass' | 'doubles' }
   | { type: 'flightBooked'; seat: Seat }
+  /** Bandara in a mode without flights: the way leads straight to Macet. */
+  | { type: 'flightCancelled'; seat: Seat }
   | { type: 'built' | 'sold'; seat: Seat; tile: number; level: number; amount: number }
   | { type: 'mortgaged' | 'redeemed'; seat: Seat; tile: number; amount: number }
   | { type: 'tradeOffered' | 'tradeAccepted' | 'tradeRejected' | 'tradeCancelled'; trade: Trade }

@@ -1,4 +1,4 @@
-import { CARDS, DECKS, JAM, MODES, RULES, TILES, tileIndex } from './board.ts';
+import { CARDS, DECKS, JAM, MODES, RULES, rulesOf, TILES, tileIndex } from './board.ts';
 import {
   buildingSale,
   freeBuilds,
@@ -25,10 +25,12 @@ interface Game {
 export function createMatch({ mode, players }: { mode: ModeId; players: string[] }, rolls: Rolls): MatchState {
   const cap = MODES[mode].rounds[players.length];
   if (cap === undefined) throw new Error(`A match needs 2 to 4 players, not ${players.length}`);
+  const rules = rulesOf(mode);
   const deeds = shuffled(
-    TILES.filter((tile) => tile.type === 'city' && tile.price <= RULES.startDeedMaxPrice).map((tile) => tile.index),
+    TILES.filter((tile) => tile.type === 'city' && tile.price <= rules.startDeedMaxPrice).map((tile) => tile.index),
     rolls,
-  ).slice(0, players.length * RULES.startDeeds);
+  ).slice(0, players.length * rules.startDeeds);
+  const usable = (id: string) => rules.flights || !leadsToAirport(id);
   return {
     mode,
     round: 1,
@@ -44,7 +46,7 @@ export function createMatch({ mode, players }: { mode: ModeId; players: string[]
     owedMove: 0,
     players: shuffled(players, rolls).map((id, seat) => ({
       id,
-      cash: RULES.startCash + RULES.seatBonus * seat,
+      cash: rules.startCash + rules.seatBonus * seat,
       position: 0,
       jam: 0,
       passes: [],
@@ -56,8 +58,15 @@ export function createMatch({ mode, players }: { mode: ModeId; players: string[]
       level: 0,
       mortgaged: false,
     })),
-    decks: { kabar: shuffled(DECKS.kabar, rolls), rezeki: shuffled(DECKS.rezeki, rolls) },
+    decks: { kabar: shuffled(DECKS.kabar.filter(usable), rolls), rezeki: shuffled(DECKS.rezeki.filter(usable), rolls) },
   };
+}
+
+function leadsToAirport(id: string): boolean {
+  const { effect } = CARDS[id]!;
+  if (effect.type !== 'moveTo') return false;
+  const tile = TILES[tileIndex(effect.tile)]!;
+  return tile.type === 'corner' && tile.kind === 'airport';
 }
 
 function shuffled<T>(items: T[], rolls: Rolls): T[] {
@@ -264,8 +273,9 @@ function moveForward(g: Game, steps: number, by: 'dice' | 'card' | 'flight'): vo
   player.position = (from + steps) % SIZE;
   g.events.push({ type: 'tokenMoved', seat: s.turn, from, to: player.position, steps, by });
   if (from + steps >= SIZE) {
-    player.cash += RULES.salary;
-    g.events.push({ type: 'salaryPaid', seat: s.turn, amount: RULES.salary });
+    const { salary } = rulesOf(s.mode);
+    player.cash += salary;
+    g.events.push({ type: 'salaryPaid', seat: s.turn, amount: salary });
   }
   land(g);
 }
@@ -282,7 +292,14 @@ function sendToJam(g: Game): void {
   const player = g.s.players[g.s.turn]!;
   g.events.push({ type: 'tokenMoved', seat: g.s.turn, from: player.position, to: JAM, steps: 0, by: 'jam' });
   player.position = JAM;
-  land(g);
+  getStuck(g);
+  advance(g);
+}
+
+function getStuck({ s, events }: Game): void {
+  s.players[s.turn]!.jam = rulesOf(s.mode).jamTurns;
+  s.again = false;
+  events.push({ type: 'jammed', seat: s.turn });
 }
 
 function leaveJam(g: Game, how: 'fee' | 'pass' | 'doubles'): void {
@@ -296,6 +313,7 @@ function land(g: Game): void {
   const seat = s.turn;
   const player = s.players[seat]!;
   const tile = TILES[player.position]!;
+  const rules = rulesOf(s.mode);
   switch (tile.type) {
     case 'city':
     case 'transport': {
@@ -315,13 +333,14 @@ function land(g: Game): void {
       return draw(g, tile.deck);
     case 'corner':
       if (tile.kind === 'jam') {
-        player.jam = RULES.jamTurns;
-        s.again = false;
-        g.events.push({ type: 'jammed', seat });
+        if (rules.jamByLanding) getStuck(g);
       } else if (tile.kind === 'market' && s.pot > 0) {
         g.events.push({ type: 'potCollected', seat, amount: s.pot });
         player.cash += s.pot;
         s.pot = 0;
+      } else if (tile.kind === 'airport' && !rules.flights) {
+        g.events.push({ type: 'flightCancelled', seat });
+        return sendToJam(g);
       } else if (tile.kind === 'airport' && player.cash >= RULES.flightCost) {
         s.step = { type: 'airport' };
         return;
@@ -389,10 +408,15 @@ function returnPass(s: MatchState, id: string): void {
 
 // ---------------------------------------------------------------- Money
 
+/** What the bank takes in lies in the pot of Pasar Malam, where the mode has one. */
+function toBank(s: MatchState, amount: number): void {
+  if (rulesOf(s.mode).pot) s.pot += amount;
+}
+
 /** Moves cash that is known to be there. */
 function pay(g: Game, seat: Seat, to: Seat | null, amount: number, reason: PayReason): void {
   g.s.players[seat]!.cash -= amount;
-  if (to === null) g.s.pot += amount;
+  if (to === null) toBank(g.s, amount);
   else g.s.players[to]!.cash += amount;
   g.events.push({ type: 'paid', seat, to, amount, reason });
 }
@@ -442,7 +466,7 @@ function bankrupt(g: Game, seat: Seat, to: Seat | null): void {
   const player = s.players[seat]!;
   const tiles = TILES.map(({ index }) => index).filter((index) => s.tiles[index]!.owner === seat);
   g.events.push({ type: 'bankrupt', seat, to, cash: player.cash, tiles });
-  if (to === null) s.pot += player.cash;
+  if (to === null) toBank(s, player.cash);
   else s.players[to]!.cash += player.cash;
   for (const index of tiles) {
     s.tiles[index] = { owner: to, level: 0, mortgaged: to !== null && s.tiles[index]!.mortgaged };

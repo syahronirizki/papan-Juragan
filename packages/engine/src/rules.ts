@@ -1,5 +1,5 @@
-import { REGION_TILES, RULES, TILES, TRANSPORTS } from './board.ts';
-import type { Action, Goods, MatchState, Move, Option, PublicState, Seat, Standing } from './types.ts';
+import { REGION_TILES, RULES, rulesOf, TILES, TRANSPORTS } from './board.ts';
+import type { Action, Goods, MatchState, ModeId, Move, Option, PublicState, Seat, Standing } from './types.ts';
 
 const OFFERS_PER_TURN = 3;
 
@@ -33,7 +33,7 @@ export function rentFor(state: PublicState, index: number): number {
   if (tile.type !== 'city') return 0;
   const rent = tile.rent[level]!;
   if (!ownsRegion(state, owner, tile.region)) return rent;
-  return Math.floor(rent * (level > 0 ? RULES.fullRegionBuiltBonus : RULES.fullRegionBareMultiplier));
+  return Math.floor(rent * (level > 0 ? rulesOf(state.mode).fullRegionBuiltBonus : RULES.fullRegionBareMultiplier));
 }
 
 export interface Worth {
@@ -80,7 +80,18 @@ function canBuild(state: PublicState, seat: Seat, index: number, cash: number): 
   const { owner, level, mortgaged } = state.tiles[index]!;
   if (tile.type !== 'city' || owner !== seat || mortgaged || level >= RULES.maxLevel || cash < tile.build) return false;
   const levels = levelsInRegion(state, seat, tile.region);
-  return levels.length >= RULES.buildNeedsInRegion && level === Math.min(...levels);
+  if (levels.length < needsToBuild(state.mode, tile.region) || level !== Math.min(...levels)) return false;
+  return !rulesOf(state.mode).regionAsOne || REGION_TILES[tile.region]!.every((other) => !state.tiles[other]!.mortgaged);
+}
+
+/** How many cities of this region allow building. */
+export const needsToBuild = (mode: ModeId, region: string): number => Math.min(rulesOf(mode).buildNeedsInRegion, REGION_TILES[region]!.length);
+
+/** Whether this tile can be mortgaged or traded as far as buildings go. Klasik looks at the whole region. */
+function isBare(state: PublicState, index: number): boolean {
+  const tile = TILES[index]!;
+  if (tile.type !== 'city' || !rulesOf(state.mode).regionAsOne) return state.tiles[index]!.level === 0;
+  return REGION_TILES[tile.region]!.every((other) => state.tiles[other]!.level === 0);
 }
 
 function canSell(state: PublicState, seat: Seat, index: number): boolean {
@@ -105,8 +116,8 @@ function sales(state: PublicState, seat: Seat): Option[] {
   return [
     ...forTiles('sell', (index) => canSell(state, seat, index)),
     ...forTiles('mortgage', (index) => {
-      const { owner, level, mortgaged } = state.tiles[index]!;
-      return owner === seat && level === 0 && !mortgaged;
+      const { owner, mortgaged } = state.tiles[index]!;
+      return owner === seat && !mortgaged && isBare(state, index);
     }),
   ];
 }
@@ -114,7 +125,7 @@ function sales(state: PublicState, seat: Seat): Option[] {
 /** Everything this player could put into a trade. Cities with buildings stay out. */
 function tradable(state: PublicState, seat: Seat): Goods {
   const { cash, passes } = state.players[seat]!;
-  return { cash, tiles: tilesWhere((index) => state.tiles[index]!.owner === seat && state.tiles[index]!.level === 0), passes: passes.length };
+  return { cash, tiles: tilesWhere((index) => state.tiles[index]!.owner === seat && isBare(state, index)), passes: passes.length };
 }
 
 /** What a player may do besides rolling or ending the turn. */

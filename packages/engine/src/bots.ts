@@ -11,11 +11,14 @@ const STYLES: Record<BotStyle, { reserve: number; caution: number; bid: number; 
   careful: { reserve: 150, caution: 1.2, bid: 0.85, share: 0.5 },
   bold: { reserve: 80, caution: 0.8, bid: 1.05, share: 0.25 },
 };
-/** A bot looks for a trade once in this many turns. Every offer is priced to be accepted, so more often makes matches much harsher. */
-const TRADE_ODDS = 12;
-/** Extra worth of owning more than one city in a region, because that allows building. */
-const PAIR = 0.35;
-const FULL = 0.6;
+/**
+ * odds: a bot looks for a trade once in this many turns. Every offer is priced to be accepted, so more often makes matches much harsher.
+ * pair, full: extra worth of owning two cities in a region, or all of it, because that allows building.
+ */
+const TRADING = { odds: 12, pair: 0.35, full: 0.6 };
+/** Only a whole region allows building there, and without trades hardly anybody would ever get one. */
+const TRADING_KLASIK: typeof TRADING = { odds: 3, pair: 0.15, full: 1 };
+const tradingOf = ({ mode }: PublicState): typeof TRADING => (mode === 'klasik' ? TRADING_KLASIK : TRADING);
 const PER_TRANSPORT = 0.15;
 
 type Trading = Extract<Option, { type: 'offerTrade' }>;
@@ -81,7 +84,7 @@ export function chooseMove(view: PublicState, seat: Seat, style: BotStyle, rolls
       });
       if (buildable !== undefined && rolls(4) > 0) return { type: 'build', tile: buildable };
       const trading = options.find((option) => option.type === 'offerTrade');
-      if (trading?.type === 'offerTrade' && view.offers === 0 && rolls(TRADE_ODDS) === 0) {
+      if (trading?.type === 'offerTrade' && view.offers === 0 && rolls(tradingOf(view).odds) === 0) {
         const offer = bestTrade(view, seat, trading, style);
         if (offer) return offer;
       }
@@ -111,11 +114,11 @@ function bestFlight(view: PublicState, budget: number, position: number): number
 const NOTHING = { cash: 0, tiles: [], passes: 0 };
 
 /** What a player's land is worth to them, counting what it lets them build. */
-function landWorth(tiles: TileState[], seat: Seat): number {
+function landWorth(tiles: TileState[], seat: Seat, { pair, full }: typeof TRADING): number {
   let worth = 0;
   for (const region of Object.values(REGION_TILES)) {
     const mine = region.filter((index) => tiles[index]!.owner === seat);
-    const bonus = mine.length < RULES.buildNeedsInRegion ? 0 : mine.length < region.length ? PAIR : FULL;
+    const bonus = mine.length < RULES.buildNeedsInRegion ? 0 : mine.length < region.length ? pair : full;
     for (const index of mine) worth += faceWorth(tiles, index) + priceOf(index) * bonus;
   }
   const transports = TRANSPORTS.filter((index) => tiles[index]!.owner === seat);
@@ -134,7 +137,7 @@ function gain(view: PublicState, seat: Seat, trade: Trade): number {
   });
   const direction = seat === trade.from ? 1 : -1;
   const passes = (trade.get.passes - trade.give.passes) * RULES.jamFee;
-  return landWorth(after, seat) - landWorth(view.tiles, seat) + direction * (trade.get.cash - trade.give.cash + passes);
+  return landWorth(after, seat, tradingOf(view)) - landWorth(view.tiles, seat, tradingOf(view)) + direction * (trade.get.cash - trade.give.cash + passes);
 }
 
 function accepts(view: PublicState, seat: Seat, trade: Trade, style: BotStyle): boolean {
