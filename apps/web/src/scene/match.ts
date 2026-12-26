@@ -68,6 +68,8 @@ export class MatchView {
   corrections = 0;
   /** Called with the tile someone clicked, or null for a click beside the ring. */
   onPick: ((tile: number | null) => void) | null = null;
+  /** Called when the camera moved, so that what the mouse pointed at may be somewhere else now. */
+  onAway: (() => void) | null = null;
   /** Called for every sound, at the moment it belongs to. */
   hear: (name: Effect, loudness?: number) => void = () => {};
   /** Called when night falls, and when it is day again because another match began. */
@@ -88,6 +90,9 @@ export class MatchView {
   readonly #ring: Mesh;
   readonly #raycaster = new Raycaster();
   readonly #focus = new Vector3(0, 0.1, 0);
+  /** Where the camera was when the mouse pointed at a tile. */
+  readonly #pointedFrom = new Vector3();
+  #pointing = false;
   #tokens: Tokens | null = null;
   #cast: Cast = { pieces: [], me: -1, dice: null };
   #state: PublicState | null = null;
@@ -302,6 +307,14 @@ export class MatchView {
     this.#order = this.#stage.rig.orders;
   }
 
+  /** Which tile the mouse points at. */
+  point(x: number, y: number): number | null {
+    const tile = this.#tileUnder(x, y);
+    this.#pointing = tile !== null;
+    this.#pointedFrom.copy(this.#stage.camera.position);
+    return tile;
+  }
+
   lookAtTile(tile: number): void {
     this.#stage.rig.go(tileView(tile), 0.5);
   }
@@ -315,6 +328,10 @@ export class MatchView {
 
   /** Says whether anything moves, apart from tokens that only breathe. */
   update(delta: number): boolean {
+    if (this.#pointing && this.#pointedFrom.distanceToSquared(this.#stage.camera.position) > 0.0004) {
+      this.#pointing = false;
+      this.onAway?.();
+    }
     let busy = this.motion.busy;
     if (busy) this.#stage.touch();
     this.motion.update(delta);

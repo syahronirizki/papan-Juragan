@@ -54,6 +54,13 @@ export function lookAround(): void {
   else stage?.showTable(0.6);
 }
 
+/** The tile below the mouse, and where on the page that is. */
+export const pointed = signal<{ tile: number; x: number; y: number } | null>(null);
+function point(at: { x: number; y: number } | null): void {
+  const tile = at && shown.value ? (match?.point(at.x, at.y) ?? null) : null;
+  pointed.value = tile === null ? null : { tile, x: ((at!.x + 1) / 2) * innerWidth, y: ((1 - at!.y) / 2) * innerHeight };
+}
+
 let reading = -1;
 /** Close to one tile. */
 export function lookAt(tile: number): void {
@@ -95,6 +102,7 @@ function mount(canvas: HTMLCanvasElement): () => void {
       const complete = await table.open();
       if (gone || complete === null) return;
       match = table.match;
+      if (match) match.onAway = () => (pointed.value = null);
       attach(table);
       loading.value = null;
       if (!complete) trouble.value = 'missing';
@@ -110,7 +118,7 @@ function mount(canvas: HTMLCanvasElement): () => void {
     canvas.addEventListener('webglcontextrestored', reopen, listening);
     listenPointers(
       canvas,
-      { orbit: (sideways, upwards) => (table.plaza ?? own.rig).orbit(sideways, upwards), zoom: (factor) => (table.plaza ?? own.rig).zoom(factor), tap: (x, y) => own.onTap?.(x, y) },
+      { orbit: (sideways, upwards) => (table.plaza ?? own.rig).orbit(sideways, upwards), zoom: (factor) => (table.plaza ?? own.rig).zoom(factor), tap: (x, y) => own.onTap?.(x, y), point },
       listening.signal,
     );
     onPanels((boxes) => own.setPanels(boxes));

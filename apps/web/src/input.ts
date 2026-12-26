@@ -89,6 +89,8 @@ export interface Hands {
   zoom(factor: number): void;
   /** A click or tap that was not a drag. From -1 to 1, as three's Raycaster wants it. */
   tap(x: number, y: number): void;
+  /** The mouse is over this, with no button down. Null when it is gone. A finger never points. */
+  point(at: { x: number; y: number } | null): void;
 }
 
 /** How far the camera turns for a drag of this many pixels. */
@@ -112,6 +114,10 @@ export function listenPointers(canvas: HTMLCanvasElement, hands: Hands, signal: 
     pointers.clear();
     tap = null;
   };
+  const inScene = ({ x, y }: { x: number; y: number }) => {
+    const { left, top, width, height } = canvas.getBoundingClientRect();
+    return { x: ((x - left) / width) * 2 - 1, y: 1 - ((y - top) / height) * 2 };
+  };
 
   canvas.addEventListener('pointerdown', ({ button, pointerId, clientX: x, clientY: y }) => {
     if (button !== 0) return;
@@ -119,9 +125,9 @@ export function listenPointers(canvas: HTMLCanvasElement, hands: Hands, signal: 
     tap = pointers.size === 1 ? { x, y } : null;
     canvas.setPointerCapture(pointerId);
   }, { signal });
-  canvas.addEventListener('pointermove', ({ pointerId, buttons, clientX: x, clientY: y }) => {
+  canvas.addEventListener('pointermove', ({ pointerId, pointerType, buttons, clientX: x, clientY: y }) => {
     const pointer = pointers.get(pointerId);
-    if (!pointer) return;
+    if (!pointer) return pointerType === 'mouse' && buttons === 0 ? hands.point(inScene({ x, y })) : undefined;
     if (buttons === 0) return void pointers.delete(pointerId); // let go somewhere we could not see
     // A finger is never quite still, so a few pixels are not a drag yet.
     if (tap && Math.hypot(x - tap.x, y - tap.y) < 6) return;
@@ -134,12 +140,15 @@ export function listenPointers(canvas: HTMLCanvasElement, hands: Hands, signal: 
     else if (before > 0) hands.zoom(between(before / spread(), 0.5, 2));
   }, { signal });
   canvas.addEventListener('pointerup', () => {
-    const { left, top, width, height } = canvas.getBoundingClientRect();
-    if (tap) hands.tap(((tap.x - left) / width) * 2 - 1, 1 - ((tap.y - top) / height) * 2);
+    if (tap) {
+      const { x, y } = inScene(tap);
+      hands.tap(x, y);
+    }
     tap = null;
   }, { signal });
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) canvas.addEventListener(type, ({ pointerId }) => pointers.delete(pointerId), { signal });
   canvas.addEventListener('pointercancel', () => (tap = null), { signal });
+  canvas.addEventListener('pointerleave', () => hands.point(null), { signal });
   canvas.addEventListener('wheel', (event) => {
     if (event.ctrlKey || event.metaKey) return; // the browser's own zoom
     event.preventDefault();

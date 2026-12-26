@@ -1,7 +1,7 @@
 import { createMatch, netWorth, playOut, publicView, REGION_TILES, TILES, type PublicState } from '@juragan/engine';
 import { describe, expect, it } from 'vitest';
 import { seeded } from '../../../packages/engine/test/helpers';
-import { holdings, leader, placeOf } from '../src/standing';
+import { holdings, leader, placeOf, regionsOf } from '../src/standing';
 
 const start = (seats: number, seed = 1) => createMatch({ mode: 'cepat', players: ['a', 'b', 'c', 'd'].slice(0, seats) }, seeded(seed));
 const seatsOf = ({ players }: PublicState) => players.map((_, seat) => seat);
@@ -55,5 +55,18 @@ describe('how a player stands', () => {
       { region: null, tiles: [transports[0], transports[3]], of: 4 },
     ]);
     expect(holdings(owned, 2)).toEqual([]);
+  });
+
+  it('tells for each of the eight regions whether a player has nothing, a part or all of it', () => {
+    const state = publicView(start(4));
+    const mine = [...REGION_TILES.bali!, REGION_TILES.jawa![1]!];
+    const owned = { ...state, tiles: state.tiles.map((tile, index) => ({ ...tile, owner: mine.includes(index) ? 1 : index === REGION_TILES.jawa![0] ? 0 : null })) };
+    const regions = regionsOf(owned, 1);
+    // Always the same order, that of the board, so that a place means a region.
+    expect(regions.map(({ region }) => region)).toEqual([...new Set(TILES.flatMap((tile) => (tile.type === 'city' ? [tile.region] : [])))]);
+    expect(regions).toHaveLength(8);
+    expect(regions.filter(({ has }) => has === 'all').map(({ region }) => region)).toEqual(['bali']);
+    expect(regions.filter(({ has }) => has === 'some').map(({ region }) => region)).toEqual(['jawa']);
+    expect(regionsOf(owned, 2).every(({ has }) => has === 'none')).toBe(true);
   });
 });

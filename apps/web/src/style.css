@@ -869,6 +869,39 @@ input[type='checkbox'],
   color: var(--sambal);
 }
 
+/* Where there is room for it. */
+.worth {
+  display: none;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+/* A dot for each region, always in the same place. */
+.regions {
+  display: block;
+  width: 100%;
+  max-width: 5rem;
+  margin: 0.125rem auto 0;
+}
+
+.regions circle {
+  fill: #fff;
+  stroke: var(--night);
+}
+
+.regions [data-has='none'] circle {
+  fill: var(--night);
+  stroke: none;
+  opacity: 0.4;
+}
+
+.regions [data-has='all'] circle,
+.regions path {
+  fill: var(--region);
+}
+
 .note {
   font-size: 0.6875rem;
   line-height: 1.1;
@@ -920,6 +953,28 @@ input[type='checkbox'],
 
 .player.out img {
   filter: grayscale(1);
+}
+
+.hud > .tip {
+  position: fixed;
+  z-index: 2;
+  display: grid;
+  gap: 0.125rem;
+  max-width: 17rem;
+  padding: 0.5rem 0.75rem 0.625rem;
+  font-size: 0.8125rem;
+  pointer-events: none;
+}
+
+.tip dl {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 0 0.75rem;
+}
+
+.tip dd {
+  font-weight: 700;
+  text-align: right;
 }
 
 .messages {
@@ -1089,6 +1144,10 @@ input[type='checkbox'],
     column-gap: 0.375rem;
     padding: 0.1875rem 0.5rem 0.1875rem 0.1875rem;
     text-align: left;
+  }
+
+  .regions {
+    margin-left: 0;
   }
 
   .turn .tag {
@@ -1274,6 +1333,14 @@ input[type='checkbox'],
     font-size: 1.125rem;
   }
 
+  .worth {
+    display: block;
+  }
+
+  .regions {
+    margin-top: 0.25rem;
+  }
+
   .note,
   .turn .tag {
     font-size: 0.75rem;
@@ -1314,6 +1381,10 @@ input[type='checkbox'],
 
 /* A tablet held upright: the panels do not need the whole width. */
 @media (min-width: 40rem) and (orientation: portrait) {
+  .worth {
+    display: block;
+  }
+
   .players,
   .now,
   .deed {

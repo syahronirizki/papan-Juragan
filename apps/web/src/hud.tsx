@@ -1,6 +1,6 @@
 // Everything around the board during a match: who plays, what to do now, and the deed of a tile.
 // What is offered comes from legalActions, so nothing here knows the rules.
-import { buildingSale, CARDS, legalActions, mortgageValue, redeemCost, REGIONS, rentFor, RULES, rulesOf, TILES, waitingFor } from '@juragan/engine';
+import { buildingSale, CARDS, legalActions, mortgageValue, netWorth, redeemCost, REGIONS, rentFor, RULES, rulesOf, TILES, waitingFor } from '@juragan/engine';
 import type { Goods, Move, Option, PublicState, Seat, Trade } from '@juragan/engine';
 import { EMOTE_GAP, EMOTES, type Emote } from '@juragan/protocol';
 import { Fragment, type ComponentChildren } from 'preact';
@@ -16,8 +16,8 @@ import { act, alone, lastCard, lastRoll, log, mySeat, playing, room, said, selec
 import { open } from './screen';
 import { showPlayer } from './screens';
 import { change, settings, type Action } from './settings';
-import { leader } from './standing';
-import { lookAround, lookAt, lookBack, Trouble } from './table';
+import { leader, regionsOf } from './standing';
+import { lookAround, lookAt, lookBack, pointed, Trouble } from './table';
 
 // ---------------------------------------------------------------- The three tools
 
@@ -124,6 +124,25 @@ function Top({ state, me }: { state: PublicState; me: Seat }) {
 
 // ---------------------------------------------------------------- Players
 
+/** One dot for each region: a speck, half full, or full when all of it is theirs. */
+function Regions({ state, seat }: { state: PublicState; seat: Seat }) {
+  const regions = regionsOf(state, seat);
+  const whole = regions.filter(({ has }) => has === 'all').map(({ region }) => REGIONS[region]!.name);
+  return (
+    <>
+      <svg class="regions" viewBox="0 0 80 10" aria-hidden="true">
+        {regions.map(({ region, has }, i) => (
+          <g key={region} data-region={region} data-has={has} transform={`translate(${i * 10 + 5} 5)`} style={{ '--region': REGIONS[region]!.color }}>
+            <circle r={has === 'none' ? 1.5 : 4} />
+            {has === 'some' && <path d="M-4 0a4 4 0 0 0 8 0z" />}
+          </g>
+        ))}
+      </svg>
+      {whole.length > 0 && <p class="spoken">{t('wholeRegions', { regions: whole.join(', ') })}</p>}
+    </>
+  );
+}
+
 function Players({ state, me }: { state: PublicState; me: Seat }) {
   const panel = usePanel<HTMLUListElement>();
   const first = leader(state);
@@ -148,6 +167,8 @@ function Players({ state, me }: { state: PublicState; me: Seat }) {
               </p>
               {seat === first && <p class="spoken">{t('leads')}</p>}
               <Cash amount={cash} />
+              {out === null && <p class="worth">{t('worthAll', { cost: money(netWorth(state, seat)) })}</p>}
+              {out === null && <Regions state={state} seat={seat} />}
               {note && <p class="note">{note}</p>}
             </div>
             {seat === active && <span class="tag">{t('turnTag')}</span>}
@@ -207,6 +228,23 @@ function latest(state: PublicState): string[] {
     .flatMap(({ event }) => sentence(event, reader) ?? []);
 }
 
+const firstRent = (tile: number): number => {
+  const info = TILES[tile]!;
+  return info.type === 'city' ? info.rent[0]! : info.type === 'transport' ? RULES.transportRent[0]! : 0;
+};
+
+/** Whose land the player stands on who is playing, and what it costs to stop there. */
+function landText(state: PublicState, me: Seat): string[] {
+  const { position } = state.players[state.turn]!;
+  const info = TILES[position]!;
+  if (!('price' in info)) return [];
+  const { owner, mortgaged } = state.tiles[position]!;
+  const tile = info.name;
+  if (owner === null) return [t('landFree', { tile, cost: money(info.price), rent: money(firstRent(position)) })];
+  const whose = owner === me ? t('landMine') : t('landOf', { name: nameOf(state, owner) });
+  return [t(mortgaged ? 'landMortgaged' : 'landOwned', { tile, whose, rent: money(rentFor(state, position)) })];
+}
+
 interface Now {
   title: string;
   lines: string[];
@@ -223,7 +261,7 @@ function describe(state: PublicState, me: Seat): Now {
     case 'buy': {
       const tile = TILES[step.tile]!;
       const price = 'price' in tile ? tile.price : 0;
-      if (!mine) return { title: t('turn', { name: name(state.turn) }), lines: latest(state) };
+      if (!mine) return { title: t('turn', { name: name(state.turn) }), lines: [...latest(state), ...landText(state, me)] };
       const result = buyResult(state, me, step.tile);
       return { title: tile.name, tile: step.tile, lines: result.length ? result : [t('tooExpensive', { cost: money(price), cash: money(player!.cash) })] };
     }
@@ -250,8 +288,8 @@ function describe(state: PublicState, me: Seat): Now {
       return { title: t('debtTitle', { cost }), lines: [t('debtText', { short: money(amount - player!.cash) })] };
     }
     default: {
-      if (player && player.out !== null) return { title: t('turn', { name: name(state.turn) }), lines: [t('outOfGame'), ...latest(state).slice(-1)] };
-      if (!mine) return { title: t('turn', { name: name(state.turn) }), lines: latest(state) };
+      if (player && player.out !== null) return { title: t('turn', { name: name(state.turn) }), lines: [t('outOfGame'), ...latest(state).slice(-1), ...landText(state, me)] };
+      if (!mine) return { title: t('turn', { name: name(state.turn) }), lines: [...latest(state), ...landText(state, me)] };
       if (step.type === 'airport') return { title: tileName(player!.position), lines: [t('airportText'), t('cashLeft', { cost: money(player!.cash - RULES.flightCost) })] };
       if (step.type === 'freeBuild') return { title: t('freeBuildTitle'), lines: [t('freeBuildText')] };
       if (step.type === 'roll' && player!.jam > 0) return { title: t('jamTitle'), lines: [t(player!.jam > 1 ? 'jammed2' : 'jammed1', { cost: money(RULES.jamFee), n: player!.jam })] };
@@ -457,6 +495,43 @@ export function closeDeed(): void {
   lookBack();
 }
 
+/** What happens on a tile that nobody can own. */
+function placeText(state: PublicState, tile: number): string | null {
+  const info = TILES[tile]!;
+  if (info.type === 'tax') return t('tax', { cost: money(info.amount) });
+  if (info.type === 'card') return t('cardTile');
+  if (info.type === 'corner') return t(inMode(state.mode, PLACES[info.kind]!), { cost: money(info.kind === 'market' ? state.pot : rulesOf(state.mode).salary) });
+  return null;
+}
+
+/** Beside the mouse: what it points at. The keyboard has the deeds, which say all of this. */
+function Tip({ state }: { state: PublicState }) {
+  if (!pointed.value || pointed.value.tile === selected.value) return null;
+  const { tile, x, y } = pointed.value;
+  const info = TILES[tile]!;
+  const { owner, mortgaged } = state.tiles[tile]!;
+  // Towards the middle of the window, so there is always room.
+  const style = { '--rim': tileColor(tile), [x > innerWidth / 2 ? 'right' : 'left']: `${(x > innerWidth / 2 ? innerWidth - x : x) + 16}px`, [y > innerHeight / 2 ? 'bottom' : 'top']: `${(y > innerHeight / 2 ? innerHeight - y : y) + 16}px` };
+  return (
+    <div class="plate tip" style={style} aria-hidden="true" data-testid="tip">
+      <b>{info.name}</b>
+      {'price' in info ? (
+        <dl>
+          <dt>{t('price')}</dt>
+          <dd>{money(info.price)}</dd>
+          <dt>{t('owner')}</dt>
+          <dd>{owner === null ? t('noOwner') : nameOf(state, owner)}</dd>
+          <dt>{t('rent')}</dt>
+          <dd>{money(owner === null ? firstRent(tile) : rentFor(state, tile))}</dd>
+        </dl>
+      ) : (
+        <p>{placeText(state, tile)}</p>
+      )}
+      {mortgaged && <p>{t('isMortgaged')}</p>}
+    </div>
+  );
+}
+
 function Deed({ state, me, tile }: { state: PublicState; me: Seat; tile: number }) {
   const panel = usePanel<HTMLElement>();
   const info = TILES[tile]!;
@@ -473,10 +548,7 @@ function Deed({ state, me, tile }: { state: PublicState; me: Seat; tile: number 
         {info.type === 'city' && <p>{REGIONS[info.region]!.name}</p>}
       </div>
       <div class="say">
-        {info.type === 'tax' && <p>{t('tax', { cost: money(info.amount) })}</p>}
-        {info.type === 'card' && <p>{t('cardTile')}</p>}
-        {info.type === 'corner' && <p>{t(inMode(state.mode, PLACES[info.kind]!), { cost: money(info.kind === 'market' ? state.pot : rulesOf(state.mode).salary) })}</p>}
-        {'price' in info && (
+        {'price' in info ? (
           <div class="facts">
             <dl>
               <dt>{t('owner')}</dt>
@@ -502,6 +574,8 @@ function Deed({ state, me, tile }: { state: PublicState; me: Seat; tile: number 
               })}
             </dl>
           </div>
+        ) : (
+          <p>{placeText(state, tile)}</p>
         )}
         {info.type === 'city' && owner !== null && !mortgaged && now !== info.rent[level] && <p>{t(inMode(state.mode, 'fullRegion'))}</p>}
         {mortgaged && <p>{t('isMortgaged')}</p>}
@@ -559,6 +633,7 @@ export function Hud({ state }: { state: PublicState }) {
       </div>
       <Panel state={state} me={me} />
       {tile !== null && <Deed state={state} me={me} tile={tile} />}
+      <Tip state={state} />
       <Spoken state={state} />
     </main>
   );

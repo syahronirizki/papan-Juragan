@@ -1,5 +1,5 @@
 // How the players stand during a match, by the same count that makes the ranking at the end.
-import { standings, TILES, type PublicState, type Seat } from '@juragan/engine';
+import { REGION_TILES, standings, TILES, type PublicState, type Seat } from '@juragan/engine';
 
 /** 1 is the best. Players who have exactly the same share a place. */
 export function placeOf(state: PublicState, seat: Seat): number {
@@ -13,6 +13,16 @@ export function placeOf(state: PublicState, seat: Seat): number {
 export function leader(state: PublicState): Seat | null {
   const [first, second] = standings(state);
   return first!.netWorth === second!.netWorth && first!.cash === second!.cash ? null : first!.seat;
+}
+
+const REGION_ORDER = [...new Set(TILES.flatMap((tile) => (tile.type === 'city' ? [tile.region] : [])))];
+
+/** How far this player is with each region, always in the order of the board. */
+export function regionsOf(state: PublicState, seat: Seat): { region: string; has: 'none' | 'some' | 'all' }[] {
+  return REGION_ORDER.map((region) => {
+    const owned = REGION_TILES[region]!.map((tile) => state.tiles[tile]!.owner === seat);
+    return { region, has: owned.every(Boolean) ? 'all' : owned.some(Boolean) ? 'some' : 'none' };
+  });
 }
 
 export interface Holding {
