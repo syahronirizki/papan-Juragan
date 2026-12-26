@@ -68,6 +68,12 @@ export const SHOTS: Record<string, Shot> = {
     snapshot: snapshotOf(null, { phase: 'lobby', seats: people.map((seat, i) => ({ ...seat, ready: i !== 3 })) }),
     then: (page) => say(page, { t: 'plazaState', tokens: [], crates: [], coins: null, purses: [{ seat: 's0', coins: 12 }, { seat: 's3', coins: 4 }] }),
   },
+  /** The longest text there is under the choice of modes. */
+  klasik: { snapshot: snapshotOf(null, { phase: 'lobby', mode: 'klasik', seats: people }) },
+  rules: {
+    snapshot: snapshotOf(publicView(moment(({ step }) => step.type === 'roll', 'klasik')), { ...clock(), mode: 'klasik', seats: people }),
+    then: (page) => page.keyboard.press('Escape').then(() => page.locator('.pages button').nth(2).click()),
+  },
   plaza: {
     snapshot: snapshotOf(null, { phase: 'lobby', seats: SEATS.map((seat) => ({ ...seat, bot: false })) }),
     then: async (page) => {

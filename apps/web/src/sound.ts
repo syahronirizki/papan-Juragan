@@ -26,6 +26,7 @@ export const SOUND_OF: Record<GameEvent['type'], Effect | null> = {
   jamRollFailed: null,
   jamLeft: 'bell',
   flightBooked: 'airport',
+  flightCancelled: 'airport',
   built: 'build',
   sold: 'coin',
   mortgaged: 'plate',

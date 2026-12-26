@@ -17,7 +17,7 @@ describe('what happened, in a sentence', () => {
     change({ language });
     const told = new Map<string, string | null>();
     for (let seed = 1; seed < 120; seed += 2) {
-      const start = createMatch({ mode: 'cepat', players: ['a', 'b', 'c', 'd'] }, seeded(seed));
+      const start = createMatch({ mode: seed % 8 === 1 ? 'klasik' : 'cepat', players: ['a', 'b', 'c', 'd'] }, seeded(seed));
       playOut(start, ['bold', 'careful', 'bold', 'careful'], seeded(seed + 1), (_, events) => {
         for (const event of events) {
           const text = tell(event);
@@ -26,7 +26,8 @@ describe('what happened, in a sentence', () => {
         }
       });
     }
-    expect(told.size).toBeGreaterThanOrEqual(24);
+    expect(told.size).toBeGreaterThanOrEqual(25);
+    expect(told.get('flightCancelled')).toBeTruthy();
     expect([...told].flatMap(([type, text]) => (text === null ? [type] : []))).toEqual(SILENT);
   });
 
@@ -45,7 +46,7 @@ describe('the list of what happened', () => {
   it.each([2, 3, 4])('says what every event did to the cash of a player, exactly as the engine counts it (%i players)', (count) => {
     const kinds = new Set<string>();
     for (let seed = 1; seed < 160; seed += 2) {
-      const start = createMatch({ mode: 'cepat', players: ['a', 'b', 'c', 'd'].slice(0, count) }, seeded(seed));
+      const start = createMatch({ mode: seed % 8 === 1 ? 'klasik' : 'cepat', players: ['a', 'b', 'c', 'd'].slice(0, count) }, seeded(seed));
       let before = start.players.map(({ cash }) => cash);
       const styles = (['bold', 'careful', 'bold', 'careful'] as const).slice(0, count);
       playOut(start, styles, seeded(seed + 1), ({ players }, events) => {

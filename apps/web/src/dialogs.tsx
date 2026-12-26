@@ -1,6 +1,6 @@
 // Decisions that need more than one button. Each shows what it leads to before it is confirmed, and closes by itself when
 // the match has moved on.
-import { legalActions, rentFor, RULES, TILES } from '@juragan/engine';
+import { legalActions, rentFor, RULES, rulesOf, TILES } from '@juragan/engine';
 import type { Goods, Option, PublicState, Seat, Trade } from '@juragan/engine';
 import { signal } from '@preact/signals';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
@@ -60,7 +60,7 @@ function flight(state: PublicState, me: Seat, tile: number): string[] {
   if (info.type === 'card') lines.push(t('cardTile'));
   if (info.type === 'corner' && info.kind === 'market') lines.push(t('pot', { cost: money(state.pot) }));
   if (info.type === 'corner' && info.kind === 'jam') lines.push(t('jamTile'));
-  if (tile <= state.players[me]!.position) lines.push(t('flySalary', { cost: money(RULES.salary) }));
+  if (tile <= state.players[me]!.position) lines.push(t('flySalary', { cost: money(rulesOf(state.mode).salary) }));
   return lines;
 }
 

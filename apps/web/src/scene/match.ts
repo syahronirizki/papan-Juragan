@@ -32,7 +32,7 @@ const MARKET = 18;
 const JAM = 9;
 const MIDDLE = new Vector3(0, 0.4, 0);
 const FLAKES = 110;
-/** As much as two laps around the board bring in. About one rent in ten is that high. */
+/** As much as two laps around the board bring in, in most modes. About one rent in ten is that high. */
 const BIG_RENT = RULES.salary * 2;
 /** Heard when something lands, and not when it sets off. */
 const HEARD_LATER = new Set<GameEvent['type']>(['diceRolled', 'tokenMoved', 'salaryPaid', 'received', 'paid', 'potCollected', 'bought', 'auctionEnded', 'built', 'sold', 'mortgaged', 'redeemed']);

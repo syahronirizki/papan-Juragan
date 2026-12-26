@@ -7,7 +7,7 @@ import { daytime, NIGHT } from '../src/scene/daytime.ts';
 import { knocksOf, secondsOf, tumble } from '../src/scene/dice.ts';
 
 const rolls = (seed: number) => () => 0 * seed;
-const start = (mode: 'cepat' | 'normal' | 'tuntas', players = 4) => createMatch({ mode, players: ['a', 'b', 'c', 'd'].slice(0, players) }, rolls(1));
+const start = (mode: 'cepat' | 'normal' | 'tuntas' | 'klasik', players = 4) => createMatch({ mode, players: ['a', 'b', 'c', 'd'].slice(0, players) }, rolls(1));
 const cities = TILES.flatMap(({ type }, index) => (type === 'city' ? [index] : []));
 const own = (state: MatchState, count: number, seat: (i: number) => number): MatchState => ({
   ...state,
@@ -33,6 +33,13 @@ describe('time of day', () => {
     expect(daytime(all)).toBeLessThan(NIGHT);
     const rich = { ...all, players: all.players.map((player, seat) => ({ ...player, cash: seat ? 10 : 20_000 })) };
     expect(daytime(rich)).toBeGreaterThan(NIGHT);
+  });
+
+  test('in Klasik nobody starts with land, so every city that is sold counts', () => {
+    const state = start('klasik');
+    expect(daytime(state)).toBe(0);
+    expect(daytime({ ...state, round: 30 })).toBe(0); // the rounds say nothing here
+    expect(daytime(own(state, 4, (i) => i % 4))).toBeGreaterThan(0.05);
   });
 
   test('it is night when the match is over, however soon that was', () => {

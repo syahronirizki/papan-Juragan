@@ -75,6 +75,20 @@ describe('what a trade would lead to', () => {
   });
 });
 
+it('in Klasik a whole region is what allows building, and only without a mortgage in it', () => {
+  const state = at(blank(3, 'klasik'), { type: 'end' });
+  own(state, 0, 'ambon');
+  own(state, 1, 'sorong', 'jayapura');
+  const give = { cash: 100, tiles: [], passes: 0 };
+  const get = (id: string) => ({ cash: 0, tiles: [tileIndex(id)], passes: 0 });
+  const two = afterTrade(publicView(state), { from: 0, to: 1, give, get: get('sorong') })!;
+  expect(gains(publicView(state), two, 0)).toEqual({ complete: [], buildable: [] });
+  const three = (before: typeof two) => gains(before, afterTrade(before, { from: 0, to: 1, give, get: get('jayapura') })!, 0);
+  expect(three(two)).toEqual({ complete: ['timur'], buildable: ['timur'] });
+  const pawned = { ...two, tiles: two.tiles.map((tile, index) => (index === tileIndex('ambon') ? { ...tile, mortgaged: true } : tile)) };
+  expect(three(pawned)).toEqual({ complete: ['timur'], buildable: [] });
+});
+
 it('a mortgaged tile that comes back costs money and nothing else', () => {
   const state = at(blank(), { type: 'end' });
   own(state, 0, 'ubud');

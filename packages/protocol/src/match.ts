@@ -39,7 +39,7 @@ const ending = {
   ranking: z.array(z.object({ seat, netWorth: whole, cash: whole }) satisfies z.ZodType<Standing>),
 };
 
-export const modeSchema = z.enum(['cepat', 'normal', 'tuntas']);
+export const modeSchema = z.enum(['cepat', 'normal', 'tuntas', 'klasik']);
 
 export const matchSchema = z.object({
   mode: modeSchema,
@@ -102,7 +102,7 @@ export const eventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal(['salaryPaid', 'received', 'potCollected']), seat, amount: whole }),
   z.object({ type: z.literal('cardDrawn'), seat, card: z.string() }),
   z.object({ type: z.literal(['paid', 'debtStarted']), ...debt }),
-  z.object({ type: z.literal(['jammed', 'flightBooked']), seat }),
+  z.object({ type: z.literal(['jammed', 'flightBooked', 'flightCancelled']), seat }),
   z.object({ type: z.literal('jamRollFailed'), seat, left: whole }),
   z.object({ type: z.literal('jamLeft'), seat, how: z.enum(['fee', 'pass', 'doubles']) }),
   z.object({ type: z.literal(['built', 'sold']), seat, tile, level: whole, amount: whole }),

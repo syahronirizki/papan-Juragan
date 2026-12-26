@@ -238,6 +238,18 @@ it('a bankrupt player stays and watches', async () => {
   expect((await turn.next('error')).code).toMatch(/illegalMove|stale/);
 });
 
+it('plays Klasik when the host chooses it: no land, and 1,500 for everybody', async () => {
+  const room = await newRoom();
+  const [ani, budi] = [await join(room, 'Ani'), await join(room, 'Budi')];
+  ani.send({ t: 'configure', mode: 'klasik' });
+  budi.send({ t: 'setReady', ready: true });
+  await ani.until('ready', () => ani.view.mode === 'klasik' && ani.view.seats[1]!.ready);
+  ani.send({ t: 'start' });
+  await budi.until('playing', () => budi.view.phase === 'playing');
+  expect(budi.view.match).toMatchObject({ mode: 'klasik', cap: 60, players: [{ cash: 1500 }, { cash: 1500 }] });
+  expect(budi.view.match!.tiles.every(({ owner }) => owner === null)).toBe(true);
+});
+
 it('AC-3.9 refuses every step that does not fit the phase', async () => {
   const room = await newRoom();
   const [ani, budi] = [await join(room, 'Ani'), await join(room, 'Budi')];

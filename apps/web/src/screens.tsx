@@ -1,11 +1,11 @@
 // Everything before and after a match, and the pages that can be opened from anywhere.
-import { netWorth, REGIONS, rentFor, RULES, TILES, worthOf, type PublicState, type Seat } from '@juragan/engine';
+import { netWorth, REGIONS, rentFor, RULES, rulesOf, MODES, TILES, worthOf, type ModeId, type PublicState, type Seat } from '@juragan/engine';
 import { MAX_SEATS, PIECES } from '@juragan/protocol';
 import { signal } from '@preact/signals';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { PLAYER_COLORS, tileColor } from './colors';
-import { money, t, type TextKey } from './i18n';
+import { inMode, money, t, type TextKey } from './i18n';
 import { byTurn, earned, sentence } from './news';
 import { usePanel } from './panels';
 import { BackButton, BackToMatch, keyName, Main, myself, nameOf, Notice, Picture, seatInfo, Sheet, tileName } from './parts';
@@ -152,8 +152,6 @@ function Invitation() {
   );
 }
 
-const MODES = ['cepat', 'normal', 'tuntas'] as const;
-
 export function Lobby() {
   const { host, seats, mode } = room.value!;
   const me = seats.find(({ id }) => id === mySeat.value);
@@ -206,9 +204,9 @@ export function Lobby() {
           </label>
         ))}
       </fieldset>
-      <fieldset class="tabs">
+      <fieldset class="tabs modes">
         <legend>{t('length')}</legend>
-        {MODES.map((one) => (
+        {(Object.keys(MODES) as ModeId[]).map((one) => (
           <label key={one}>
             <input type="radio" name="mode" value={one} checked={one === mode} disabled={!isHost && one !== mode} onChange={() => send({ t: 'configure', mode: one })} />
             <span>
@@ -216,6 +214,7 @@ export function Lobby() {
             </span>
           </label>
         ))}
+        {mode === 'klasik' && <p class="about">{t('klasikAbout', { cash: money(rulesOf(mode).startCash) })}</p>}
       </fieldset>
       <div class="foot">
         {reason && <p>{reason}</p>}
@@ -605,13 +604,16 @@ export function ControlsSheet() {
 const CHAPTERS = ['helpGoal', 'helpTurn', 'helpBuy', 'helpBuild', 'helpTrade', 'helpDebt', 'helpPlaces', 'helpLight'] as const;
 
 export function HelpSheet() {
+  const mode = room.value?.mode ?? 'normal';
+  const { salary, auctionStart, jamTurns } = rulesOf(mode);
+  const numbers = { salary: money(salary), start: money(auctionStart), tries: jamTurns, rounds: Math.max(...Object.values(MODES[mode].rounds)) };
   return (
     <Sheet title={t('help')} name="help">
       <div class="say" tabIndex={0} role="region" aria-label={t('help')}>
-        {CHAPTERS.map((chapter) => (
+        {[...CHAPTERS, ...(room.value?.match || mode === 'klasik' ? [] : (['helpKlasik'] as const))].map((chapter) => (
           <section key={chapter}>
             <h3>{t(chapter)}</h3>
-            <p>{t(`${chapter}Text`, { salary: money(RULES.salary), start: money(RULES.auctionStart) })}</p>
+            <p>{t(inMode(mode, `${chapter}Text`), numbers)}</p>
           </section>
         ))}
       </div>

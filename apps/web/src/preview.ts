@@ -1,6 +1,6 @@
 // What a move would lead to, so that a player sees the consequence before confirming. The engine works it out, with the
 // same rules as on the server. Only for moves in which nothing is left to chance, because the decks are not known here.
-import { isLegal, reduce, REGION_TILES, RULES } from '@juragan/engine';
+import { isLegal, needsToBuild, reduce, REGION_TILES, rulesOf } from '@juragan/engine';
 import type { Action, MatchState, PublicState, Seat, Trade } from '@juragan/engine';
 
 type Certain = { type: 'buy' } | { type: 'build' | 'sell' | 'mortgage' | 'redeem' | 'freeBuild'; tile: number };
@@ -36,13 +36,16 @@ export const mayOffer = (state: PublicState, { from, to, give, get }: Trade): bo
 
 const owned = (state: PublicState, seat: Seat, region: string): number => REGION_TILES[region]!.filter((tile) => state.tiles[tile]!.owner === seat).length;
 
-/** Regions that somebody has in full after a change, and those where two cities now allow building. */
+/** Regions that somebody has in full after a change, and those where they own enough now to build. */
 export function gains(before: PublicState, next: PublicState, seat: Seat): { complete: string[]; buildable: string[] } {
   const found = { complete: [] as string[], buildable: [] as string[] };
   for (const [region, tiles] of Object.entries(REGION_TILES)) {
     const [had, has] = [owned(before, seat, region), owned(next, seat, region)];
-    if (has > had && has === tiles.length) found.complete.push(region);
-    else if (had < RULES.buildNeedsInRegion && has >= RULES.buildNeedsInRegion) found.buildable.push(region);
+    const needs = needsToBuild(next.mode, region);
+    if (has > had && has === tiles.length) {
+      found.complete.push(region);
+      if (rulesOf(next.mode).regionAsOne && tiles.every((tile) => !next.tiles[tile]!.mortgaged)) found.buildable.push(region);
+    } else if (had < needs && has >= needs) found.buildable.push(region);
   }
   return found;
 }

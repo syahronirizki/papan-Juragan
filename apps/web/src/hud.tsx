@@ -1,13 +1,13 @@
 // Everything around the board during a match: who plays, what to do now, and the deed of a tile.
 // What is offered comes from legalActions, so nothing here knows the rules.
-import { buildingSale, CARDS, legalActions, mortgageValue, redeemCost, REGIONS, rentFor, RULES, TILES, waitingFor } from '@juragan/engine';
+import { buildingSale, CARDS, legalActions, mortgageValue, redeemCost, REGIONS, rentFor, RULES, rulesOf, TILES, waitingFor } from '@juragan/engine';
 import type { Goods, Move, Option, PublicState, Seat, Trade } from '@juragan/engine';
 import { EMOTE_GAP, EMOTES, type Emote } from '@juragan/protocol';
 import { Fragment, type ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { PLAYER_COLORS, tileColor } from './colors';
 import { startProperty, type PropertyKind } from './dialogs';
-import { language, money, t, type TextKey } from './i18n';
+import { inMode, language, money, t, type TextKey } from './i18n';
 import { sentence } from './news';
 import { usePanel } from './panels';
 import { Amount, Band, Cash, Countdown, Key, Main, myself, nameOf, Notice, Picture, seatInfo, tileName } from './parts';
@@ -251,7 +251,7 @@ function describe(state: PublicState, me: Seat): Now {
       if (!mine) return { title: t('turn', { name: name(state.turn) }), lines: latest(state) };
       if (step.type === 'airport') return { title: tileName(player!.position), lines: [t('airportText'), t('cashLeft', { cost: money(player!.cash - RULES.flightCost) })] };
       if (step.type === 'freeBuild') return { title: t('freeBuildTitle'), lines: [t('freeBuildText')] };
-      if (step.type === 'roll' && player!.jam > 0) return { title: t('jamTitle'), lines: [t(player!.jam > 1 ? 'jammed2' : 'jammed1', { cost: money(RULES.jamFee) })] };
+      if (step.type === 'roll' && player!.jam > 0) return { title: t('jamTitle'), lines: [t(player!.jam > 1 ? 'jammed2' : 'jammed1', { cost: money(RULES.jamFee), n: player!.jam })] };
       if (step.type === 'roll' && player!.flight) return { title: t('flightTitle'), lines: [t('flightText')] };
       if (step.type === 'roll' && state.doubles > 0) return { title: t('yourTurn'), lines: [...latest(state), t('rollAgain')] };
       // Instead of what happened before: a phone has no room for both, and the list has the rest.
@@ -416,7 +416,7 @@ function Panel({ state, me }: { state: PublicState; me: Seat }) {
           </p>
         )}
         <p>{paused ? t('pausedText', { name: seats.find(({ id }) => id === host)?.name ?? '' }) : lines.join(' ')}</p>
-        {hint && <Hint key={hint.id} id={hint.id} text={hint.text} hidden={paused} />}
+        {hint && <Hint key={hint.id} id={hint.id} text={inMode(state.mode, hint.text)} hidden={paused} />}
       </div>
       {paused
         ? mayResume && <Main timed onPress={() => send({ t: 'resume' })}>{t('resume')}</Main>
@@ -472,7 +472,7 @@ function Deed({ state, me, tile }: { state: PublicState; me: Seat; tile: number 
       <div class="say">
         {info.type === 'tax' && <p>{t('tax', { cost: money(info.amount) })}</p>}
         {info.type === 'card' && <p>{t('cardTile')}</p>}
-        {info.type === 'corner' && <p>{t(PLACES[info.kind]!, { cost: money(info.kind === 'market' ? state.pot : RULES.salary) })}</p>}
+        {info.type === 'corner' && <p>{t(inMode(state.mode, PLACES[info.kind]!), { cost: money(info.kind === 'market' ? state.pot : rulesOf(state.mode).salary) })}</p>}
         {'price' in info && (
           <div class="facts">
             <dl>
@@ -500,7 +500,7 @@ function Deed({ state, me, tile }: { state: PublicState; me: Seat; tile: number 
             </dl>
           </div>
         )}
-        {info.type === 'city' && owner !== null && !mortgaged && now !== info.rent[level] && <p>{t('fullRegion')}</p>}
+        {info.type === 'city' && owner !== null && !mortgaged && now !== info.rent[level] && <p>{t(inMode(state.mode, 'fullRegion'))}</p>}
         {mortgaged && <p>{t('isMortgaged')}</p>}
       </div>
       <div class="tray">
