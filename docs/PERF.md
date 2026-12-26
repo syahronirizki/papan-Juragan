@@ -36,13 +36,15 @@ On the laptop two numbers were too high at first: the first tap (184 and 178 ms,
 
 ## Budgets
 
-The stress scene: 4 players, 26 tiles owned, 40 building levels, night, dice in motion. Measured again on 2026-12-24 by `e2e/scene.spec.ts`, "AC-2.4 AC-9.5 the stress scene fits the budget of level …", on a screen with three device pixels to a point.
+The stress scene: 4 players, 26 tiles owned, 40 building levels, night, dice in motion. Measured again on 2026-12-26, after patch 1.0.6, with the same figures as on 2026-12-24, by `e2e/scene.spec.ts`, "AC-2.4 AC-9.5 the stress scene fits the budget of level …", on a screen with three device pixels to a point.
 
 | Level | Draw calls | Triangles | Pixel ratio | Texture memory |
 |---|---|---|---|---|
 | Tinggi | 72 of 150 | 84,847 of 250,000 | 2 | 23.2 of 96 MB |
 | Sedang | 58 of 120 | 84,833 of 160,000 | 1.5 | 11.2 of 64 MB |
 | Rendah | 33 of 80 | 52,262 of 90,000 | 1 | 7.2 of 32 MB |
+
+The total of the dice and its smoke, since patch 1.0.6, add at most ten draw calls for less than a second. In a match with them in sight it was 66 on a computer at Tinggi, 52 on a phone at Sedang and 26 on a phone lying down at Rendah.
 
 The Plaza may have 60 draw calls. The highest numbers in 24 views all around with four tokens and every shadow drawn, from `e2e/plaza.spec.ts`, "at most 60 draw calls with everybody there and everything in view": 60 draw calls and 46,037 triangles at Tinggi on 2026-12-24.
 
@@ -55,7 +57,7 @@ Compressed sizes on 2026-12-23. The limits are 1.5 MB before the menu works and 
 | Step | What | Size |
 |---|---|---|
 | Before the menu works | Page, script, styles, fonts | about 0.1 MB |
-| Before the board shows | three.js, effects, loaders, 24 models and textures | about 1.8 MB |
+| Before the board shows | three.js, effects, loaders, 26 models and textures, two of them since patch 1.0.6 (0.06 MB) | about 1.9 MB |
 | Before the first roll | The same and the physics engine (1.65 MB, in the background) | 3.56 MB in total |
 | On entering the Plaza | Six models and the physics engine once more, for the page itself | about 1.8 MB, 0.17 MB of it models |
 

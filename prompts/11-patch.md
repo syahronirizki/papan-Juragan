@@ -23,7 +23,7 @@ No criterion of `spec/acceptance.md` may get worse. No new packages without aski
 | 1.0.3 | Everybody can see how they stand: net worth and tiles of every player, who leads, and when the last round begins | live since 2026-12-24 |
 | 1.0.4 | Better on a phone: everything fits when it lies down, a back swipe does not end the match, and amounts go quickly by thumb | live since 2026-12-25 |
 | 1.0.5 | Less waiting: the board can play twice as fast, arrows on the deed lead to the next tile, and a phone draws less while nobody moves | live since 2026-12-25 |
-| 1.0.6 | Classic rules as a fourth mode, owners that can be seen from afar, more details on every screen, a camera that follows everybody, the total of the dice in a puff of smoke, and two new characters | proposed on 2026-12-26 |
+| 1.0.6 | Classic rules as a fourth mode, owners that can be seen from afar, more details on every screen, a camera that follows everybody, the total of the dice in a puff of smoke, and two new characters | built on 2026-12-26, not live yet |
 
 ### 1.0.1
 
@@ -188,6 +188,16 @@ What this changes besides the page:
 - **The PRD**: point 4 of the journey, the rules, and the list of tokens. `spec/board.json` gets the numbers of Klasik. `spec/acceptance.md` stays as it is.
 
 **Done when** each line of the table of Klasik has a test that fails today, 1,000 matches of bots in it end without an illegal move or a stall, and a whole match in it passes in the browser; the numbers of the three old modes are proved unchanged; the four owners can be told apart in a picture without colours; the cards, the panel and the picker with eight characters fit every size, also lying down, in both languages; the camera goes to each player's token, no panel covers it, and the setting is kept; the total equals the dice in every roll of a match; the budgets for drawing hold on every level; `node tools/cheat.ts` finds nothing; and Roni has judged on his iPhone whether the camera moves too much, and has played one match of Klasik.
+
+Built on 2026-12-26. Measured again with the finished rules, 1,000 matches for each line, minutes as medians like above:
+
+| Players | Tuntas: minutes, one left at the end, first building | Klasik: minutes, one left at the end, first building |
+|---|---|---|
+| 2 | 24, 80%, round 2 | 32, 38%, round 12 |
+| 3 | 27, 92%, round 1 | 37, 72%, round 8 |
+| 4 | 30, 93%, round 1 | 42, 81%, round 7 |
+
+What came out differently from this plan is under "Patch 1.0.6" in `docs/STATUS.md`.
 
 ## Later, or not at all
 

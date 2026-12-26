@@ -23,12 +23,12 @@ This file says what to build. `spec/acceptance.md` lists every acceptance criter
 1. Open the link. The menu is usable while the 3D scene loads behind it.
 2. Choose **Buat ruangan** (create room) or enter a five-character code. Pick a nickname and token.
 3. Wait in the lobby or walk around the Plaza. The host picks the mode, adds bots, and starts once at least two seats are filled and everyone is ready.
-4. Play. On your turn the camera comes to your token and one main button tells you what to do next.
+4. Play. The camera goes to the token of whoever's turn it is, a little farther away for the others; a setting turns that off. On your turn one main button tells you what to do next.
 5. The match ends when one player is left or the round cap is reached. The results screen shows ranking, net worth and highlights, with **Main lagi** (rematch in the same room) and **Keluar** (exit).
 
 ## 3. Rules
 
-Numbers come from `spec/board.json`. Money is in juta rupiah, shown as `Rp60 jt`.
+Numbers come from `spec/board.json`. Money is in juta rupiah, shown as `Rp60 jt`. These are the rules of Cepat, Normal and Tuntas. What is different in the fourth mode is under "Klasik" below.
 
 **Setup.** Seat order is random. Each player starts with 1,200 plus 20 per seat position (0, 20, 40, 60), which offsets the first-player advantage. Each player is dealt 2 random cities priced 280 or less.
 
@@ -67,6 +67,23 @@ Numbers come from `spec/board.json`. Money is in juta rupiah, shown as `Rp60 jt`
 
 **End.** Last solvent player wins, or the highest net worth when the round cap is reached. Net worth is cash, plus tile price (half if mortgaged), plus building cost. Ties go to the player with more cash, then to the later seat.
 
+**Klasik.** The fourth mode, since patch 1.0.6, with the classic rules. Everything not named here is as above.
+
+| | Cepat, Normal, Tuntas | Klasik |
+|---|---|---|
+| Land at the start | two cities each | none |
+| Cash at the start | 1,200, and 20 more for each later seat | 1,500 for everybody |
+| Passing Gajian | 150 | 200 |
+| Building | from two cities of a region on | only with the whole region, and nothing of it mortgaged |
+| Rent with the whole region | bare land double, built land a quarter more | bare land double, built land as the deed says |
+| Mortgaging or trading a city | when it has no building itself | only when its whole region has none |
+| Landing on Macet by dice | stuck | only passing by |
+| Tries to roll out of Macet | 2 | 3 |
+| Bandara | book a flight | the flight is cancelled, straight to Macet |
+| Taxes and fees | into the pot of Pasar Malam | to the bank, and Pasar Malam is a rest |
+| Card that sends a player to Bandara | in the deck | left out |
+| End | after 12 to 60 rounds, depending on the mode | the last one left. After 60 rounds the richest wins |
+
 **Clocks.** 45 seconds per decision, then the server takes the safe option: roll, decline, or end turn. A disconnected player has 60 seconds before a bot takes the seat, and gets the seat back on returning.
 
 **Pause.** Alone against bots, opening the menu stops the game. With other people online, opening your menu does not stop the clock, and the menu says so. The host can pause the room for everyone, twice per match, up to 3 minutes each.
@@ -81,7 +98,7 @@ Numbers come from `spec/board.json`. Money is in juta rupiah, shown as `Rp60 jt`
 | Normal | 2 / 3 / 4 | 30 / 24 / 20 | 65 / 78 / 88 | 17 / 21 / 23 | 26 / 49 / 56% | 4p: 28, 26, 24, 23 |
 | Tuntas | 2 / 3 / 4 | 60 | 96 / 123 / 156 | 26 / 33 / 42 | 83 / 97 / 96% | 4p: 26, 26, 26, 22 |
 
-The simulated bots do not trade with each other, so real matches may swing more.
+The simulated bots do not trade with each other, so real matches may swing more. Klasik is not in this table, because the script does not know its rules. It was measured with the bots of the game, see "Match statistics" in `docs/STATUS.md`.
 
 ## 4. Look and feel
 
@@ -102,7 +119,7 @@ Region colours are in `board.json`. Each region also gets its own rim pattern (d
 
 **Type.** Bagel Fat One for the logo, tile names and big numbers, because it resembles hand-painted stall signs. Plus Jakarta Sans for everything else. Both are self-hosted. Money must not shift width while it counts.
 
-**Tokens.** Becak, pinisi, angkot, gerobak bakso, ayam jago, kancil. Each is one GLB with four clips: `idle`, `hop`, `cheer`, `slump`.
+**Tokens.** Becak, pinisi, angkot, gerobak bakso, ayam jago, kancil, and since patch 1.0.6 ondel-ondel and komodo. Each is one GLB with four clips: `idle`, `hop`, `cheer`, `slump`.
 
 **Voice.** Short, plain, a little warm. Buttons say what happens: "Beli Rp140 jt", not "OK". Errors say what to do next.
 
