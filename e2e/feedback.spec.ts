@@ -62,6 +62,28 @@ test('emotes are chosen with the mouse or the keyboard, and appear above the tok
   await expect.poll(() => bubbles(page), { timeout: 5000 }).toBe(0);
 });
 
+test('a digit chooses an emote from the very moment on when the list says that it is ready again', async ({ page }) => {
+  await enter(page, snapshotOf(DAY));
+  await settled(page);
+  await page.locator('[data-key=emote]').click();
+  await list(page).getByRole('button').first().click();
+  await heard(page);
+  await page.locator('[data-key=emote]').click();
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        const list = document.querySelector('.emotes')!;
+        new MutationObserver((_, observer) => {
+          if (list.querySelector('[aria-disabled=true]')) return;
+          observer.disconnect();
+          document.body.dispatchEvent(new KeyboardEvent('keydown', { key: '3', bubbles: true }));
+          resolve();
+        }).observe(list, { subtree: true, attributes: true });
+      }),
+  );
+  expect(await heard(page)).toEqual([{ t: 'emote', emote: 'aduh' }]);
+});
+
 test('players on the same tile do not cover what the other one says', async ({ page }) => {
   const players = DAY.players.map((player) => ({ ...player, position: 9 }));
   await enter(page, snapshotOf({ ...DAY, players }));

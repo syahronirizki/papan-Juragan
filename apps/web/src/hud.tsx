@@ -4,7 +4,7 @@ import { buildingSale, CARDS, legalActions, mortgageValue, netWorth, redeemCost,
 import type { Goods, Move, Option, PublicState, Seat, Trade } from '@juragan/engine';
 import { EMOTE_GAP, EMOTES, type Emote } from '@juragan/protocol';
 import { Fragment, type ComponentChildren } from 'preact';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { PLAYER_COLORS, tileColor } from './colors';
 import { startProperty, type PropertyKind } from './dialogs';
 import { inMode, language, money, t, type TextKey } from './i18n';
@@ -54,7 +54,8 @@ function Emotes() {
     setWait(true);
     list.current?.hidePopover();
   };
-  useEffect(() => {
+  // In the same step as the picture, or a digit would be lost that comes just when the list says it is ready again.
+  useLayoutEffect(() => {
     // While they are open the digits choose, before any other key is looked at.
     const listen = (event: KeyboardEvent) => {
       const emote = EMOTES[Number(event.key) - 1];
