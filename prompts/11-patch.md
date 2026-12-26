@@ -25,6 +25,7 @@ No criterion of `spec/acceptance.md` may get worse. No new packages without aski
 | 1.0.5 | Less waiting: the board can play twice as fast, arrows on the deed lead to the next tile, and a phone draws less while nobody moves | live since 2026-12-25 |
 | 1.0.6 | Classic rules as a fourth mode, owners that can be seen from afar, more details on every screen, a camera that follows everybody, the total of the dice in a puff of smoke, and two new characters | live since 2026-12-26 |
 | 1.0.7 | Trading that shows what a tile is good for, less waiting for the others again, and a way to the results once only bots are left | live since 2026-12-26 |
+| 1.0.8 | A stronger bot for whoever wants one, building several in one go, and a button that does not change under the finger | proposed on 2026-12-26 |
 
 ### 1.0.1
 
@@ -247,6 +248,40 @@ Looked at and left out: showing in advance whether a bot will accept, because th
 **Done when** a test for each side of the dialog finds the price, the dots and the mark on the right tiles, in Klasik and in Normal, and the dialog fits every size, also lying down, in both languages; the figures in the line about bots are checked by a test against the bots themselves; the same 13 rolls take at most 4.5 seconds each, and a test shows that one's own roll still waits for the total; the button is missing while a person is still in the game, the server refuses the message then, and a match that is finished this way has the same result as one played to its end with the same dice; no piece takes more than 10 milliseconds; and `node tools/cheat.ts` finds nothing. Roni judges whether the total can still be read when others roll.
 
 What came out differently from this plan is under "Patch 1.0.7" in `docs/STATUS.md`.
+
+### 1.0.8
+
+Nobody has reported a problem with 1.0.7, so this comes from measuring again, on 2026-12-26. The matches are played by bots.
+
+1. **A stronger bot, for whoever wants one.** The bots of today hold back a lot of money and seldom trade. A trial bot keeps only what the next roll can cost in nine of ten cases, offers trades more often, and mortgages before it sells buildings. With four players, 800 matches for each figure, so give or take 3; an equal share is 25%:
+
+   | | One trial bot against three of today | A player as good as today's bots, with one trial bot at the table | The same player against three trial bots |
+   |---|---|---|---|
+   | Cepat | wins 60% | 12% | 7% |
+   | Normal | wins 65% | 13% | 4% |
+   | Tuntas | wins 69% | 11% | 2% |
+   | Klasik | wins 52% | 19% | 8% |
+
+   - In the lobby the host gets a second button, "Tambah bot jago", beside "Tambah bot". Each bot is chosen by itself, so one can start with a single strong one. The list says "bot jago" behind its name. `docs/screenshots/patch-1.0.8/trial-lobby.jpg` shows today on the left and the trial on the right.
+   - It does not cheat: it sees what every player sees, has the same dice and the same money, and thinks as long as the others. Choosing a move takes it about 10 microseconds, like today's bots.
+   - The bots of today stay exactly as they are, and so does "Tambah bot". Whoever loses the connection is still replaced by one of them.
+   - Matches with three of them are harsher and shorter. In Normal the player in the last column goes bankrupt in 68% of matches instead of 25%, and a match takes 63 turns instead of 74. Offers to trade come one to three times in a match, so nobody is flooded with them.
+   - For two players in Cepat it makes little difference: 57% instead of 50%. The match is over too soon.
+2. **Building several in one go.** In 55 of 100 turns in which bots build, they build at least two, and in every tenth turn five or more. The dialog closes after each one, so four buildings take 12 presses.
+   - The dialog stays open and goes on to the next city of the same region, because levels may differ by only one. It closes by itself when nothing more can be built, and with "Kembali" at any time. The trial needed 7 to 9 presses, because it did not always choose the next city; the goal is 6. `docs/screenshots/patch-1.0.8/trial-build.jpg`: after the first building today, then the trial after the first and after the second.
+   - The price for it: while the dialog is open, one does not see the building rise on a phone, and only dimmed on a computer. It is heard, and the steps in the dialog show it.
+3. **A button that does not change under the finger.** Found while trying out point 2. Whoever sells their last building today finds "Bangun" in the same place a moment later, and it can be pressed. A second tap buys the building back for twice what the sale brought.
+   - When nothing is left of what one was doing, the dialog closes instead of going on to something else. Only while paying a debt it goes on from selling to mortgaging, because there one needs both.
+
+What this changes besides the page: **the server**, which has to know which bots are strong. It goes live before the page, as for 1.0.6 and 1.0.7, and the page of today keeps working with it. The server cannot go back to 1.0.7 while a room with a strong bot is open; `docs/RELEASE.md` gets a line about that. The rules, the numbers and `spec/acceptance.md` stay as they are. The PRD gets a sentence about the two kinds of bot.
+
+Looked at and left out:
+
+- **Ending the turn by itself when nothing is left to do.** In 22 to 33 of 100 turns there is nothing to build or to redeem at the end. But one could still trade, sell or mortgage, and a turn that ends by itself would take that away.
+- **Mortgaging before selling when the time for a debt runs out.** The server sells buildings first, as the PRD says. The other way round, a player wins 28% instead of 24% in Tuntas, and hardly more in the other modes. That is a change of the rules for a small gain, and whoever pays the debt themself can do it already.
+- **Shorter animations.** In two matches played on the real page against three bots, the board took about 90 of 100 seconds, most of it for dice and tokens. 1.0.7 has just made that shorter, and "Cepat" under "Kecepatan animasi" halves it.
+
+**Done when** a test plays strong bots against the others in all four modes and they win clearly more than their share; whole matches of today's bots are the same as before, move by move; 10,000 matches with strong bots end without an illegal move or a stall; the choice in the lobby reaches the match, survives a rematch, only the host can make it, and it fits every size in both languages; four buildings take at most 6 presses by mouse, by finger and by keyboard, and the dialog closes when the money or the cities run out; after the last sale nothing else can be pressed in the same place, except while paying a debt; the page of 1.0.7 plays a match with the new server; and `node tools/cheat.ts` finds nothing. Roni judges whether the strong bot is fun to play against.
 
 ## Later, or not at all
 
