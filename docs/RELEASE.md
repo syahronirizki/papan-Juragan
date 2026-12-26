@@ -104,8 +104,9 @@ npx wrangler pages deployment list --project-name papan-juragan
    npx wrangler rollback VERSION_ID -c apps/server/wrangler.jsonc
    ```
 
-Three limits:
+Four limits:
 
+- A server from before patch 1.0.7 does not know the button "Langsung ke hasil". Whoever presses it then is told that their page is out of date, and has to load it again. The last version before it is `1557e146`.
 - A server from before patch 1.0.6 does not know the mode Klasik or the characters ondel-ondel and komodo. Rooms that use them stop working if you go back that far. The last version before it is `b2af6ec6-c706-41f0-9e18-ad3701356973`.
 
 - Going back changes the code, not the rooms. A match that is running keeps its state and goes on with the older code.

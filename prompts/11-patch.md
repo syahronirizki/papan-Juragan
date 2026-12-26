@@ -24,7 +24,7 @@ No criterion of `spec/acceptance.md` may get worse. No new packages without aski
 | 1.0.4 | Better on a phone: everything fits when it lies down, a back swipe does not end the match, and amounts go quickly by thumb | live since 2026-12-25 |
 | 1.0.5 | Less waiting: the board can play twice as fast, arrows on the deed lead to the next tile, and a phone draws less while nobody moves | live since 2026-12-25 |
 | 1.0.6 | Classic rules as a fourth mode, owners that can be seen from afar, more details on every screen, a camera that follows everybody, the total of the dice in a puff of smoke, and two new characters | live since 2026-12-26 |
-| 1.0.7 | Trading that shows what a tile is good for, less waiting for the others again, and a way to the results once only bots are left | proposed on 2026-12-26 |
+| 1.0.7 | Trading that shows what a tile is good for, less waiting for the others again, and a way to the results once only bots are left | built on 2026-12-26, not released yet |
 
 ### 1.0.1
 
@@ -245,6 +245,8 @@ What this changes besides the page: **the server**, by one message. It goes live
 Looked at and left out: showing in advance whether a bot will accept, because that would take the bargaining out of the game; and bots that think faster, because they are the smaller part of the wait.
 
 **Done when** a test for each side of the dialog finds the price, the dots and the mark on the right tiles, in Klasik and in Normal, and the dialog fits every size, also lying down, in both languages; the figures in the line about bots are checked by a test against the bots themselves; the same 13 rolls take at most 4.5 seconds each, and a test shows that one's own roll still waits for the total; the button is missing while a person is still in the game, the server refuses the message then, and a match that is finished this way has the same result as one played to its end with the same dice; no piece takes more than 10 milliseconds; and `node tools/cheat.ts` finds nothing. Roni judges whether the total can still be read when others roll.
+
+What came out differently from this plan is under "Patch 1.0.7" in `docs/STATUS.md`.
 
 ## Later, or not at all
 

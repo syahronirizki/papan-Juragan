@@ -88,6 +88,8 @@ Numbers come from `spec/board.json`. Money is in juta rupiah, shown as `Rp60 jt`
 
 **Pause.** Alone against bots, opening the menu stops the game. With other people online, opening your menu does not stop the clock, and the menu says so. The host can pause the room for everyone, twice per match, up to 3 minutes each.
 
+**Only bots left.** Once every player still in the game is a bot, the host can skip to the results. The server plays the rest by the same rules and with the same bots, and sends only the end. Somebody who has lost the connection still counts as a person.
+
 ### Balance evidence
 
 `node spec/economy-sim.mjs` plays 6,000 bot games per row. Minutes assume 16 seconds per turn, which is an estimate to check with real players.
@@ -212,7 +214,7 @@ Use exact versions. In the build test, three + postprocessing + preact came to 2
 
 JSON over WSS, validated with zod on both ends, 4 KB maximum per client message, 20 messages per second per socket (Plaza included).
 
-- **Client to server:** `hello`, `setProfile`, `setReady`, `configure`, `addBot`, `removeSeat`, `start`, `action`, `pause`, `resume`, `emote`, `rematch`, `plazaMove`.
+- **Client to server:** `hello`, `setProfile`, `setReady`, `configure`, `addBot`, `removeSeat`, `start`, `action`, `pause`, `resume`, `finish`, `emote`, `rematch`, `plazaMove`.
 - **Server to client:** `welcome` (seat, token, snapshot), `events` (revision, list), `snapshot`, `presence`, `clock` (deadline, server time), `error` (code, message ID), `plazaState`.
 
 `POST /api/rooms` creates a room. `GET /api/rooms/:code/ws` upgrades. Codes use 31 unambiguous characters, five long: 28.6 million combinations.
