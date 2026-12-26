@@ -120,6 +120,43 @@ test('with less motion the number is simply there, without smoke', async ({ page
   expect(await sizes).toEqual([expect.stringMatching(/false$/)]);
 });
 
+test('the token of somebody else sets off while the total is still there; your own waits until it is gone', async ({ page }) => {
+  await enter(page, snapshotOf(start));
+  for (const seat of [(me + 1) % 4, me]) {
+    const from = start.players[seat]!.position;
+    const to = (from + 5) % start.tiles.length;
+    await show(page, snapshotOf({ ...start, turn: seat, revision: ++revision }));
+    await still(page);
+    /** Seconds that the total could be seen, and after how many of them the token moved. */
+    const watched = page.evaluate(async (seat) => {
+      const { group } = window.__juragan.table.world!;
+      const [total, token] = [group.getObjectByName('total')!, group.getObjectByName(`token-${seat}`)!];
+      const [x, z] = [token.position.x, token.position.z];
+      while (!total.visible) await new Promise(requestAnimationFrame);
+      const start = performance.now();
+      const since = () => (performance.now() - start) / 1000;
+      let [moved, gone] = [0, 0];
+      while (!moved || !gone) {
+        await new Promise(requestAnimationFrame);
+        if (!moved && Math.hypot(token.position.x - x, token.position.z - z) > 0.02) moved = since();
+        if (!gone && !total.visible) gone = since();
+      }
+      return { moved, gone };
+    }, seat);
+    const players = start.players.map((player, i) => (i === seat ? { ...player, position: to } : player));
+    const events: GameEvent[] = [{ type: 'diceRolled', seat, dice: [2, 3] }, { type: 'tokenMoved', seat, from, to, steps: 5, by: 'dice' }];
+    await say(page, { t: 'events', events, match: { ...start, turn: seat, players, revision: ++revision }, clock: null, now: 0 });
+    const { moved, gone } = await watched;
+    expect(gone, 'the total stays as long as before').toBeGreaterThan(0.7);
+    if (seat === me) expect(moved).toBeGreaterThan(gone);
+    else {
+      expect(moved).toBeLessThan(gone - 0.1);
+      expect(moved, 'but not at once').toBeGreaterThan(0.3);
+    }
+    await settled(page, revision);
+  }
+});
+
 test('a throw that is cut short leaves nothing behind', async ({ page }) => {
   await enter(page, snapshotOf(start));
   await hurry(page, 0.3);
@@ -144,8 +181,7 @@ for (const [width, height] of [[360, 640], [640, 360], [360, 800], [800, 360], [
         const { stage, table } = window.__juragan;
         const total = table.world!.group.getObjectByName('total') as Sprite;
         const { clientWidth, clientHeight } = stage.renderer.domElement;
-        // The tallest it gets, which is where it stays.
-        let best = { tall: 0, off: [] as string[] };
+        const moments: { tall: number; off: string[] }[] = [];
         // Slowly, so that a busy computer does not miss it.
         Object.defineProperty(table.match!.motion, 'speed', { configurable: true, get: () => (total.visible ? 0.4 : 1), set: () => {} });
         while (!total.visible) await new Promise(requestAnimationFrame);
@@ -154,17 +190,23 @@ for (const [width, height] of [[360, 640], [640, 360], [360, 800], [800, 360], [
           const tall = (total.scale.y * stage.camera.projectionMatrix.elements[5]! * clientHeight) / 2;
           const wide = (tall * total.scale.x) / total.scale.y;
           const [x, y] = [((point.x + 1) / 2) * clientWidth, ((1 - point.y) / 2) * clientHeight + (total.center.y - 0.5) * tall];
-          if (tall > best.tall) {
-            // What is painted of it: two digits, and a word that is as wide.
-            const corners = [-0.27, 0, 0.27].flatMap((across) => [-0.43, 0, 0.43].map((up) => [x + across * wide, y + up * tall]));
-            best = { tall, off: corners.filter(([x, y]) => document.elementFromPoint(x!, y!)?.tagName !== 'CANVAS').map((at) => at.map(Math.round).join()) };
-          }
+          // What is painted of it: two digits, and a word that is as wide.
+          const corners = [-0.27, 0, 0.27].flatMap((across) => [-0.43, 0, 0.43].map((up) => [x + across * wide, y + up * tall]));
+          moments.push({ tall, off: corners.filter(([x, y]) => document.elementFromPoint(x!, y!)?.tagName !== 'CANVAS').map((at) => at.map(Math.round).join()) });
           await new Promise(requestAnimationFrame);
         }
-        return best;
+        // From the jump until it shrinks away, also while the camera leaves with the token.
+        const tall = Math.max(...moments.map(({ tall }) => tall));
+        const whole = moments.filter((moment) => moment.tall > tall * 0.85);
+        return { tall, moments: whole.length, off: [...new Set(whole.flatMap(({ off }) => off))] };
       });
-      await roll(page, [6, 6], seat);
+      const from = start.players[seat]!.position;
+      const to = (from + 12) % start.tiles.length;
+      const players = start.players.map((player, i) => (i === seat ? { ...player, position: to } : player));
+      const events: GameEvent[] = [{ type: 'diceRolled', seat, dice: [6, 6] }, { type: 'tokenMoved', seat, from, to, steps: 12, by: 'dice' }];
+      await say(page, { t: 'events', events, match: { ...start, turn: seat, players, revision: ++revision }, clock: null, now: 0 });
       const found = await watched;
+      expect(found.moments).toBeGreaterThan(3);
       expect(found.tall, `seat ${seat}`).toBeGreaterThan(80);
       expect(found.off, `seat ${seat}`).toEqual([]);
       await settled(page, revision);

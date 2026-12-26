@@ -1,5 +1,5 @@
 // The total of a throw. It jumps out of the dish in a puff of smoke, and is always the same size on the screen.
-import { CanvasTexture, Group, MathUtils, Sprite, SpriteMaterial, SRGBColorSpace, type PerspectiveCamera } from 'three';
+import { CanvasTexture, Group, MathUtils, Sprite, SpriteMaterial, SRGBColorSpace, Vector3, type PerspectiveCamera } from 'three';
 import { LAMP } from '../colors.ts';
 import { DISH } from './layout.ts';
 import { pop, smooth } from './motion.ts';
@@ -26,6 +26,9 @@ export class Total {
   readonly #number = new Sprite(flat(this.#canvas));
   readonly #smoke = new Group();
   readonly #cloud = flat(cloud());
+  /** Where on the screen it jumped out. It stays there when the camera leaves with a token. */
+  readonly #spot = new Vector3();
+  #jumped = false;
 
   constructor(group: Group, calm: () => boolean) {
     this.#group = group;
@@ -34,8 +37,6 @@ export class Total {
     this.#number.renderOrder = 9;
     this.#smoke.name = 'smoke';
     for (let i = 0; i < CLOUDS; i++) this.#smoke.add(Object.assign(new Sprite(this.#cloud), { renderOrder: 8 }));
-    this.#number.position.set(DISH.x, DISH.y, DISH.z); // what the camera looks at during a throw
-    this.#smoke.position.copy(this.#number.position);
     group.add(this.#number, this.#smoke);
     this.hide();
   }
@@ -57,10 +58,15 @@ export class Total {
     line(String(total), 220, 200, 34, LAMP);
     if (word) line(word, 76, 292, 22, '#F3F7F5');
     this.#number.material.map!.needsUpdate = true;
+    this.#jumped = false;
   }
 
   /** `t` runs from 0 to 1. `height` is that of the picture, in the pixels of the page, and `free` the part that no panel covers. */
   show(t: number, camera: PerspectiveCamera, height: number, free: number): void {
+    if (!this.#jumped) this.#spot.set(DISH.x, DISH.y, DISH.z).project(camera); // what the camera looks at during a throw
+    this.#jumped = true;
+    this.#number.position.copy(this.#spot).unproject(camera);
+    this.#smoke.position.copy(this.#number.position);
     const calm = this.#calm();
     const out = calm ? 1 : Math.min(t / JUMP, 1);
     const tall = MathUtils.clamp(free * 0.3, 84, 180);

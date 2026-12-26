@@ -156,7 +156,8 @@ export class MatchView {
       case 'diceRolled':
         this.#look(event.seat, () => rig.go(diceView(this.#sideOf(event.seat), this.#farther(event.seat)), 0.5));
         await this.#throw(event.seat, event.dice, signal, hear);
-        return this.#count(event.dice, signal);
+        // When others roll, their token sets off while the total is still in the air: they roll three times as often as you do.
+        return event.seat === this.#cast.me ? this.#count(event.dice, signal) : Promise.race([this.#count(event.dice, signal), wait(0.3)]);
       case 'tokenMoved':
         this.#active = event.seat;
         this.#look(event.seat, () => rig.follow(this.#focus, spotOf(event.to).turn, this.#farther(event.seat)));
