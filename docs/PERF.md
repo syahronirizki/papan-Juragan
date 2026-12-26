@@ -83,6 +83,8 @@ A line of 10 Mbps with 40 ms of delay, simulated by Chromium, against the live s
 
 4.98 MB includes all sounds, which are not needed for the first roll. That leaves room below the limit of 5 MB before the first roll, but not much for more music.
 
+Measured again on 2026-12-26 with patch 1.0.6 on the live site: the menu after 0.6 s, the board after 3.1 s, 5.09 MB in 65 files, and 0.6 kB on the second visit. Without the sounds, 1.4 MB, that is about 3.7 MB before the first roll.
+
 The ten largest files, as downloaded:
 
 | File | Size |
