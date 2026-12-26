@@ -5,7 +5,7 @@ describe('AC-6.7 stored settings', () => {
   const defaults = parseSettings(null);
 
   it('starts with defaults that need no choice', () => {
-    expect(defaults).toMatchObject({ language: 'id', quality: 'auto', motion: 'auto', pace: 'normal', sensitivity: 1, invert: false, keys: DEFAULT_KEYS, seen: [] });
+    expect(defaults).toMatchObject({ language: 'id', quality: 'auto', motion: 'auto', pace: 'normal', sensitivity: 1, invert: false, follow: true, keys: DEFAULT_KEYS, seen: [] });
   });
 
   it('keeps what is good and repairs only what is not', () => {

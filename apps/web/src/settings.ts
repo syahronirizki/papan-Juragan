@@ -45,6 +45,8 @@ const schema = z.object({
   effects: share(0.8),
   sensitivity: z.number().min(0.25).max(3).catch(1),
   invert: z.boolean().catch(false),
+  /** The camera goes to everybody whose turn it is, not only to the player at this screen. */
+  follow: z.boolean().catch(true),
   /** `auto` follows the device. */
   motion: z.enum(['auto', 'less', 'full']).catch('auto'),
   /** How fast the board plays what happened. */

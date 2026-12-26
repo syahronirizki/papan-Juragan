@@ -51,6 +51,7 @@ let match: MatchView | null = null;
 /** The camera goes to the whole board, or from there to whoever is playing. */
 export function lookAround(): void {
   if (stage?.atTable) match?.lookAtTurn();
+  else if (match) match.lookAtAll();
   else stage?.showTable(0.6);
 }
 

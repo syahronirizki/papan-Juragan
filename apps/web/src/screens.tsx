@@ -499,6 +499,10 @@ export function SettingsSheet() {
             <input type="checkbox" name="invert" checked={settings.value.invert} onChange={(event) => change({ invert: event.currentTarget.checked })} />
             {t('invert')}
           </label>
+          <label class="pick">
+            <input type="checkbox" name="follow" checked={settings.value.follow} onChange={(event) => change({ follow: event.currentTarget.checked })} />
+            {t('follow')}
+          </label>
         </section>
         <section>
           <h3>{t('sound')}</h3>

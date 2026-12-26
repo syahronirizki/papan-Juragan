@@ -225,6 +225,24 @@ export const onScreen = (page: Page, tile: number, height = 0.07): Promise<{ x: 
     [tile, height],
   );
 
+/** The parts of a token that a panel lies over, or that are outside the window. */
+export const covered = (page: Page, seat: number): Promise<string[]> =>
+  page.evaluate((seat) => {
+    const { stage, table } = window.__juragan;
+    const token = table.world!.group.getObjectByName(`token-${seat}`)!;
+    const { clientWidth, clientHeight } = stage.renderer.domElement;
+    const found: string[] = [];
+    for (const up of [0, 0.25, 0.5]) {
+      const point = token.position.clone();
+      point.y += up;
+      point.project(stage.camera);
+      const [x, y] = [((point.x + 1) / 2) * clientWidth, ((1 - point.y) / 2) * clientHeight];
+      const top = document.elementFromPoint(x, y);
+      if (!top?.matches('canvas')) found.push(`${up} at ${Math.round(x)},${Math.round(y)}: ${top?.className ?? 'outside'}`);
+    }
+    return found;
+  }, seat);
+
 /** Where the camera is, rounded so that it can be compared. */
 export const camera = (page: Page): Promise<number[]> => page.evaluate(() => window.__juragan.stage.camera.position.toArray().map((n) => Math.round(n * 100) / 100));
 /** Until the camera stands still: it is not on its way, does not make room for a panel, and stays where it is for a few frames. */

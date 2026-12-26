@@ -101,6 +101,9 @@ export class MatchView {
   #night = false;
   /** The last thing this class told the camera. Any other order since then came from the player. */
   #order = -1;
+  /** The player wants to see the whole board until their own turn. */
+  #held = false;
+  #followsAll = true;
 
   constructor(stage: Stage, world: World, files: ReadonlyMap<string, Asset>) {
     this.#stage = stage;
@@ -136,7 +139,10 @@ export class MatchView {
     switch (event.type) {
       case 'turnStarted': {
         this.#active = event.seat;
-        if (event.seat === this.#cast.me) this.#order = rig.orders; // on your own turn the camera always comes to you
+        if (event.seat === this.#cast.me) {
+          this.#order = rig.orders; // on your own turn the camera always comes to you
+          this.#held = false;
+        }
         this.#comeTo(event.seat);
         const from = this.#time;
         const to = Math.max(from, daytime({ ...this.#state!, round: event.round, turn: event.seat }));
@@ -144,13 +150,13 @@ export class MatchView {
         return to >= NIGHT && !this.#night ? this.#nightfall(signal) : undefined;
       }
       case 'diceRolled':
-        this.#look(event.seat, () => rig.go(diceView(this.#sideOf(event.seat)), 0.5));
+        this.#look(event.seat, () => rig.go(diceView(this.#sideOf(event.seat), this.#farther(event.seat)), 0.5));
         await this.#throw(event.seat, event.dice, signal, hear);
         return wait(0.3);
       case 'tokenMoved':
         this.#active = event.seat;
-        this.#look(event.seat, () => rig.follow(this.#focus, spotOf(event.to).turn));
-        if (event.seat === this.#cast.me) await wait(0.2); // for the camera to be there before the token goes
+        this.#look(event.seat, () => rig.follow(this.#focus, spotOf(event.to).turn, this.#farther(event.seat)));
+        if (this.#follows(event.seat)) await wait(0.2); // for the camera to be there before the token goes
         if (event.by === 'flight') {
           hear();
           return tokens.fly(event.seat, event.to, 2.4, 1.5, signal);
@@ -235,6 +241,7 @@ export class MatchView {
       this.#tokens?.dispose();
       this.#tokens = new Tokens(world, this.#files, this.motion, cast.pieces);
       this.#order = this.#stage.rig.orders;
+      this.#held = false;
       played = false;
       since = 0;
     } else if (!state) {
@@ -276,7 +283,7 @@ export class MatchView {
     }
     for (const die of this.#dice) die.visible = cast.dice !== null;
     this.#active = state && state.step.type !== 'over' ? state.turn : -1;
-    if (!played && this.#active === cast.me && tokens) this.#comeTo(cast.me);
+    if (!played && this.#active >= 0 && tokens) this.#comeTo(this.#active);
     // During a turn the time stands still, so that night always falls at the start of one, where everybody sees it.
     if (!played || state?.step.type === 'over') this.#setTime(state ? Math.max(since, daytime(state)) : 0);
     const night = this.#time >= NIGHT;
@@ -296,13 +303,27 @@ export class MatchView {
   /** The player asks to see whoever is playing. */
   lookAtTurn(): void {
     if (this.#active < 0) return;
+    this.#held = false;
     this.#goTo(this.#active);
     this.#order = this.#stage.rig.orders;
   }
 
+  /** The player asks for the whole board, and keeps it until their own turn. */
+  lookAtAll(): void {
+    this.#held = true;
+    this.#stage.showTable(0.6);
+  }
+
+  /** Whether the camera goes to the others as well. */
+  set followsAll(all: boolean) {
+    if (all === this.#followsAll) return;
+    this.#followsAll = all;
+    if (this.#active >= 0 && this.#tokens) this.#comeTo(this.#active);
+  }
+
   /** Back to where the camera would be by itself. */
   lookBack(): void {
-    if (this.#active === this.#cast.me && this.#active >= 0 && !this.#stage.rig.calm) return this.lookAtTurn();
+    if (this.#follows(this.#active)) return this.lookAtTurn();
     this.#stage.showTable(0.6);
     this.#order = this.#stage.rig.orders;
   }
@@ -563,11 +584,21 @@ export class MatchView {
 
   // ---------------------------------------------------------------- Helpers
 
-  /** Close-ups are for your own turn; when others play the camera shows the whole table. Whoever moved it keeps it. */
+  /** Whether the camera goes to this player by itself. */
+  #follows(seat: number): boolean {
+    return seat >= 0 && !this.#stage.rig.calm && (seat === this.#cast.me || (this.#followsAll && !this.#held));
+  }
+
+  /** The others are seen from a little farther away, with more of the board around them. */
+  #farther(seat: number): number {
+    return seat === this.#cast.me ? 1 : 1.3;
+  }
+
+  /** Closer to whoever plays, or the whole table. Whoever moved the camera keeps it. */
   #look(seat: number, closer: () => void): void {
     const { rig, atTable } = this.#stage;
     if (rig.orders !== this.#order && !atTable) return;
-    if (seat === this.#cast.me && !rig.calm) closer();
+    if (this.#follows(seat)) closer();
     else if (!atTable) this.#stage.showTable(0.8);
     this.#order = rig.orders;
   }
@@ -578,7 +609,7 @@ export class MatchView {
 
   #goTo(seat: number): void {
     const { x, z } = this.#beside(this.#tokens!.at(seat));
-    this.#stage.rig.go({ x, y: 0.1, z, distance: 6.5, polar: 0.75, azimuth: this.#sideOf(seat) }, 0.8);
+    this.#stage.rig.go({ x, y: 0.1, z, distance: 6.5 * this.#farther(seat), polar: 0.75, azimuth: this.#sideOf(seat) }, 0.8);
   }
 
   /** The side from which the tile under a token is read. */

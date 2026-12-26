@@ -119,6 +119,7 @@ export function attach(to: Table | null): void {
   next.onPick = (tile) => (selected.value = shown.value && tile !== selected.value ? tile : null);
   next.hear = hear;
   hasten();
+  followAll();
   next.onNight = (dark) => (night.value = dark);
   next.highlight(focused.value);
   batch(() => {
@@ -133,6 +134,12 @@ function hasten(): void {
   if (view) view.motion.speed = Math.max(chosen, queue.behind > 6 ? 2 : queue.behind > 3 ? 1.4 : 1);
 }
 effect(hasten);
+
+function followAll(): void {
+  const all = settings.value.follow;
+  if (view) view.followsAll = all;
+}
+effect(followAll);
 
 effect(() => {
   const tile = focused.value;

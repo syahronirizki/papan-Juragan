@@ -54,7 +54,7 @@ export function tileView(index: number): View {
 }
 
 /** The dice, from the side the camera is on anyway. */
-export const diceView = (azimuth: number): View => ({ x: DISH.x, y: DISH.y, z: DISH.z, distance: 4.4, polar: 0.62, azimuth });
+export const diceView = (azimuth: number, farther = 1): View => ({ x: DISH.x, y: DISH.y, z: DISH.z, distance: 4.4 * farther, polar: 0.62, azimuth });
 
 const ease = (t: number): number => t * t * t * (t * (t * 6 - 15) + 10);
 const PARTS = ['x', 'y', 'z', 'distance', 'polar', 'azimuth'] as const;
@@ -116,11 +116,11 @@ export class CameraRig {
   }
 
   /** Stays with something that moves, and swings to the side it is going to. The point is read again every frame. */
-  follow(point: Point, azimuth: number): void {
+  follow(point: Point, azimuth: number, farther = 1): void {
     this.#orders++;
     if (this.#calm()) return;
     if (!this.#followed) for (const part of PARTS) this.#speed[part] = 0;
-    this.#aim({ x: point.x, y: point.y, z: point.z, distance: 7, polar: 0.75, azimuth }, 0.0001);
+    this.#aim({ x: point.x, y: point.y, z: point.z, distance: 7 * farther, polar: 0.75, azimuth }, 0.0001);
     this.#time = this.#duration; // no flight: catch up at the following speed
     this.#followed = point;
   }

@@ -5,7 +5,7 @@ import type { Page } from '@playwright/test';
 import { after } from '../apps/web/src/preview';
 import { ending, enter, heard, meIn, moment, say, SEATS, serve, show, snapshotOf } from './fake';
 import { expect, test } from './fixtures';
-import { board, camera, create, expected, hurry, join, offered, onScreen, open, pair, ready, settled, still } from './play';
+import { board, camera, covered, create, expected, hurry, join, offered, onScreen, open, pair, ready, settled, still } from './play';
 
 test.use({ viewport: { width: 1000, height: 560 } });
 
@@ -343,31 +343,15 @@ for (const [width, height] of [[360, 640], [640, 360], [360, 800], [800, 360], [
     const page = await newPlayer({ viewport: { width, height }, hasTouch: width < 1100, isMobile: width < 1100 });
     await enter(page, snapshotOf(BUY));
     const me = meIn(BUY);
-    const covered = () =>
-      page.evaluate((seat) => {
-        const { stage, table } = window.__juragan;
-        const token = table.world!.group.getObjectByName(`token-${seat}`)!;
-        const { clientWidth, clientHeight } = stage.renderer.domElement;
-        const found: string[] = [];
-        for (const up of [0, 0.25, 0.5]) {
-          const point = token.position.clone();
-          point.y += up;
-          point.project(stage.camera);
-          const [x, y] = [((point.x + 1) / 2) * clientWidth, ((1 - point.y) / 2) * clientHeight];
-          const top = document.elementFromPoint(x, y);
-          if (!top?.matches('canvas')) found.push(`${up} at ${Math.round(x)},${Math.round(y)}: ${top?.className ?? 'outside'}`);
-        }
-        return found;
-      }, me);
     await expect(page.getByTestId('hint')).toBeVisible(); // takes room as well
     await still(page);
-    await expect.poll(covered, 'beside a hint').toEqual([]);
+    await expect.poll(() => covered(page, me), 'beside a hint').toEqual([]);
     for (const [i, tile] of [0, 3, 6, 9, 12, 15, 18, 21, 24, 27, 30, 33, 35].entries()) {
       const match: PublicState = { ...BUY, revision: BUY.revision + 1 + i, step: { type: 'end' }, players: BUY.players.map((player, seat) => (seat === me ? { ...player, position: tile } : player)) };
       await show(page, snapshotOf(match));
       await settled(page, match.revision);
       await still(page);
-      expect(await covered(), `on tile ${tile}`).toEqual([]);
+      expect(await covered(page, me), `on tile ${tile}`).toEqual([]);
     }
   });
 
@@ -416,6 +400,7 @@ test('AC-9.7 turning the phone in the middle of a match keeps everything', async
   const auction = publicView(moment((state, me) => state.step.type === 'auction' && can(state, me, 'bid') && state.players[me]!.cash > 500));
   await enter(page, snapshotOf(auction));
   await page.locator('#bid').fill('333');
+  await page.locator('[data-key=map]').tap(); // the whole board, instead of whoever plays
   const inside = async (width: number, height: number) => {
     await page.setViewportSize({ width, height });
     await still(page);

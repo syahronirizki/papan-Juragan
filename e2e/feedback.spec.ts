@@ -201,11 +201,10 @@ test('AC-5.1 AC-5.2 on your turn the camera is on the side of your token, so tha
   expect(await lean(21)).toBeLessThan(15);
   expect((await page.evaluate(() => (window as unknown as { turned: number }).turned)) / (Math.PI / 2)).toBeCloseTo(1, 1);
 
-  // Whoever watches the others sees the table as always.
+  // On the turn of somebody else it is on the side of theirs.
   const next = { ...match, revision: ++revision, turn: (me + 1) % DAY.players.length, step: { type: 'roll' as const } };
   await say(page, { t: 'events', events: [{ type: 'turnStarted', seat: next.turn, round: DAY.round }], match: next, clock: null, now: 0 });
   await settled(page, next.revision);
   await still(page);
-  expect(await lean(4)).toBeLessThan(15);
-  expect(await page.evaluate(() => window.__juragan.stage.atTable)).toBe(true);
+  expect(await lean(next.players[next.turn]!.position)).toBeLessThan(15);
 });
