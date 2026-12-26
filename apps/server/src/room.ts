@@ -12,6 +12,8 @@ const GRACE = 60 * SECOND;
 const PAUSES = 2;
 const IDLE = 120 * MINUTE;
 const IDLE_UNUSED = 10 * MINUTE;
+/** Moves worked out at once on the way to the results. All of them could take longer than the free plan allows for one alarm. */
+const PIECE = 40;
 const BOT_NAMES = ['Bu Sri', 'Pak Joko', 'Mas Bayu', 'Mbak Rini', 'Kang Asep', 'Uda Rizal'];
 
 export interface Seat extends SeatInfo {
@@ -45,6 +47,8 @@ export interface Room {
   /** What the turn clock had left when the match was paused. */
   clockLeft: number;
   pausesLeft: number;
+  /** Only bots are left, and the host wants to see the results. */
+  finishing: boolean;
   /** When the only alarm of this object fires. */
   alarmAt: number | null;
 }
@@ -72,6 +76,7 @@ export function newRoom(now: number): Room {
     timers: [{ kind: 'idle', at: now + IDLE_UNUSED }],
     clockLeft: 0,
     pausesLeft: PAUSES,
+    finishing: false,
     alarmAt: null,
   };
 }
@@ -151,7 +156,7 @@ function arrange({ room, now }: Work): void {
   if (phase === 'playing' && watched) {
     if (!has('clock')) set(room, { kind: 'clock', at: now + CLOCK[clockKind(match!.step)] });
     if (!has('bot') && waitingFor(match!).some((index) => isPlayedByBot(seatOf(room, index)))) {
-      set(room, { kind: 'bot', at: now + 800 + randomBelow(801) });
+      set(room, { kind: 'bot', at: room.finishing ? now : now + 800 + randomBelow(801) });
     }
   } else {
     drop(room, 'clock', 'bot');
@@ -174,7 +179,7 @@ export function finish(w: Work): void {
   arrange(w);
   const clock = clockOf(w.room);
   const known = w.out.some(({ to, make }) => to === null && make().t === 'snapshot');
-  if (clock?.at !== before && !known) tell(w, null, () => ({ t: 'clock', clock, now: w.now }));
+  if (clock?.at !== before && !known && !w.room.finishing) tell(w, null, () => ({ t: 'clock', clock, now: w.now }));
 }
 
 /** Handles every deadline that has passed. */
@@ -212,14 +217,18 @@ function fire(w: Work, { kind, seat: id }: Timer): void {
       }
       return;
     }
-    case 'bot': {
-      const bots = waitingFor(room.match!).filter((index) => isPlayedByBot(seatOf(room, index)));
-      const index = bots[randomBelow(Math.max(bots.length, 1))];
-      if (index === undefined) return;
-      const move = chooseMove(publicView(room.match!), index, seatOf(room, index).style, randomBelow);
-      if (!act(w, index, move)) act(w, index, defaultMove(room.match!, index)!);
-    }
+    case 'bot':
+      for (let i = 0; i < (room.finishing ? PIECE : 1) && room.phase === 'playing'; i++) playBot(w);
   }
+}
+
+function playBot(w: Work): void {
+  const { room } = w;
+  const bots = waitingFor(room.match!).filter((index) => isPlayedByBot(seatOf(room, index)));
+  const index = bots[randomBelow(Math.max(bots.length, 1))];
+  if (index === undefined) return;
+  const move = chooseMove(publicView(room.match!), index, seatOf(room, index).style, randomBelow);
+  if (!act(w, index, move)) act(w, index, defaultMove(room.match!, index)!);
 }
 
 // ---------------------------------------------------------------- The match
@@ -250,7 +259,7 @@ function act(w: Work, seat: number, move: Move): boolean {
   }
 
   const clock = clockOf(room);
-  tell(w, null, () => ({ t: 'events', events: result.events, match: publicView(match), clock, now }));
+  if (!room.finishing) tell(w, null, () => ({ t: 'events', events: result.events, match: publicView(match), clock, now }));
   if (match.step.type === 'over') tellSnapshot(w);
   return true;
 }
@@ -385,6 +394,7 @@ export function handle(w: Work, seat: Seat, message: Exclude<ClientMessage, { t:
       room.match = createMatch({ mode: room.mode, players: room.seats.map(({ id }) => id) }, randomBelow);
       room.tally = newTally();
       room.pausesLeft = PAUSES;
+      room.finishing = false;
       return tellSnapshot(w);
     }
     case 'pause': {
@@ -406,6 +416,16 @@ export function handle(w: Work, seat: Seat, message: Exclude<ClientMessage, { t:
       for (const other of room.seats) Object.assign(other, { ready: other.bot || other === seat, standIn: false, lastAction: null });
       chooseHost(room);
       return tellSnapshot(w);
+
+    case 'finish': {
+      // Somebody who has only lost the connection may come back, so they still count as a person.
+      const onlyBots = room.phase === 'playing' && room.match!.players.every(({ out }, index) => out !== null || seatOf(room, index).bot);
+      if (!isHost || !onlyBots) return refuse();
+      room.finishing = true;
+      drop(room, 'bot');
+      w.changed = true;
+      return;
+    }
 
     case 'hello':
       return refuse();

@@ -87,7 +87,8 @@ const clientMessageSchema = z.discriminatedUnion('t', [
   z.strictObject({ t: z.literal('addBot') }),
   /** Your own seat to leave, or as host someone else's in the lobby. */
   z.strictObject({ t: z.literal('removeSeat'), seat: seatIdSchema }),
-  z.strictObject({ t: z.literal(['start', 'pause', 'resume', 'rematch']) }),
+  /** `finish`: once only bots are left, the host skips to the results. */
+  z.strictObject({ t: z.literal(['start', 'pause', 'resume', 'rematch', 'finish']) }),
   z.strictObject({
     t: z.literal('action'),
     /** Chosen by the client. Sending the same one again is harmless. */

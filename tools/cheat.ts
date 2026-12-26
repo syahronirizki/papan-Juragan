@@ -200,6 +200,7 @@ for (const [cheat, honest] of [[ani, budi], [budi, ani]] as const) {
   await attempt(`${who}: a walk on the Plaza with coins`, cheat, honest, { t: 'plazaMove', at: { x: 0, y: 0, z: 0, turn: 0 }, crates: [] }, { t: 'plazaMove', at: { x: 0, y: 0, z: 0, turn: 0 }, crates: [], coins: 99 });
   await attempt(`${who}: throwing the other one out`, cheat, honest, { t: 'removeSeat', seat: honest.seat });
   await attempt(`${who}: starting again`, cheat, honest, { t: 'start' }, { t: 'rematch' }, { t: 'configure', mode: 'cepat' });
+  await attempt(`${who}: straight to the results`, cheat, honest, { t: 'finish' }, { t: 'finish', seat: honest.seat });
 }
 
 // A stranger with a made-up token, and one who has only seen the seat.

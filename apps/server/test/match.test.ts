@@ -1,5 +1,5 @@
 import { evictDurableObject, runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test';
-import { chooseMove, count, highlightsOf, newTally, waitingFor } from '@juragan/engine';
+import { chooseMove, count, highlightsOf, newTally, publicView, reduce, waitingFor } from '@juragan/engine';
 import { CLOSE, randomBelow } from '@juragan/protocol';
 import { describe, expect, it, vi } from 'vitest';
 import { connect, edit, expire, join, newRoom, read, startMatch } from './client.ts';
@@ -238,6 +238,137 @@ it('a bankrupt player stays and watches', async () => {
   expect((await turn.next('error')).code).toMatch(/illegalMove|stale/);
 });
 
+describe('once only bots are left', () => {
+  /** Makes this player bankrupt, the way it happens in a match. */
+  async function ruin(room: Stub, player: Player, heir: number): Promise<void> {
+    await edit(room, ({ match }) => {
+      match!.turn = player.index;
+      match!.players[player.index]!.cash = 0;
+      match!.tiles.forEach((tile) => tile.owner === player.index && (tile.owner = heir));
+      match!.debts = [{ seat: player.index, to: null, amount: 100, reason: 'tax' }];
+      match!.step = { type: 'debt' };
+    });
+    await player.act({ type: 'settleDebt' });
+    expect(player.view.match!.players[player.index]!.out).not.toBeNull();
+  }
+  /** One person who has lost everything, and three bots that go on. */
+  async function watching() {
+    const room = await newRoom();
+    const ani = await join(room, 'Ani');
+    for (let i = 0; i < 3; i++) ani.send({ t: 'addBot' });
+    await ani.until('four seats', () => ani.view.seats.length === 4);
+    ani.send({ t: 'start' });
+    await ani.until('playing', () => ani.view.phase === 'playing');
+    await ruin(room, ani, (ani.index + 1) % 4);
+    return { room, ani };
+  }
+  const refused = async (player: Player, why: string) => {
+    await player.pace();
+    player.send({ t: 'finish' });
+    expect((await player.next('error')).code, why).toBe('notAllowed');
+  };
+
+  it('the host goes straight to the results, and hears nothing but the end', async () => {
+    const { ani } = await watching();
+    const from = ani.log.length;
+    const { revision } = ani.view.match!;
+    ani.send({ t: 'finish' });
+    await ani.until('results', () => ani.view.phase === 'results');
+    expect(ani.view.match!.revision).toBeGreaterThan(revision + 10);
+    expect(ani.view.match!.step.type).toBe('over');
+    expect(ani.view.highlights!.busiest).not.toBeNull();
+    // A bot may have moved between the bankruptcy and the button, but nothing is told of what comes after.
+    const told = ani.log.slice(from).filter(({ t }) => t !== 'clock');
+    expect(told.filter(({ t }) => t === 'events').length).toBeLessThan(2);
+    expect(told.at(-1)!.t).toBe('snapshot');
+    await refused(ani, 'it is over');
+    ani.send({ t: 'rematch' });
+    await ani.until('lobby', () => ani.view.phase === 'lobby');
+    ani.send({ t: 'start' });
+    await ani.until('another match', () => ani.view.phase === 'playing');
+    await refused(ani, 'a new match has begun');
+  });
+
+  it('it ends as if it had been played, with the same dice', async () => {
+    const { room, ani } = await watching();
+    ani.socket.close(1000);
+    await vi.waitFor(async () => expect((await read(room)).timers.map(({ kind }) => kind)).toEqual(['idle']));
+    const { match, seats, tally } = await read(room);
+
+    /** The same random numbers again from the start. */
+    const repeat = () => {
+      let a = 7;
+      vi.spyOn(crypto, 'getRandomValues').mockImplementation((array) => {
+        (array as unknown as Uint32Array)[0] = a = (Math.imul(a, 1664525) + 1013904223) >>> 0;
+        return array;
+      });
+    };
+    repeat();
+    let [state, counted] = [match!, tally];
+    while (state.step.type !== 'over') {
+      const bots = waitingFor(state);
+      const seat = bots[randomBelow(bots.length)]!;
+      const { style } = seats.find(({ id }) => id === state.players[seat]!.id)!;
+      const result = reduce(state, { ...chooseMove(publicView(state), seat, style, randomBelow), seat }, randomBelow);
+      if (!result.ok) throw new Error('a bot tried something illegal');
+      counted = count(counted, result.events, state);
+      state = result.state;
+    }
+    vi.restoreAllMocks();
+
+    const back = await join(room, 'Ani', ani.token);
+    await edit(room, (stored) => Object.assign(stored, { match, tally })); // whatever a bot did since then
+    repeat();
+    back.send({ t: 'finish' });
+    await back.until('results', () => back.view.phase === 'results');
+    vi.restoreAllMocks();
+    expect(back.view.match).toEqual(publicView(state));
+    expect(back.view.highlights).toEqual(highlightsOf(counted));
+  });
+
+  it('works it out in pieces, and goes on with them when the connection was lost', async () => {
+    const { room, ani } = await watching();
+    ani.socket.close(1000);
+    await vi.waitFor(async () => expect((await read(room)).timers.map(({ kind }) => kind)).toEqual(['idle']));
+    await edit(room, (state) => void (state.finishing = true)); // the button was pressed just before
+    const sizes: number[] = [];
+    let last = (await read(room)).match!.revision;
+    await runInDurableObject(room, (_, { storage }) => {
+      const exec = storage.sql.exec.bind(storage.sql);
+      vi.spyOn(storage.sql, 'exec').mockImplementation((...args) => {
+        if (args[0].startsWith('INSERT')) {
+          const { revision } = (JSON.parse(args[1] as string) as { match: { revision: number } }).match;
+          sizes.push(revision - last);
+          last = revision;
+        }
+        return exec(...args);
+      });
+    });
+    const back = await join(room, 'Ani', ani.token);
+    await back.until('results', () => back.view.phase === 'results');
+    expect(Math.max(...sizes)).toBeLessThanOrEqual(40);
+    expect(sizes.reduce((sum, size) => sum + size, 0)).toBeGreaterThan(10);
+  });
+
+  it('nobody can while a person is still in the game, also one who has lost the connection', async () => {
+    const { room, ani, budi } = await startMatch(2);
+    await refused(ani, 'both are in the game');
+    await ruin(room, ani, budi.index);
+    expect(ani.view.host).toBe(ani.seat);
+    await refused(ani, 'Budi is in the game');
+    await refused(budi, 'Budi is not the host');
+    budi.socket.close(1000);
+    await edit(room, ({ seats }) => void (seats.find(({ id }) => id === budi.seat)!.standIn = true));
+    await refused(ani, 'Budi may come back');
+    const back = await join(room, 'Budi', budi.token);
+    await ruin(room, back, [0, 1, 2, 3].find((index) => index !== ani.index && index !== back.index)!);
+    await refused(back, 'only the host decides');
+    ani.send({ t: 'finish' });
+    for (const player of [ani, back]) await player.until('results', () => player.view.phase === 'results');
+    expect(back.view.match).toEqual(ani.view.match);
+  });
+});
+
 it('plays Klasik when the host chooses it: no land, and 1,500 for everybody', async () => {
   const room = await newRoom();
   const [ani, budi] = [await join(room, 'Ani'), await join(room, 'Budi')];
@@ -263,16 +394,16 @@ it('AC-3.9 refuses every step that does not fit the phase', async () => {
   const roll = { t: 'action', id: 'r', revision: 0, move: { type: 'roll' } } as const;
   const lobbyOnly = [{ t: 'configure', mode: 'cepat' }, { t: 'addBot' }, { t: 'setReady', ready: true }, { t: 'start' }] as const;
 
-  await refused({ t: 'pause' }, { t: 'resume' }, { t: 'rematch' }, roll, { t: 'start' }); // Budi is not ready
+  await refused({ t: 'pause' }, { t: 'resume' }, { t: 'rematch' }, { t: 'finish' }, roll, { t: 'start' }); // Budi is not ready
   budi.send({ t: 'setReady', ready: true });
   ani.send({ t: 'configure', mode: 'cepat' });
   await ani.until('ready', () => ani.view.mode === 'cepat' && ani.view.seats[1]!.ready);
   ani.send({ t: 'start' });
   await ani.until('playing', () => ani.view.phase === 'playing');
-  await refused(...lobbyOnly, { t: 'resume' }, { t: 'rematch' }, { t: 'setProfile', name: 'Cici', piece: 'ayam' });
+  await refused(...lobbyOnly, { t: 'resume' }, { t: 'rematch' }, { t: 'finish' }, { t: 'setProfile', name: 'Cici', piece: 'ayam' });
   ani.send({ t: 'pause' });
   await ani.until('paused', () => ani.view.phase === 'paused');
-  await refused(...lobbyOnly, { t: 'pause' }, { t: 'rematch' }, roll);
+  await refused(...lobbyOnly, { t: 'pause' }, { t: 'rematch' }, { t: 'finish' }, roll);
   await edit(room, (state) => void (state.phase = 'results'));
-  await refused(...lobbyOnly, { t: 'pause' }, { t: 'resume' }, roll);
+  await refused(...lobbyOnly, { t: 'pause' }, { t: 'resume' }, { t: 'finish' }, roll);
 }, 20_000);
