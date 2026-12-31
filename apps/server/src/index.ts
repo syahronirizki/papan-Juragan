@@ -240,6 +240,7 @@ export class GameRoom extends DurableObject<Env> {
     if (!row) return null;
     const room = JSON.parse(row.data) as Room;
     room.tally ??= newTally(); // stored before there were highlights
+    room.payments ??= []; // stored before 1.0.9
     this.inLobby = room.phase === 'lobby';
     return room;
   }

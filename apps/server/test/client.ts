@@ -94,7 +94,7 @@ export class Player {
 
   async act(move: Move, revision = this.view.match!.revision): Promise<void> {
     await this.pace();
-    this.send({ t: 'action', id: `a${this.actions++}`, revision, move });
+    this.send({ t: 'action', id: `${revision}-${this.actions++}`, revision, move });
     await this.until(`${move.type} accepted`, () => this.view.match!.revision > revision);
   }
 }

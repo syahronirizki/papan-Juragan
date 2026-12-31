@@ -399,7 +399,7 @@ it('plays Klasik when the host chooses it: no land, and 1,500 for everybody', as
   await ani.until('ready', () => ani.view.mode === 'klasik' && ani.view.seats[1]!.ready);
   ani.send({ t: 'start' });
   await budi.until('playing', () => budi.view.phase === 'playing');
-  expect(budi.view.match).toMatchObject({ mode: 'klasik', cap: 60, players: [{ cash: 1500 }, { cash: 1500 }] });
+  expect(budi.view.match).toMatchObject({ mode: 'klasik', cap: null, players: [{ cash: 1500 }, { cash: 1500 }] });
   expect(budi.view.match!.tiles.every(({ owner }) => owner === null)).toBe(true);
 });
 

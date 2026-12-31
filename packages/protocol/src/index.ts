@@ -69,6 +69,8 @@ const snapshotSchema = z.object({
   ...presence,
   /** `players[].id` is the ID of a seat above. */
   match: matchSchema.nullable(),
+  /** Everything that was paid in this match so far. What comes later is among the events. A server from before 1.0.9 does not say. */
+  payments: z.array(eventSchema).default([]),
   /** Only when the match is over. */
   highlights: highlightsSchema.nullable(),
   pausesLeft: z.int(),

@@ -32,7 +32,8 @@ export const moveSchema = z.discriminatedUnion('type', [
 
 const goods = z.object({ cash: whole, tiles: z.array(tile), passes: whole }) satisfies z.ZodType<Goods>;
 const trade = z.object({ from: seat, to: seat, give: goods, get: goods }) satisfies z.ZodType<Trade>;
-const reason = z.enum(['rent', 'tax', 'card', 'jam', 'flight']);
+const reason = z.enum(['rent', 'tax', 'card', 'jam', 'flight', 'interest']);
+const dice = z.tuple([z.int().min(1).max(6), z.int().min(1).max(6)]);
 const debt = { seat, to: seat.nullable(), amount: whole, reason };
 const ending = {
   reason: z.enum(['lastStanding', 'roundCap']),
@@ -44,7 +45,8 @@ export const modeSchema = z.enum(['cepat', 'normal', 'tuntas', 'klasik']);
 export const matchSchema = z.object({
   mode: modeSchema,
   round: whole,
-  cap: whole,
+  /** null in a mode without a last round. A page from before 1.0.9 does not know that, and asks to be loaded again. */
+  cap: whole.nullable(),
   turn: seat,
   revision: whole,
   pot: whole,
@@ -75,7 +77,9 @@ export const matchSchema = z.object({
       out: whole.nullable(),
     }),
   ),
-  tiles: z.array(z.object({ owner: seat.nullable(), level: whole, mortgaged: z.boolean() })),
+  tiles: z.array(z.object({ owner: seat.nullable(), level: whole, mortgaged: z.boolean(), feePaid: z.literal(true).optional() })),
+  sale: z.array(tile).optional(),
+  opening: z.array(z.array(z.object({ seat, dice }))).optional(),
 }) satisfies z.ZodType<PublicState>;
 
 export const highlightsSchema = z.object({
@@ -86,7 +90,7 @@ export const highlightsSchema = z.object({
 
 export const eventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('turnStarted'), seat, round: whole }),
-  z.object({ type: z.literal('diceRolled'), seat, dice: z.tuple([z.int().min(1).max(6), z.int().min(1).max(6)]) }),
+  z.object({ type: z.literal('diceRolled'), seat, dice }),
   z.object({
     type: z.literal('tokenMoved'),
     seat,
