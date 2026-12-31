@@ -195,7 +195,7 @@ npm workspaces, TypeScript strict, ES modules.
 | Node | 22.19 or newer | Required by wrangler |
 | three, @types/three | **0.187.0** | 0.188.0 exists, but postprocessing 6.39.6 requires three below 0.188 |
 | postprocessing | 6.39.6 | Merges effects into one pass |
-| @dimforge/rapier3d-compat | 0.21.0 | 1.67 MB gzipped, so load it lazily and never in the first bundle |
+| @dimforge/rapier3d-compat | 0.21.0 | 1.67 MB gzipped, so only the Plaza loads it, when somebody goes there. The throws of the dice are recorded with it beforehand |
 | vite | 8.4.5 | Reads from `tsconfig.json` that JSX is Preact's. `@preact/preset-vite` is not needed, and brought packages with known weaknesses |
 | preact / @preact/signals | 11.3.0 / 2.12.0 | |
 | zod | 4.6.7 | |
@@ -236,7 +236,7 @@ JSON over WSS, validated with zod on both ends, 4 KB maximum per client message,
 
 - **State flow:** socket, then store, then event queue, then scene. The queue plays one event at a time. If the tab was hidden, or more than 12 events are waiting, skip the animation and snap to the latest snapshot.
 - **Loop:** one `requestAnimationFrame`. Delta time is clamped to 0.1 s. Physics uses a fixed 1/60 s step with an accumulator and interpolation.
-- **Dice:** the server decides the numbers. The client simulates the throw off-screen in Rapier, sees which face lands up, rotates the die mesh inside its body by a constant so the server's number is on top, then plays the recorded motion. In a test of 1,000 throws every die showed the right number, at about 2 ms per throw and 76 frames on average. 51 of 2,000 dice came to rest leaning, so discard a throw and retry with a new seed if any die's top face is more than about 8° off vertical.
+- **Dice:** the server decides the numbers. The client plays one of 100 throws that `tools/assets/build.ts` recorded in Rapier, as it was or in the mirror, which makes 200. It knows which face landed up and rotates the die mesh inside its body by a constant so the server's number is on top. None comes back before all others were seen. The recording is 82 kB and arrives after the board; until then, or if it never comes, the dice follow a script. In a test of 1,000 throws every die showed the right number. 51 of 2,000 dice came to rest leaning, so the tool discards a throw and tries again if any die's top face is more than about 8° off vertical. (Changed in patch 1.0.11, approved by Roni. Before that every browser simulated its own throws, and downloaded the whole engine for it.)
 - **Quality levels:** Tinggi, Sedang, Rendah. Chosen by a two-second benchmark, adjusted at runtime, and overridable in Settings.
 
 | Budget during play | Tinggi | Sedang | Rendah |
@@ -274,7 +274,7 @@ Accounts, rankings, matchmaking with strangers, text or voice chat, payments, na
 
 | Risk | Plan |
 |---|---|
-| Rapier is large for a phone | Load after the menu works. If it fails or takes over 8 s, use a scripted dice tumble. |
+| Rapier is large for a phone | Only the Plaza loads it. The dice play recorded throws, and a scripted tumble if the recording does not arrive. |
 | A player leaves mid-match | 60-second grace, then a bot, seat returned on reconnect. |
 | Free-plan limits hit | Hibernation, few writes, and a clear "server penuh, coba lagi besok" message. |
 | iOS Safari loses the WebGL context in the background | Rebuild the scene from the store. The match itself lives on the server. |
