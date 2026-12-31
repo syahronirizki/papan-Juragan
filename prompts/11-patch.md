@@ -28,6 +28,7 @@ No criterion of `spec/acceptance.md` may get worse. No new packages without aski
 | 1.0.8 | A stronger bot for whoever wants one, building several in one go, and a button that does not change under the finger | live since 2026-12-26 |
 | 1.0.9 | The full classic rules in Klasik: houses and hotels that can run out, auctions after a bankruptcy, no limit of rounds, dice for who starts, a list of payments, and reasons when something is not possible | live since 2026-12-31 |
 | 1.0.10 | The classic board with 40 tiles for Klasik, with two utilities and the choice at the income tax | live since 2026-12-31 |
+| 1.0.11 | The game loads on a poor line: nothing is asked for only once, and a first visit downloads about 3 MB instead of 5 | planned, waits for approval |
 
 ### 1.0.1
 
@@ -389,6 +390,55 @@ Looked at and left out:
 
 What came out is under "Patch 1.0.10" in `docs/STATUS.md`. The times there were measured with the finished rules and replace the ones above.
 
+### 1.0.11
+
+The game loads on a poor line. Roni named no wishes for this patch, so it comes from what went wrong on his own Wi-Fi on 2026-12-31, and from measuring that.
+
+On that day the live site was opened eight times with an empty cache, while 13% of the packets were lost. **The board was there within a minute in none of them.** The menu took 3 to 23 seconds in seven, and never came in one. Why:
+
+- The page asks for about 30 files at once, over one connection. When that connection breaks, all of them are lost together, and each starts again from nothing.
+- Each file is tried three times. After three breaks grey boxes stand in for whatever is missing.
+- The scripts of the board are asked for only once. If one breaks off, there is no board until somebody loads the page again. If the very first script of the page breaks off, the page stays white and says nothing.
+
+A line like that was then built on this computer: slow, and every few seconds everything on it breaks. Today's page and a trial version were each opened twelve times on it, three times at each speed. The trial is taken out again.
+
+| Line | Today | Trial |
+|---|---|---|
+| 100 kB a second, breaks every 5 seconds | 2 with grey boxes after 16 and 17 s, 1 without a board | 1 whole after 30 s, 2 white |
+| 100 kB a second, every 10 seconds | 3 with grey boxes, 22 to 34 s | 3 whole, 16 to 22 s |
+| 200 kB a second, every 5 seconds | 3 with grey boxes, 16 to 17 s | 2 whole, 10 and 12 s, 1 white |
+| 400 kB a second, every 3 seconds | 3 with grey boxes, 9 to 10 s | 3 whole, 7 s |
+| 1,250 kB a second, no breaks | whole after 3 to 4 s | the same |
+
+The three white pages are the first script. The trial did nothing about that yet, and today's page has the same gap. It is point 1 below.
+
+1. **Nothing is asked for only once.**
+   - Four files at a time instead of 30, so a break costs four at most, and what has arrived stays.
+   - A try only counts while nothing arrives at all. Grey boxes and "Coba lagi" remain for a line that is really dead.
+   - The scripts of the board are asked for again too.
+   - A very small script of its own, below 1 kB, fetches the first script and asks again when it breaks off. Until then the page shows the name of the game and a link to load it again, instead of white. That one sentence has to stand in `index.html` in both languages, because the dictionary is not there yet. It is the only text outside of it.
+2. **The lettering of the board weighs 0.4 MB instead of 1.0 MB**, and looks the same to the last point. Its four layers are packed one after another instead of mixed, and it comes in four pieces. It is more than half of what the board waits for: 1.7 MB today, 1.1 MB afterwards.
+3. **The dice come along as a recording instead of with the physics engine.** Today every visitor downloads the engine, 1.4 to 1.6 MB, only so that two dice can roll. It is the largest file of all, and on a poor line it takes the way of the match while people play.
+   - The same engine makes 100 throws on this computer beforehand. They weigh 0.08 MB. Each can also be shown mirrored, so there are 200, and the same one never comes twice in a row. A long match has about 200 rolls.
+   - The numbers still come from the server alone. As today the die is turned inside its body, so any throw can show any number.
+   - The simple throw without physics stays for the case that the recording does not arrive.
+   - The Plaza still needs the engine, and loads it when somebody goes there.
+   - **The PRD changes for this**, so it needs Roni's yes: section 5 says that the page simulates the throw itself, and the table of risks what happens while the engine loads.
+
+A first visit then downloads about 3 MB instead of 5 MB, with all sounds.
+
+What does not change: the server, the rules, the messages. So only the page is released, matches go on during it, and going back is simple. No new packages. `spec/acceptance.md` stays as it is.
+
+What this patch cannot do: the lost packets themselves. On such a line a move still takes longer, and four players on the Plaza still see each other stop.
+
+Looked at and left out:
+
+- **Going on where a download broke off.** The site answers a request for the rest of a file with the whole file. Smaller files do the same job.
+- **Keeping the page for visits without a network.** The files are already kept for a year, and a match needs the network anyway.
+- **An older physics engine**, which is half as large. The recording saves more, and the pinned version stays.
+
+**Done when** tests that fail today show: the board is whole although every file breaks off four times; it is there although each script breaks off once, also the first one; never more than four files are under way; and the page says something before the first script has arrived. The new lettering unpacks to exactly the same bytes as the old one. Every recorded throw ends with both dice flat in the tray and never passes through the tray or the other die, mirrored too, and all 36 pairs of numbers show right. No visit loads the engine before somebody enters the Plaza. The table above is measured again with the finished page, all twelve visits on the four breaking lines end with a whole board, and on a good line it is as fast as before. The eight visits to the live site are repeated after the release. The tool that makes the poor line stays in `tools`. All other checks as for every patch, with whole matches in Firefox, WebKit and Edge, and both leak tests. The two live tests that are still open are repeated. Roni judges whether the dice still look real, and whether the board comes up on his Wi-Fi and phone.
+
 ## Later, or not at all
 
 | Item | Why it waits |
@@ -401,4 +451,5 @@ What came out is under "Patch 1.0.10" in `docs/STATUS.md`. The times there were 
 | The phone buzzes when it is your turn | Looked at on 2026-12-25: works in Chrome on Android, not in Safari on the iPhone. Worth doing once somebody with an Android phone can say how it feels |
 | Tiles are small under a finger | With the whole board in view on a phone, half of the tiles are 26 pixels or smaller, the narrowest 16. Two fingers bring them closer, and the page of a player has them as large rows since 1.0.3. Since 1.0.5 arrows on the deed lead to the next one |
 | The phone gets warm | Since 1.0.5 the board is drawn 30 times a second while nothing moves. How much battery a match takes is still not known: note the charge of a phone before and after one |
+| Giving up in a match | Looked at on 2026-12-31 with 9,000 matches of bots. Whoever leaves is replaced by a bot, so the others have to play on against it. In Klasik somebody owns three times as much as all others together 4 to 5 minutes before the end, in one of ten matches more than 11 minutes, and nobody ever lost from there. With four players the first one out waits more than 13 minutes for the results in half of the matches. A button "Menyerah" would end a match of two at once. A good candidate for 1.0.12 |
 | "Buat ruangan" is slow at times | Not seen again since the fix. Look again if it returns |
