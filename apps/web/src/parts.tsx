@@ -1,5 +1,5 @@
 // Pieces that several screens, panels and dialogs are made of.
-import { hotelsLeft, housesLeft, TILES, type PublicState, type Seat } from '@juragan/engine';
+import { hotelsLeft, housesLeft, rentFor, RULES, TILES, type PublicState, type Seat, type TaxTile } from '@juragan/engine';
 import type { Piece, SeatInfo } from '@juragan/protocol';
 import type { ComponentChildren, TargetedPointerEvent } from 'preact';
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
@@ -44,6 +44,18 @@ export const readerOf = (state: PublicState): Reader => ({ me: myself(state), mo
 /** How many houses and hotels are left, where they can run out. A match from before 1.0.9 may have more than there are. */
 export const stock = (state: PublicState): string | null =>
   housesLeft(state) === Infinity ? null : t('stock', { houses: Math.max(housesLeft(state), 0), hotels: Math.max(hotelsLeft(state), 0) });
+
+/** What it costs to stop here, or would if somebody owned it. At a utility nobody knows before the dice have fallen. */
+export function rentText(state: PublicState, tile: number): string {
+  const info = TILES[tile]!;
+  const { owner, mortgaged } = state.tiles[tile]!;
+  if (info.type === 'utility' && !mortgaged) return t('timesDice', { times: owner === null ? RULES.utilityRent[0]! : rentFor(state, tile, 1) });
+  if (owner !== null) return money(rentFor(state, tile));
+  return money(info.type === 'city' ? info.rent[0]! : info.type === 'transport' ? RULES.transportRent[0]! : 0);
+}
+
+/** For the sentences about the choice at the income tax. */
+export const taxNumbers = ({ amount, share = 0 }: TaxTile) => ({ cost: money(amount), share: Math.round(share * 100) });
 
 // ---------------------------------------------------------------- The rim of a region
 

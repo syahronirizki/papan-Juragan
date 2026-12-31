@@ -52,6 +52,13 @@ describe('Klasik in a sentence', () => {
     expect(built(5, 'klasik')).toBe('Budi membangun di Kupang, sekarang hotel.');
     expect(built(3, 'normal')).toBe('Budi membangun Pasar di Kupang.');
   });
+  it('says how the rent of a utility came about', () => {
+    const rent: GameEvent = { type: 'paid', seat: 0, to: 1, amount: 36, reason: 'rent', dice: 9 };
+    expect(tell(rent, 0, 'klasik')).toBe('Kamu membayar sewa Rp36\u00a0jt ke Budi, 4 × 9.');
+    change({ language: 'en' });
+    expect(tell({ ...rent, amount: 90 }, 1, 'klasik')).toBe('Ani paid Rp90m rent to you, 10 × 9.');
+    change({ language: 'id' });
+  });
   it('names the interest on mortgaged land', () => {
     expect(tell({ type: 'paid', seat: 0, to: null, amount: 12, reason: 'interest' }, 0, 'klasik')).toBe('Kamu membayar bunga gadai Rp12\u00a0jt.');
   });

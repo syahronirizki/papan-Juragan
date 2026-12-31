@@ -1,5 +1,5 @@
 // Everything before and after a match, and the pages that can be opened from anywhere.
-import { earned, netWorth, REGIONS, rentFor, RULES, rulesOf, MODES, TILES, worthOf, type ModeId, type PublicState, type Seat } from '@juragan/engine';
+import { earned, netWorth, REGIONS, RULES, rulesOf, MODES, TILES, worthOf, type ModeId, type PublicState, type Seat, type TaxTile } from '@juragan/engine';
 import { MAX_SEATS, PIECES } from '@juragan/protocol';
 import { signal } from '@preact/signals';
 import type { ComponentChildren } from 'preact';
@@ -8,7 +8,7 @@ import { PLAYER_COLORS, tileColor } from './colors';
 import { inMode, levelName, money, t, type TextKey } from './i18n';
 import { byTurn, payment, sentence } from './news';
 import { usePanel } from './panels';
-import { BackButton, BackToMatch, keyName, Main, myself, nameOf, Notice, Picture, readerOf, seatInfo, Sheet, tileName } from './parts';
+import { BackButton, BackToMatch, keyName, Main, myself, nameOf, Notice, Picture, readerOf, rentText, seatInfo, Sheet, taxNumbers, tileName } from './parts';
 import { alone, choosePiece, createRoom, enterPlaza, giveUp, joinRoom, leave, log, mySeat, nickname, payments, practise, problem, purses, rejoin, room, roomCode, seatedIn, selected, send, status } from './room';
 import { close, go, open } from './screen';
 import { ACTIONS, bind, change, DEFAULT_KEYS, settings, type Action, type Settings } from './settings';
@@ -405,7 +405,7 @@ export function PlayerSheet({ state }: { state: PublicState }) {
         {owned.map(({ region, tiles, of }) => (
           <section key={region}>
             <h3>
-              {region === null ? t('transport') : REGIONS[region]!.name}
+              {region === 'transport' || region === 'utility' ? t(region) : REGIONS[region]!.name}
               <small>{tiles.length === of ? t('complete') : t('outOf', { n: tiles.length, of })}</small>
             </h3>
             <ul class="tiles">
@@ -417,7 +417,7 @@ export function PlayerSheet({ state }: { state: PublicState }) {
                       <span>
                         <b>{TILES[tile]!.name}</b> {level > 0 && <small>{levelName(state.mode, level)}</small>}
                       </span>
-                      <small>{mortgaged ? t('inPawn') : t('rentNow', { cost: money(rentFor(state, tile)) })}</small>
+                      <small>{mortgaged ? t('inPawn') : t('rentNow', { cost: rentText(state, tile) })}</small>
                     </button>
                   </li>
                 );
@@ -631,7 +631,9 @@ const CHAPTERS = ['helpGoal', 'helpTurn', 'helpBuy', 'helpBuild', 'helpTrade', '
 export function HelpSheet() {
   const mode = room.value?.mode ?? 'normal';
   const { salary, auctionStart, jamTurns, houseStock, hotelStock } = rulesOf(mode);
-  const numbers = { salary: money(salary), start: money(auctionStart), tries: jamTurns, houses: houseStock, hotels: hotelStock };
+  const incomeTax = TILES.find((tile) => tile.type === 'tax' && tile.share) as TaxTile;
+  const [oneUtility, bothUtilities] = RULES.utilityRent;
+  const numbers = { ...taxNumbers(incomeTax), one: oneUtility!, both: bothUtilities!, salary: money(salary), start: money(auctionStart), tries: jamTurns, houses: houseStock, hotels: hotelStock };
   return (
     <Sheet title={t('help')} name="help">
       <div class="say" tabIndex={0} role="region" aria-label={t('help')}>

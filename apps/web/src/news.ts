@@ -33,6 +33,7 @@ export function sentence(event: GameEvent, { me, mode, name }: Reader): string |
     case 'tokenMoved':
       return say('stopped', { tile: at(event.to) });
     case 'paid':
+      if (event.dice) return say('paidRentDice', { whom: whom(event.to!), times: event.amount / event.dice, dice: event.dice });
       return event.to === null ? say(PAID[event.reason]) : say(event.reason === 'rent' ? 'paidRent' : 'paidPlayer', { whom: whom(event.to) });
     case 'auctionEnded':
       return say(event.seat === null ? 'unsold' : 'won');

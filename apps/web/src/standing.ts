@@ -35,23 +35,22 @@ export function progress(state: PublicState, tile: number, to: Seat): { region: 
 }
 
 export interface Holding {
-  /** Null for the transports. */
-  region: string | null;
+  region: string | 'transport' | 'utility';
   tiles: number[];
   /** How many there are in all. */
   of: number;
 }
 
-/** What this player owns, region by region in the order of the board, and the transports at the end. */
+/** What this player owns, region by region in the order of the board, then the transports and the utilities. */
 export function holdings(state: PublicState, seat: Seat): Holding[] {
-  const found = new Map<string | null, Holding>();
-  const all = [...TILES.filter(({ type }) => type === 'city'), ...TILES.filter(({ type }) => type === 'transport')];
+  const found = new Map<string, Holding>();
+  const all = (['city', 'transport', 'utility'] as const).flatMap((kind) => TILES.filter(({ type }) => type === kind));
   for (const tile of all) {
-    const region = tile.type === 'city' ? tile.region : null;
+    const region = tile.type === 'city' ? tile.region : tile.type;
     const holding = found.get(region) ?? { region, tiles: [], of: 0 };
     found.set(region, holding);
     holding.of++;
-    if (state.tiles[tile.index]!.owner === seat) holding.tiles.push(tile.index);
+    if (state.tiles[tile.index]?.owner === seat) holding.tiles.push(tile.index);
   }
   return [...found.values()].filter(({ tiles }) => tiles.length > 0);
 }

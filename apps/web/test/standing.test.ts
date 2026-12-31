@@ -52,9 +52,13 @@ describe('how a player stands', () => {
         { region: 'jawa', tiles: [REGION_TILES.jawa![1]], of: REGION_TILES.jawa!.length },
         { region: 'bali', tiles: REGION_TILES.bali, of: REGION_TILES.bali!.length },
       ].sort((a, b) => a.tiles![0]! - b.tiles![0]!),
-      { region: null, tiles: [transports[0], transports[3]], of: 4 },
+      { region: 'transport', tiles: [transports[0], transports[3]], of: 4 },
     ]);
     expect(holdings(owned, 2)).toEqual([]);
+    const classic = publicView(createMatch({ mode: 'klasik', players: ['a', 'b'] }, seeded(1)));
+    const water = TILES.findIndex(({ id }) => id === 'waduk-jatiluhur');
+    classic.tiles[water]!.owner = 0;
+    expect(holdings(classic, 0)).toEqual([{ region: 'utility', tiles: [water], of: 2 }]);
   });
 
   it('tells what a tile is good for in the hands of somebody else', () => {
