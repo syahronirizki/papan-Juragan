@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'preact/hooks';
 import { t, type TextKey } from './i18n';
 import { listenPointers } from './input';
 import { onPanels } from './panels';
+import { bringPart } from './patient';
 import { attach, room, shown } from './room';
 import type { StageName } from './scene/assets';
 import type { MatchView } from './scene/match';
@@ -92,6 +93,7 @@ function mount(canvas: HTMLCanvasElement): () => void {
       return;
     }
     // Downloaded after the page works, so three.js never delays the menu.
+    await bringPart('scene');
     const [{ Stage }, { openTable }, { LEVELS }] = await Promise.all([import('./scene/stage'), import('./scene/open'), import('./scene/quality')]);
     if (gone) return;
     const chosen = wanted ?? quality.value;

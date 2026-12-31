@@ -1,7 +1,13 @@
-import '@fontsource/bagel-fat-one/latin-400.css';
-import '@fontsource-variable/plus-jakarta-sans/wght.css';
 import { render } from 'preact';
 import { App } from './app';
+import { bringPart } from './patient';
 import './style.css';
 
-render(<App />, document.getElementById('app')!);
+// The page can be used without them: until they are here, the device's own letters stand in.
+bringPart('fonts')
+  .then(() => import('./fonts'))
+  .catch((error: unknown) => console.warn('Using the letters of this device.', error));
+
+const root = document.getElementById('app')!;
+root.replaceChildren(); // the words for a page that is still loading
+render(<App />, root);

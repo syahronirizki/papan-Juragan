@@ -57,7 +57,7 @@ test('AC-7.4 no sound before the first tap or key, and none is loaded before the
 
   await expect.poll(() => loads.filter(({ url, to }) => /\.(wav|webm)/.test(url) && to < Infinity).length).toBe(Object.keys(list).length);
   const sounds = loads.filter(({ url }) => /\.(wav|webm)/.test(url));
-  const board = loads.filter(({ url }) => /\.(glb|ktx2|wasm)/.test(url));
+  const board = loads.filter(({ url }) => /\.(glb|wasm)|atlas/.test(url));
   expect(board.length).toBeGreaterThan(0);
   expect(Math.min(...sounds.map(({ from }) => from))).toBeGreaterThanOrEqual(Math.max(...board.map(({ to }) => to)));
   expect(warnings).toEqual([]);

@@ -6,17 +6,17 @@ import validator from 'gltf-validator';
 import { read, VK_FORMAT_R8G8B8A8_UNORM } from 'ktx-parse';
 import { MeshoptDecoder } from 'meshoptimizer';
 import { readdirSync, readFileSync } from 'node:fs';
-import { gunzipSync } from 'node:zlib';
 import { beforeAll, describe, expect, test } from 'vitest';
 import { PIECES, PLAZA } from '@juragan/protocol';
 import { MODELS } from '../../../tools/assets/models.ts';
+import { mix, unzip } from '../src/scene/assets.ts';
 import { CART, CRATE, PLATFORM, PLAZA_UNITS, RAMP, TREE } from '../src/scene/square.ts';
 import { EFFECTS } from '../../../tools/assets/sound/effects.ts';
 import { MUSIC } from '../../../tools/assets/sound/music.ts';
 
 const folder = new URL('../src/assets/', import.meta.url);
 const file = (name: string) => new Uint8Array(readFileSync(new URL(name, folder)));
-const manifest = JSON.parse(readFileSync(new URL('manifest.json', folder), 'utf8')) as Record<string, { bytes: number; stage: string; size?: number[] }>;
+const manifest = JSON.parse(readFileSync(new URL('manifest.json', folder), 'utf8')) as Record<string, { bytes: number; stage: string; size?: number[]; pieces?: number }>;
 const files = readdirSync(folder).filter((name) => name !== 'manifest.json');
 const models = Object.entries(MODELS);
 
@@ -28,8 +28,9 @@ beforeAll(async () => {
 const open = (name: string): Promise<Document> => io.readBinary(file(`${name}.glb`));
 
 test('the list of files is what lies in the folder, byte for byte', () => {
-  expect(Object.keys(manifest).sort()).toEqual([...files].sort());
-  for (const name of files) expect(manifest[name]!.bytes, name).toBe(file(name).length);
+  const listed = Object.entries(manifest).map(([name, { bytes, pieces }]) => ({ bytes, names: pieces ? Array.from({ length: pieces }, (_, i) => `${name}.${i}.bin`) : [name] }));
+  expect(listed.flatMap(({ names }) => names).sort()).toEqual([...files].sort());
+  for (const { names, bytes } of listed) expect(names.reduce((sum, name) => sum + file(name).length, 0), names[0]).toBe(bytes);
   expect(files.filter((name) => name.endsWith('.glb')).sort()).toEqual(models.map(([name]) => `${name}.glb`).sort());
 });
 
@@ -116,14 +117,16 @@ test('AC-3.2 what stands on the Plaza looks as big as it is solid', () => {
 });
 
 describe('textures', () => {
-  test('AC-2.8 AC-8.6 the lettering is 1024 pixels of KTX2', () => {
-    const { pixelWidth, pixelHeight, vkFormat, levels } = read(gunzipSync(file('atlas.ktx2.gz')));
+  test('AC-2.8 AC-8.6 the lettering is 1024 pixels of KTX2, in four pieces of about 100 kB', async () => {
+    const pieces = [0, 1, 2, 3].map((i) => file(`atlas.ktx2.${i}.bin`));
+    for (const { length } of pieces) expect(length).toBeLessThan(110_000);
+    const { pixelWidth, pixelHeight, vkFormat, levels } = read(new Uint8Array(mix(await unzip(Buffer.concat(pieces)))));
     expect([pixelWidth, pixelHeight, vkFormat]).toEqual([1024, 1024, VK_FORMAT_R8G8B8A8_UNORM]);
     expect(levels[0]!.levelData.length).toBe(1024 * 1024 * 4);
   });
 
   test('AC-2.8 AC-8.6 everything else is WebP of at most 512 pixels', () => {
-    const others = files.filter((name) => !name.endsWith('.glb') && name !== 'atlas.ktx2.gz');
+    const others = files.filter((name) => !name.endsWith('.glb') && !name.endsWith('.bin'));
     expect(others).toEqual(['wood.webp']);
     for (const name of others) {
       const bytes = Buffer.from(file(name));

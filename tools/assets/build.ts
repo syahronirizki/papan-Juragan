@@ -5,10 +5,13 @@ import { quantize, reorder, weld } from '@gltf-transform/functions';
 import { createDefaultContainer, KHR_DF_MODEL_RGBSDA, KHR_DF_PRIMARIES_UNSPECIFIED, KHR_DF_TRANSFER_LINEAR, VK_FORMAT_R8G8B8A8_UNORM, write } from 'ktx-parse';
 import { MeshoptEncoder } from 'meshoptimizer';
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { Euler, Quaternion } from 'three';
 import { ATLAS } from '../../apps/web/src/scene/layout.ts';
+import { pack } from '../../apps/web/src/scene/recording.ts';
+import { throwDice } from '../../apps/web/src/scene/throw.ts';
 import { MODELS, type Clip, type Model } from './models.ts';
 import type { Kind, Part, Vec3 } from './shapes.ts';
 import { EFFECTS } from './sound/effects.ts';
@@ -127,9 +130,9 @@ function sizeOf(model: Model): number[] {
 
 await MeshoptEncoder.ready;
 await mkdir(out, { recursive: true });
-for (const file of await readdir(out)) if (/\.(glb|gz|webp)$/.test(file)) await rm(out + file);
+for (const file of await readdir(out)) if (/\.(glb|bin|webp)$/.test(file)) await rm(out + file);
 
-const manifest: Record<string, { bytes: number; stage: string; size?: number[] }> = {};
+const manifest: Record<string, { bytes: number; stage: string; size?: number[]; pieces?: number }> = {};
 const rows: string[] = [];
 const kb = (bytes: number) => `${(bytes / 1024).toFixed(1)} kB`;
 
@@ -141,11 +144,27 @@ const [textures] = await Promise.all([
     manifest[`${name}.glb`] = { bytes: bytes.length, stage: model.stage, size: sizeOf(model) }; // the size is for the stand-in
   }),
 ]);
-const atlas = gzipSync(packKtx2(textures.atlas, ATLAS.size), { level: 9 });
-await writeFile(`${out}atlas.ktx2.gz`, atlas);
+// One layer after the other packs to less than half of what it takes when they are mixed. The page mixes them again: "mix" in scene/assets.ts.
+const lettering = packKtx2(textures.atlas, ATLAS.size);
+const start = Number(new DataView(lettering.buffer, lettering.byteOffset).getBigUint64(80, true));
+const layers = lettering.slice();
+const points = ATLAS.size ** 2;
+for (let layer = 0; layer < 4; layer++) for (let i = 0; i < points; i++) layers[start + layer * points + i] = lettering[start + i * 4 + layer]!;
+const atlas = gzipSync(layers, { level: 9 });
+const PIECES = 4;
+for (let i = 0; i < PIECES; i++) await writeFile(`${out}atlas.ktx2.${i}.bin`, atlas.subarray(Math.ceil((atlas.length * i) / PIECES), Math.ceil((atlas.length * (i + 1)) / PIECES)));
 await writeFile(`${out}wood.webp`, textures.wood);
-manifest['atlas.ktx2.gz'] = { bytes: atlas.length, stage: 'board' };
+manifest['atlas.ktx2'] = { bytes: atlas.length, stage: 'board', pieces: PIECES };
 manifest['wood.webp'] = { bytes: textures.wood.length, stage: 'board' };
+
+// The physics engine of the page, not the older one that three's types bring along.
+const { default: rapier } = createRequire(new URL('../../apps/web/package.json', import.meta.url))('@dimforge/rapier3d-compat') as { default: Parameters<typeof throwDice>[0] };
+await rapier.init();
+let state = 11;
+const random = () => (state = (state * 48271) % 2147483647) / 2147483647; // the same throws every time
+const throws = gzipSync(pack(Array.from({ length: 100 }, () => throwDice(rapier, random))), { level: 9 });
+await writeFile(`${out}throws.bin`, throws);
+manifest['throws.bin'] = { bytes: throws.length, stage: 'dice' };
 
 const sorted = Object.fromEntries(Object.entries(manifest).sort(([a], [b]) => a.localeCompare(b)));
 await writeFile(`${out}manifest.json`, `${JSON.stringify(sorted, null, 2)}\n`);
@@ -183,8 +202,12 @@ ${rows.join('\n')}
 
 | File | Size | Bytes | Content |
 |---|---|---|---|
-| \`atlas.ktx2.gz\` | ${ATLAS.size} × ${ATLAS.size}, plain RGBA, gzip | ${kb(atlas.length)} | Distance to the nearest edge, so lettering stays sharp at any zoom. Red: tile names. Green: prices. Blue: rim patterns and icons |
+| \`atlas.ktx2\` | ${ATLAS.size} × ${ATLAS.size}, plain RGBA, one layer after the other, gzip, in ${PIECES} pieces | ${kb(atlas.length)} | Distance to the nearest edge, so lettering stays sharp at any zoom. Red: tile names. Green: prices. Blue: rim patterns and icons |
 | \`wood.webp\` | 512 × 512 | ${kb(textures.wood.length)} | Table planks, tiling |
+
+## Dice
+
+\`throws.bin\`, ${kb(throws.length)}: a hundred throws of two dice, recorded from the physics engine sixty times a second. The page shows them as they are and in the mirror, which makes two hundred. How they are packed is in \`apps/web/src/scene/recording.ts\`.
 
 ## Sound
 

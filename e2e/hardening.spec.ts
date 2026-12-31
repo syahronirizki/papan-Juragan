@@ -62,13 +62,6 @@ test.describe('loading on a line of 10 Mbps with 40 ms of delay', () => {
     await page.locator('canvas.ready').waitFor({ timeout: 60_000 });
     for (let before = -1; before !== sizes.size; await page.waitForTimeout(2500)) before = sizes.size;
   };
-  /** The physics engine of the dice comes with its worker, which the listener above does not hear. */
-  const worker = async (page: Page, sizes: Map<string, number>) => {
-    const engine = await page.waitForFunction(() => (performance.getEntriesByType('resource') as PerformanceResourceTiming[]).find(({ name }) => name.includes('worker'))?.toJSON(), null, { timeout: 30_000 });
-    const { name, transferSize } = (await engine.jsonValue()) as PerformanceResourceTiming;
-    if (transferSize > 0) sizes.set(new URL(name).pathname.split('/').at(-1)!, transferSize);
-  };
-
   test('AC-2.12 AC-8.7 the menu can be used within 5 seconds, and a second visit downloads almost nothing', async ({ page }) => {
     const sizes = await listen(await page.context().newCDPSession(page));
     await page.goto('/?debug', { waitUntil: 'commit' });
@@ -78,7 +71,6 @@ test.describe('loading on a line of 10 Mbps with 40 ms of delay', () => {
     await page.locator('canvas.ready').waitFor({ timeout: 60_000 });
     const board = await page.evaluate(() => performance.now());
     await complete(page, sizes);
-    await worker(page, sizes);
     const first = total(sizes);
     const ten = [...sizes].sort(([, a], [, b]) => b - a).slice(0, 10);
     console.log(`menu ${(menu / 1000).toFixed(2)} s, board ${(board / 1000).toFixed(2)} s, ${(first / 1e6).toFixed(2)} MB in ${sizes.size} files`);
@@ -88,12 +80,12 @@ test.describe('loading on a line of 10 Mbps with 40 ms of delay', () => {
     await page.goto('about:blank');
     await page.goto('/?debug', { waitUntil: 'commit' });
     await complete(page, sizes);
-    await worker(page, sizes);
     const again = await page.evaluate(() => performance.now());
     console.log(`second visit ${(total(sizes) / 1000).toFixed(1)} kB: ${[...sizes].map(([name, size]) => `${name} ${size}`).join(', ')}; ready before ${(again / 1000).toFixed(1)} s`);
     expect(menu).toBeLessThan(5000);
     expect(total(sizes)).toBeLessThan(100_000);
     expect(first).toBeGreaterThan(1_000_000); // or nothing was measured
+    expect(first).toBeLessThan(3_500_000); // with all sounds, and without the physics engine
   });
 });
 

@@ -2,8 +2,9 @@
 import { BASIC_ROUTE, HOTEL, routeOf, RULES, rulesOf, type GameEvent, type PublicState } from '@juragan/engine';
 import { BoxGeometry, Color, CylinderGeometry, Group, InstancedBufferAttribute, InstancedMesh, MathUtils, Matrix4, Mesh, MeshBasicMaterial, Quaternion, Raycaster, RingGeometry, Vector2, Vector3 } from 'three';
 import { LAMP, PLAYER_COLORS, tileColor } from '../colors.ts';
+import manifest from '../assets/manifest.json';
 import { soundOf, type Effect } from '../sound.ts';
-import type { Asset } from './assets.ts';
+import { fetchAsset, unzip, type Asset, type FileInfo } from './assets.ts';
 import { Bubbles } from './bubbles.ts';
 import { diceView, tileView } from './camera.ts';
 import { daytime, NIGHT } from './daytime.ts';
@@ -11,6 +12,7 @@ import { knocksOf, poseOf, secondsOf, tumble, turnFor, type Throw } from './dice
 import { pointOn, PLATE_TOP, ring, spotOf, tileAt, TILES } from './layout.ts';
 import { dyed } from './materials.ts';
 import { arc, Motion, pop, smooth } from './motion.ts';
+import { Thrower, unpack } from './recording.ts';
 import { FLOOR } from './throw.ts';
 import { Tokens } from './tokens.ts';
 import { Total } from './total.ts';
@@ -38,30 +40,6 @@ const BIG_RENT = RULES.salary * 2;
 const HEARD_LATER = new Set<GameEvent['type']>(['diceRolled', 'tokenMoved', 'salaryPaid', 'received', 'paid', 'potCollected', 'bought', 'auctionEnded', 'built', 'sold', 'mortgaged', 'redeemed']);
 type Hear = (loudness?: number) => void;
 
-/** Keeps one throw ready. Until the physics engine is there, or if it never comes, the dice follow a script. */
-class Thrower {
-  readonly #worker: Worker;
-  #ready: Throw | null = null;
-
-  constructor() {
-    this.#worker = new Worker(new URL('./dice.worker.ts', import.meta.url), { type: 'module' });
-    this.#worker.addEventListener('message', ({ data }) => (this.#ready = data as Throw));
-    this.#worker.addEventListener('error', (event) => event.preventDefault());
-    this.#worker.postMessage(null);
-  }
-
-  take(): Throw {
-    const thrown = this.#ready ?? tumble();
-    if (this.#ready) this.#worker.postMessage(null);
-    this.#ready = null;
-    return thrown;
-  }
-
-  dispose(): void {
-    this.#worker.terminate();
-  }
-}
-
 export class MatchView {
   readonly motion = new Motion();
   /** How often the board was wrong after everything had been played. Anything but 0 is a mistake in an animation. */
@@ -80,7 +58,7 @@ export class MatchView {
   readonly #stage: Stage;
   readonly #world: World;
   readonly #files: ReadonlyMap<string, Asset>;
-  readonly #thrower = new Thrower();
+  readonly #thrower = new Thrower(async () => unpack(new Uint8Array(await unzip(await fetchAsset('throws.bin', manifest['throws.bin'] as FileInfo)))));
   readonly #dice: Group[];
   readonly #total: Total;
   readonly #coins: InstancedMesh;
@@ -386,7 +364,6 @@ export class MatchView {
   dispose(): void {
     this.#stage.onTap = this.#stage.onCamera = null;
     this.#bubbles.dispose();
-    this.#thrower.dispose();
     this.#total.dispose();
     this.#tokens?.dispose();
     for (const die of this.#dice) this.#world.group.remove(die);

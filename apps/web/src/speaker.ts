@@ -1,6 +1,7 @@
 // The one place that makes sound. Nothing exists before the first tap or key, as browsers demand, and nothing is
 // downloaded before the board is there.
 import { effect, signal } from '@preact/signals';
+import { bring } from './patient';
 import { settings } from './settings';
 import { closeLoop, Voices, type Effect, type Piece } from './sound';
 import list from './sounds/sounds.json';
@@ -33,8 +34,7 @@ function fetched(name: File): Promise<ArrayBuffer | null> {
   let file = files.get(name);
   if (!file) {
     file = boardReady
-      .then(() => fetch(URLS[`./sounds/${name}`]!))
-      .then((answer) => (answer.ok ? answer.arrayBuffer() : null))
+      .then(() => bring(URLS[`./sounds/${name}`]!, list[name].bytes))
       .catch(() => null);
     files.set(name, file);
     void file.then((bytes) => bytes ?? files.delete(name));

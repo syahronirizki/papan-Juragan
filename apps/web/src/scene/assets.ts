@@ -14,6 +14,7 @@ import {
   type BufferGeometry,
   type WebGLRenderer,
 } from 'three';
+import { bring } from '../patient.ts';
 
 /** Shares one copy of an asset between everyone who asked for it, and frees it when the last one lets go. */
 export class AssetCache<T> {
@@ -48,20 +49,6 @@ export class AssetCache<T> {
     if (!entry || --entry.count > 0) return;
     this.#entries.delete(name);
     entry.value.then(this.#free, () => undefined);
-  }
-}
-
-const TRIES = 3;
-const pause = (milliseconds: number) => new Promise<void>((resolve) => setTimeout(resolve, milliseconds));
-
-export async function withRetries<T>(attempt: () => Promise<T>, wait: (milliseconds: number) => Promise<void> = pause): Promise<T> {
-  for (let tries = 1; ; tries++) {
-    try {
-      return await attempt();
-    } catch (error) {
-      if (tries === TRIES) throw error;
-      await wait(300 * 3 ** (tries - 1));
-    }
   }
 }
 
@@ -120,41 +107,38 @@ export interface FileInfo {
   bytes: number;
   stage: StageName;
   size?: number[];
+  /** The largest file comes in this many pieces, so that a line that breaks costs only one of them. */
+  pieces?: number;
 }
 
-const URLS = import.meta.glob<string>('../assets/*.{glb,ktx2.gz,webp}', { query: '?url', import: 'default', eager: true });
+const URLS = import.meta.glob<string>('../assets/*.{glb,bin,webp}', { query: '?url', import: 'default', eager: true });
 
-const SILENCE = 15_000;
-/** When something last arrived for any file: on a slow line one file may well wait for the others. */
-let heard = 0;
-
-export async function download(name: string, received: (bytes: number) => void): Promise<ArrayBuffer> {
-  const stop = new AbortController();
-  heard = performance.now();
-  const watch = setInterval(() => performance.now() - heard > SILENCE && stop.abort(new Error(`${name}: the connection hangs`)), 1000);
-  try {
-    const response = await fetch(URLS[`../assets/${name}`]!, { signal: stop.signal });
-    // Pages answers unknown paths with a page: a 200 that is HTML is still a missing file.
-    if (!response.ok || !response.body || response.headers.get('content-type')?.includes('text/html')) throw new Error(`${name}: ${response.status}`);
-    const chunks: BlobPart[] = [];
-    let bytes = 0;
-    const reader = response.body.getReader();
-    for (let part = await reader.read(); !part.done; part = await reader.read()) {
-      heard = performance.now();
-      chunks.push(part.value);
-      received((bytes += part.value.length));
-    }
-    return await new Blob(chunks).arrayBuffer();
-  } finally {
-    clearInterval(watch);
-  }
+export async function fetchAsset(name: string, { bytes, pieces }: FileInfo, received?: (bytes: number) => void): Promise<ArrayBuffer> {
+  if (!pieces) return bring(URLS[`../assets/${name}`]!, bytes, received);
+  const here = new Array<number>(pieces).fill(0);
+  const cut = (i: number) => Math.ceil((bytes * i) / pieces); // as tools/assets/build.ts did
+  const parts = here.map((_, i) =>
+    bring(URLS[`../assets/${name}.${i}.bin`]!, cut(i + 1) - cut(i), (some) => {
+      here[i] = some;
+      received?.(here.reduce((sum, one) => sum + one, 0));
+    }),
+  );
+  return new Blob(await Promise.all(parts)).arrayBuffer();
 }
 
-/** Some servers label a .gz file as compressed, and then the browser has unpacked it already. */
-export async function unzip(data: ArrayBuffer): Promise<ArrayBuffer> {
-  const [first, second] = new Uint8Array(data);
-  if (first !== 0x1f || second !== 0x8b) return data;
-  return new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+export const unzip = (data: BlobPart): Promise<ArrayBuffer> => new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+
+/**
+ * The four layers of the lettering lie one after the other in the file, because that packs to less than half the size.
+ * Here they are mixed again, point by point, as KTX2 wants them.
+ */
+export function mix(layers: ArrayBuffer): ArrayBuffer {
+  const from = new Uint8Array(layers);
+  const mixed = from.slice();
+  const start = Number(new DataView(layers).getBigUint64(80, true)); // where the header says that the picture begins
+  const points = (from.length - start) / 4;
+  for (let layer = 0; layer < 4; layer++) for (let i = 0; i < points; i++) mixed[start + i * 4 + layer] = from[start + layer * points + i]!;
+  return mixed.buffer;
 }
 
 const asset = (content: Partial<Asset>): Asset => ({ scene: new Group(), clips: [], texture: null, standIn: false, ...content });
@@ -169,9 +153,9 @@ async function decode(name: string, data: ArrayBuffer, renderer: WebGLRenderer):
     const { scene, animations } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(data, '');
     return asset({ scene, clips: animations });
   }
-  if (name.endsWith('.ktx2.gz')) {
+  if (name.endsWith('.ktx2')) {
     const { KTX2Loader } = await import('three/examples/jsm/loaders/KTX2Loader.js');
-    const pixels = await unzip(data);
+    const pixels = mix(await unzip(data));
     // Plain pixels, so the loader never starts its transcoder, which our Content-Security-Policy would refuse.
     const texture = await new Promise<Texture>((resolve, reject) => new KTX2Loader().detectSupport(renderer).parse(pixels, resolve, reject));
     texture.mipmaps = []; // with even one level listed here, three would not make the others
@@ -212,10 +196,12 @@ function standIn(name: string, { size = [0.4, 0.4, 0.4] }: FileInfo): Asset {
 export function createCache(renderer: WebGLRenderer, files: Record<string, FileInfo>, progress: () => Progress | null): AssetCache<Asset> {
   return new AssetCache<Asset>(
     async (name) => {
-      const loaded = await withRetries(async () => decode(name, await download(name, (bytes) => progress()?.received(name, bytes)), renderer)).catch((error: unknown) => {
-        console.warn(`Using a plain shape for ${name}.`, error);
-        return standIn(name, files[name]!);
-      });
+      const loaded = await fetchAsset(name, files[name]!, (bytes) => progress()?.received(name, bytes))
+        .then((data) => decode(name, data, renderer))
+        .catch((error: unknown) => {
+          console.warn(`Using a plain shape for ${name}.`, error);
+          return standIn(name, files[name]!);
+        });
       progress()?.done(name);
       return loaded;
     },

@@ -1,5 +1,6 @@
 // Opens and closes the world: takes the assets, builds the scene, and gives everything back.
 import manifest from '../assets/manifest.json';
+import { bringPart } from '../patient.ts';
 import { createCache, Progress, type Asset, type FileInfo, type StageName } from './assets.ts';
 import { gallery, stress, type DebugScene } from './debug.ts';
 import { MatchView } from './match.ts';
@@ -9,7 +10,7 @@ import { World } from './world.ts';
 
 const FILES = manifest as Record<string, FileInfo>;
 const ORDER: StageName[] = ['board', 'buildings', 'tokens', 'surroundings'];
-/** Only for whoever goes for a walk. */
+/** Only for whoever goes for a walk. The recorded dice are in neither list: they come by themselves, after the board. */
 const PLAZA_FILES = Object.keys(FILES).filter((name) => FILES[name]!.stage === 'plaza');
 /** The last step, building the scene and its shaders, is not a download but it does take time. */
 const BUILD = 'build';
@@ -36,7 +37,7 @@ export interface Table {
 export function openTable(stage: Stage, scene: string | null, changed: (percent: number, stage: StageName) => void): Table {
   let progress: Progress | null = null;
   const cache = createCache(stage.renderer, FILES, () => progress);
-  const names = Object.keys(FILES).filter((name) => !PLAZA_FILES.includes(name)).sort((a, b) => ORDER.indexOf(FILES[a]!.stage) - ORDER.indexOf(FILES[b]!.stage));
+  const names = Object.keys(FILES).filter((name) => ORDER.includes(FILES[name]!.stage)).sort((a, b) => ORDER.indexOf(FILES[a]!.stage) - ORDER.indexOf(FILES[b]!.stage));
   let world: World | null = null;
   let match: MatchView | null = null;
   let plaza: Plaza | null = null;
@@ -117,7 +118,8 @@ export function openTable(stage: Stage, scene: string | null, changed: (percent:
       const mine = ++walk;
       // The physics engine is as large as the rest of the scene together, so it only comes along for a walk.
       try {
-        const [{ Plaza }, { default: rapier }, loaded] = await Promise.all([import('./plaza.ts'), import('@dimforge/rapier3d-compat'), acquire(PLAZA_FILES)]);
+        const [loaded] = await Promise.all([acquire(PLAZA_FILES), bringPart('plaza')]);
+        const [{ Plaza }, { default: rapier }] = await Promise.all([import('./plaza.ts'), import('@dimforge/rapier3d-compat')]);
         await rapier.init();
         if (mine !== walk) return null;
         return (plaza = new Plaza(stage, world, new Map([...files, ...loaded]), rapier, visit()));

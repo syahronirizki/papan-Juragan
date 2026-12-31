@@ -1,8 +1,11 @@
 import RAPIER from '@dimforge/rapier3d-compat';
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
 import { Quaternion, Vector3 } from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { FACES, GRAVITY, poseOf, secondsOf, throwDice, tumble, turnFor, type Throw } from '../src/scene/dice.ts';
 import { DISH } from '../src/scene/layout.ts';
+import { mirrored, pack, Thrower, unpack } from '../src/scene/recording.ts';
 
 const FLOOR = DISH.y + 0.03;
 const HALF = 0.15;
@@ -50,6 +53,18 @@ function check(throws: Throw[], random: () => number): void {
   }
 }
 
+function apart(throws: Throw[]): void {
+  const other = new Vector3();
+  for (const thrown of throws) {
+    for (let time = 0; time < secondsOf(thrown); time += 1 / 60) {
+      poseOf(thrown, 0, time, at, body);
+      poseOf(thrown, 1, time, other, body);
+      // Two cubes this close would share space whichever way they are turned.
+      if (at.distanceTo(other) < HALF * 2 - 0.03) expect.fail(`dice overlap at ${time}`);
+    }
+  }
+}
+
 describe('dice', () => {
   let throws: Throw[];
   beforeAll(async () => {
@@ -62,17 +77,7 @@ describe('dice', () => {
     check(throws, seeded(5));
   });
 
-  it('never pass through each other (AC-3.2)', () => {
-    const other = new Vector3();
-    for (const thrown of throws) {
-      for (let time = 0; time < secondsOf(thrown); time += 1 / 60) {
-        poseOf(thrown, 0, time, at, body);
-        poseOf(thrown, 1, time, other, body);
-        // Two cubes this close would share space whichever way they are turned.
-        if (at.distanceTo(other) < HALF * 2 - 0.03) expect.fail(`dice overlap at ${time}`);
-      }
-    }
-  });
+  it('never pass through each other (AC-3.2)', () => apart(throws));
 
   it('fall with the same gravity until they touch something (AC-3.3)', () => {
     const heights = [0, 1, 2, 3].map((frame) => poseOf(throws[0]!, 0, frame / 60, at, body).y);
@@ -94,5 +99,60 @@ describe('dice', () => {
     const random = seeded(3);
     const tumbles = Array.from({ length: 200 }, () => tumble(random));
     check(tumbles, random);
+  });
+});
+
+describe('the recorded throws', () => {
+  const recorded = unpack(gunzipSync(readFileSync(new URL('../src/assets/throws.bin', import.meta.url))));
+  const all = [...recorded, ...recorded.map(mirrored)];
+
+  it('are a hundred, and a hundred more in the mirror, all different', () => {
+    expect(all).toHaveLength(200);
+    const ends = all.map((thrown) => [0, 1].flatMap((die) => poseOf(thrown, die as 0 | 1, 99, at, body).toArray().map((n) => n.toFixed(3))).join());
+    expect(new Set(ends).size).toBe(200);
+  });
+
+  it('stay in the tray and end level, at 30, 60 and 144 Hz (AC-3.2, AC-3.4, AC-3.5)', () => check(all, seeded(7)));
+
+  it('never pass through each other (AC-3.2)', () => apart(all));
+
+  it('show each of the 36 pairs of numbers, whatever was thrown (AC-3.2)', () => {
+    for (const thrown of all)
+      for (let pair = 0; pair < 36; pair++) {
+        const wanted = [1 + (pair % 6), 1 + Math.floor(pair / 6)] as const;
+        const shown = ([0, 1] as const).map((die) => read(thrown, die, wanted[die], secondsOf(thrown)));
+        expect(shown.map(({ number }) => number)).toEqual(wanted);
+        expect(Math.max(...shown.map(({ lean }) => lean))).toBeLessThan(8);
+      }
+  });
+
+  it('fall with the same gravity until they touch something (AC-3.3)', () => {
+    const heights = [0, 3, 6].map((frame) => poseOf(recorded[0]!, 0, frame / 60, at, body).y);
+    expect((heights[0]! - 2 * heights[1]! + heights[2]!) * 20 * 20).toBeCloseTo(-GRAVITY, 0);
+  });
+
+  it('are what the physics engine did, to a hundredth of a die', () => {
+    const throws = [1, 2, 3].map((seed) => throwDice(RAPIER, seeded(seed)));
+    const back = unpack(pack(throws));
+    back.forEach(({ frames, landed }, i) => {
+      expect(landed).toEqual(throws[i]!.landed);
+      expect(frames).toHaveLength(throws[i]!.frames.length);
+      expect(Math.max(...frames.map((n, k) => Math.abs(n - throws[i]!.frames[k]!)))).toBeLessThan(0.001);
+    });
+  });
+
+  it('come one after the other, so that none comes back before all others were seen', async () => {
+    const thrower = new Thrower(async () => recorded);
+    expect(secondsOf(thrower.take())).toBeGreaterThan(1); // not there yet: the scripted throw
+    await Promise.resolve();
+    const seen = Array.from({ length: 400 }, () => thrower.take());
+    expect(new Set(seen.slice(0, 200)).size).toBe(200);
+    expect(seen.slice(200)).toEqual(seen.slice(0, 200));
+  });
+
+  it('are replaced by the scripted throw when they never arrive', async () => {
+    const thrower = new Thrower(() => Promise.reject(new Error('offline')));
+    await Promise.resolve();
+    check([thrower.take(), thrower.take()], seeded(9));
   });
 });

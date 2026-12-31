@@ -1,8 +1,7 @@
 import { routeFor, tileAhead } from '@juragan/engine';
 import { MathUtils, PerspectiveCamera } from 'three';
-import { gzipSync } from 'node:zlib';
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { AssetCache, download, Progress, unzip, withRetries } from '../src/scene/assets.ts';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { AssetCache, mix, Progress } from '../src/scene/assets.ts';
 import { CameraRig, diceView, fovFor, tableView, tileView } from '../src/scene/camera.ts';
 import { edge, layOut, OBSTACLES, pointOn, ring, spotOf } from '../src/scene/layout.ts';
 import { lightAt } from '../src/scene/light.ts';
@@ -357,62 +356,14 @@ describe('assets', () => {
     expect(freed).toEqual(['jar']);
   });
 
-  it('tries three times with growing pauses, then gives up (AC-8.5)', async () => {
-    const pauses: number[] = [];
-    const wait = async (ms: number) => void pauses.push(ms);
-    const flaky = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue('here');
-    expect(await withRetries(flaky, wait)).toBe('here');
-    const dead = vi.fn().mockRejectedValue(new Error('offline'));
-    await expect(withRetries(dead, wait)).rejects.toThrow('offline');
-    expect(dead).toHaveBeenCalledTimes(3);
-    expect(pauses).toHaveLength(3);
-    expect(pauses[2]).toBeGreaterThan(pauses[1]!);
-  });
-
-  describe('downloads', () => {
-    afterEach(() => {
-      vi.useRealTimers();
-      vi.unstubAllGlobals();
-    });
-    /** A server that sends one piece and then nothing, until the browser gives up. */
-    const stall = () =>
-      vi.stubGlobal('fetch', async (_: string, { signal }: RequestInit) => {
-        const body = new ReadableStream<Uint8Array>({
-          start(controller) {
-            controller.enqueue(new Uint8Array(10));
-            signal!.addEventListener('abort', () => controller.error(signal!.reason));
-          },
-        });
-        return new Response(body);
-      });
-
-    it('gives up on a connection that hangs, so that it can be tried again (AC-8.5)', async () => {
-      vi.useFakeTimers();
-      stall();
-      const seen: number[] = [];
-      const result = download('mal.glb', (bytes) => seen.push(bytes)).catch((error: Error) => error.message);
-      await vi.advanceTimersByTimeAsync(5_000);
-      expect(seen).toEqual([10]);
-      await vi.advanceTimersByTimeAsync(30_000);
-      expect(await result).toContain('mal.glb');
-    });
-
-    it('waits patiently as long as any file is still arriving', async () => {
-      vi.useFakeTimers();
-      stall();
-      let failed = false;
-      download('mal.glb', () => {}).catch(() => (failed = true));
-      for (let i = 0; i < 12; i++) {
-        await vi.advanceTimersByTimeAsync(5_000);
-        void download('jar.glb', () => {}).catch(() => {});
-      }
-      expect(failed).toBe(false);
-    });
-
-    it('unpacks gzip, whether or not the server already had the browser do it', async () => {
-      const plain = new Uint8Array([0xab, 0x4b, 0x54, 0x58, 1, 2, 3]);
-      for (const data of [plain, new Uint8Array(gzipSync(plain))]) expect(new Uint8Array(await unzip(data.buffer))).toEqual(plain);
-    });
+  it('mixes the four layers of the lettering again, and leaves what comes before them alone', () => {
+    const file = new Uint8Array(100 + 8);
+    file.set([1, 2, 3]);
+    new DataView(file.buffer).setBigUint64(80, 100n, true); // where the first picture begins
+    file.set([10, 11, 20, 21, 30, 31, 40, 41], 100);
+    const mixed = new Uint8Array(mix(file.buffer));
+    expect([...mixed.subarray(100)]).toEqual([10, 20, 30, 40, 11, 21, 31, 41]);
+    expect([...mixed.subarray(0, 100)]).toEqual([...file.subarray(0, 100)]);
   });
 
   it('reports progress by bytes and never says 100% early (AC-8.4)', () => {

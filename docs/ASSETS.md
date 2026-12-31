@@ -6,7 +6,7 @@ Written by `npm run assets`; do not edit by hand. `npm run assets:check` tests t
 
 - Bagel Fat One and Plus Jakarta Sans, both under the SIL Open Font License 1.1, from the `@fontsource` packages.
 
-**Total download:** 1882.2 kB, and 1372.8 kB of sound once the board is there.
+**Total download:** 1326.9 kB, and 1372.8 kB of sound once the board is there.
 
 ## Models
 
@@ -54,8 +54,12 @@ GLB with Meshopt compression. 1 unit is 1 tile, forward is +z, and the origin is
 
 | File | Size | Bytes | Content |
 |---|---|---|---|
-| `atlas.ktx2.gz` | 1024 × 1024, plain RGBA, gzip | 1038.2 kB | Distance to the nearest edge, so lettering stays sharp at any zoom. Red: tile names. Green: prices. Blue: rim patterns and icons |
+| `atlas.ktx2` | 1024 × 1024, plain RGBA, one layer after the other, gzip, in 4 pieces | 402.3 kB | Distance to the nearest edge, so lettering stays sharp at any zoom. Red: tile names. Green: prices. Blue: rim patterns and icons |
 | `wood.webp` | 512 × 512 | 9.1 kB | Table planks, tiling |
+
+## Dice
+
+`throws.bin`, 80.5 kB: a hundred throws of two dice, recorded from the physics engine sixty times a second. The page shows them as they are and in the mirror, which makes two hundred. How they are packed is in `apps/web/src/scene/recording.ts`.
 
 ## Sound
 

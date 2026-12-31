@@ -4,7 +4,6 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { gunzipSync } from 'node:zlib';
 
 const NAMES = [
   // The game this one must not be mistaken for, its makers, its mascot, and what stands on its boards and cards.
@@ -31,7 +30,7 @@ try {
       if (!entry.isFile() || entry.name.endsWith('.map')) continue; // maps stay on this computer
       const path = join(entry.parentPath, entry.name);
       const bytes = readFileSync(path);
-      const text = `${entry.name}\n${(entry.name.endsWith('.gz') ? gunzipSync(bytes) : bytes).toString('latin1')}`;
+      const text = `${entry.name}\n${bytes.toString('latin1')}`;
       files++;
       for (const { 0: name, index } of text.matchAll(pattern)) {
         hits++;

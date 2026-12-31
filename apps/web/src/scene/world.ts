@@ -103,7 +103,7 @@ export class World {
   constructor(stage: Stage, files: ReadonlyMap<string, Asset>) {
     this.#stage = stage;
     this.#files = files;
-    this.materials = new Materials(files.get('atlas.ktx2.gz')!.texture!, files.get('wood.webp')!.texture!);
+    this.materials = new Materials(files.get('atlas.ktx2')!.texture!, files.get('wood.webp')!.texture!);
 
     // ---- Light
     Object.assign(this.#sun.shadow.camera, { left: -8.2, right: 8.2, top: 8.2, bottom: -8.2, near: 1, far: 26 });

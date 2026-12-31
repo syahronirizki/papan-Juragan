@@ -17,9 +17,10 @@
       0.37
     ]
   },
-  "atlas.ktx2.gz": {
-    "bytes": 1063075,
-    "stage": "board"
+  "atlas.ktx2": {
+    "bytes": 411924,
+    "stage": "board",
+    "pieces": 4
   },
   "ayam.glb": {
     "bytes": 36188,
@@ -308,6 +309,10 @@
       0.77,
       0.43
     ]
+  },
+  "throws.bin": {
+    "bytes": 82477,
+    "stage": "dice"
   },
   "warung.glb": {
     "bytes": 14572,
