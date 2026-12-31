@@ -250,6 +250,27 @@ function mal(): Part {
   return part.add(block(0.09, 0.045, 0.09), { color: '#9AA5AB' }, [-0.18, 0.74, -0.05]);
 }
 
+/** One to four houses in a row along the tile, each wide enough to be counted from the table view. */
+function rumah(count: number): Part {
+  const part = new Part();
+  for (let i = 0; i < count; i++) {
+    const x = (i - (count - 1) / 2) * 0.2;
+    part.add(block(0.15, 0.13, 0.17), WALL, [x, 0, 0]).add(hip(0.19, 0.21, 0.11, 0.05), ACCENT, [x, 0.13, 0]);
+    part.add(panel(0.045, 0.085), TIMBER, [x - 0.03, 0.002, 0.086]).add(panel(0.035, 0.04), glass(), [x + 0.038, 0.055, 0.086]);
+  }
+  return part;
+}
+
+function hotel(): Part {
+  // As wide as four houses and three times as high, with rows of lit windows and a sign on the roof.
+  const part = new Part().add(block(0.66, 0.05, 0.4), STONE).add(block(0.6, 0.46, 0.3, 0.012), WALL, [0, 0.05, -0.02]);
+  for (let row = 0; row < 4; row++)
+    for (let col = 0; col < 7; col++)
+      for (const [z, turn] of [[0.131, 0], [-0.171, Math.PI]] as const) part.add(panel(0.05, 0.062), lit(row * 7 + col), [-0.24 + col * 0.08, 0.15 + row * 0.088, z], [0, turn, 0]);
+  part.add(block(0.66, 0.035, 0.36), ACCENT, [0, 0.51, -0.02]).add(block(0.24, 0.02, 0.12), ACCENT, [0, 0.13, 0.17]);
+  return part.add(block(0.42, 0.12, 0.05), ACCENT, [0, 0.545, 0.04]).add(panel(0.13, 0.075), glass(), [0, 0.052, 0.132]);
+}
+
 // ---------------------------------------------------------------- Around the board
 
 function market(): Part {
@@ -763,6 +784,11 @@ export const MODELS: Record<string, Model> = {
   ruko: { stage: 'buildings', maxTriangles: 1500, parts: { ruko: ruko() } },
   pasar: { stage: 'buildings', maxTriangles: 1500, parts: { pasar: pasar() } },
   mal: { stage: 'buildings', maxTriangles: 1800, parts: { mal: mal() } },
+  rumah1: { stage: 'buildings', maxTriangles: 300, parts: { rumah1: rumah(1) } },
+  rumah2: { stage: 'buildings', maxTriangles: 600, parts: { rumah2: rumah(2) } },
+  rumah3: { stage: 'buildings', maxTriangles: 900, parts: { rumah3: rumah(3) } },
+  rumah4: { stage: 'buildings', maxTriangles: 1200, parts: { rumah4: rumah(4) } },
+  hotel: { stage: 'buildings', maxTriangles: 1500, parts: { hotel: hotel() } },
   die: { stage: 'tokens', maxTriangles: 320, parts: { die: die() }, centred: true },
   coin: { stage: 'tokens', maxTriangles: 300, parts: { coin: coin() } },
   becak: token(becak(), { sway: 0.015, spin: true }),

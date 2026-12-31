@@ -129,6 +129,15 @@
       0.43
     ]
   },
+  "hotel.glb": {
+    "bytes": 27592,
+    "stage": "buildings",
+    "size": [
+      0.66,
+      0.67,
+      0.43
+    ]
+  },
   "islands.glb": {
     "bytes": 56044,
     "stage": "board",
@@ -253,6 +262,42 @@
       0.52,
       0.52,
       0.3
+    ]
+  },
+  "rumah1.glb": {
+    "bytes": 4684,
+    "stage": "buildings",
+    "size": [
+      0.19,
+      0.24,
+      0.21
+    ]
+  },
+  "rumah2.glb": {
+    "bytes": 6524,
+    "stage": "buildings",
+    "size": [
+      0.39,
+      0.24,
+      0.21
+    ]
+  },
+  "rumah3.glb": {
+    "bytes": 8400,
+    "stage": "buildings",
+    "size": [
+      0.59,
+      0.24,
+      0.21
+    ]
+  },
+  "rumah4.glb": {
+    "bytes": 10196,
+    "stage": "buildings",
+    "size": [
+      0.79,
+      0.24,
+      0.21
     ]
   },
   "stall.glb": {

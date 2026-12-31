@@ -44,9 +44,15 @@ const SIGNS: Record<string, (typeof ICONS)[number]> = {
   macet: 'macet',
   bandara: 'bandara',
 };
-const BUILDINGS = ['warung', 'ruko', 'pasar', 'mal'] as const;
-/** How high the foot of a flag is in each, by level. The pole goes through the roof, so that the cloth is just above it. */
-const FEET = [0, 0, 0.17, 0.22, 0.42] as const;
+/**
+ * What stands on a tile, by level: shops, or in Klasik one to four houses and a hotel. `feet` is how high the foot of a
+ * flag is in each. The pole goes through the roof, so that the cloth is just above it.
+ */
+const BUILDINGS = {
+  shops: { names: ['warung', 'ruko', 'pasar', 'mal'], feet: [0, 0.17, 0.22, 0.42] },
+  houses: { names: ['rumah1', 'rumah2', 'rumah3', 'rumah4', 'hotel'], feet: [0.1, 0.1, 0.1, 0.1, 0.3] },
+} as const;
+type Style = keyof typeof BUILDINGS;
 const UP = new Vector3(0, 1, 0);
 
 /** The same vertices with room for per-instance attributes, so that the shared asset stays as it was. */
@@ -74,7 +80,7 @@ export class World {
   readonly #owners: (number | null)[] = Array.from({ length: TILES }, () => null);
   readonly #mortgaged = new Uint8Array(TILES);
   readonly #plates: InstancedMesh;
-  readonly #buildings: InstancedMesh[];
+  readonly #rows: Record<Style, readonly InstancedMesh[]>;
   readonly #flags: InstancedMesh;
   readonly #blobs: InstancedMesh;
   readonly #sun = new DirectionalLight();
@@ -120,7 +126,8 @@ export class World {
 
     // ---- Buildings and owner flags
     const cities = board.tiles.filter(({ type }) => type === 'city').length;
-    this.#buildings = BUILDINGS.map((name) => this.many(`${name}.glb`, 'paint', cities));
+    const row = (style: Style) => BUILDINGS[style].names.map((name) => this.many(`${name}.glb`, 'paint', cities));
+    this.#rows = { shops: row('shops'), houses: row('houses') };
     this.#flags = this.many('flag.glb', 'paint', TILES);
 
     // ---- Around the board
@@ -195,7 +202,19 @@ export class World {
     this.#show(this.#flags, count);
   }
 
-  /** 0 for none, then warung, ruko, pasar, mal. */
+  /** Klasik has houses and hotels, the other modes shops. */
+  setHouses(on: boolean): void {
+    const style = on ? 'houses' : 'shops';
+    if (style === this.#style) return;
+    this.#levels.forEach((level, tile) => level && this.setLevel(tile, 0));
+    this.#style = style;
+  }
+  #style: Style = 'shops';
+  get #buildings(): readonly InstancedMesh[] {
+    return this.#rows[this.#style];
+  }
+
+  /** 0 for none, then what BUILDINGS says. */
   setLevel(tile: number, level: number): void {
     this.#levels[tile] = level;
     this.#setField(tile, 1);
@@ -269,14 +288,14 @@ export class World {
 
   /** What a click on a tile can hit. */
   get tiles(): readonly InstancedMesh[] {
-    return (this.#clickable ??= [this.#plates, ...this.#buildings]);
+    return (this.#clickable ??= [this.#plates, ...this.#rows.shops, ...this.#rows.houses]);
   }
   #clickable: InstancedMesh[] | null = null;
 
   /** In the corner of the tile, or on the roof of what stands there: seen from the other side of the board, that hides the tile. */
   #flagAt(tile: number, size = 1, building = 1): Matrix4 {
     const level = this.#levels[tile]!;
-    const at = level ? this.onTile(tile, -0.04, PLATE_TOP + FEET[level]! * building, BUILDING_BACK) : this.onTile(tile, -0.385, PLATE_TOP, 0.385);
+    const at = level ? this.onTile(tile, -0.04, PLATE_TOP + BUILDINGS[this.#style].feet[level - 1]! * building, BUILDING_BACK) : this.onTile(tile, -0.385, PLATE_TOP, 0.385);
     return at.scale((level ? this.#at.set(3.9, 3.1, 3.1) : this.#at.setScalar(1)).multiplyScalar(Math.max(size, 0.001)));
   }
 

@@ -15,7 +15,7 @@ test('AC-1.2 AC-8.3 the gallery shows every asset without a missing file or a sh
   await page.goto('/?scene=gallery&quality=sedang');
   await shown(page);
   await expect(page.getByRole('alert')).toBeHidden(); // no plain shapes
-  expect(files).toHaveLength(26);
+  expect(files).toHaveLength(31);
   expect(files.every((status) => status === 200)).toBe(true);
   // A broken shader leaves a program that cannot run.
   expect(await page.evaluate(() => window.__juragan.stage.renderer.info.programs!.every((program) => !(program as { diagnostics?: unknown }).diagnostics))).toBe(true);
@@ -80,29 +80,30 @@ const BUDGETS = {
 
 test.describe('on a screen with three device pixels to a point', () => {
   test.use({ deviceScaleFactor: 3, viewport: { width: 480, height: 270 } });
-  for (const [level, budget] of Object.entries(BUDGETS))
-    test(`AC-2.4 AC-9.5 the stress scene fits the budget of level ${level}`, async ({ page }) => {
-      await page.goto(`/?scene=stress&quality=${level}`);
-      await shown(page);
-      const most = await page.evaluate(async () => {
-        const { stage, metrics } = window.__juragan;
-        const top = { calls: 0, triangles: 0, pixelRatio: 0, textureMB: 0 };
-        for (let i = 0; i < 6; i++) {
-          stage.touch();
-          await new Promise(requestAnimationFrame);
-          const now = metrics();
-          for (const name of Object.keys(top) as (keyof typeof top)[]) top[name] = Math.max(top[name], now[name]);
-        }
-        return top;
+  for (const [scene, what] of [['stress', 'the stress scene'], ['houses', 'the most that can stand on the board in Klasik']])
+    for (const [level, budget] of Object.entries(BUDGETS))
+      test(`AC-2.4 AC-9.5 ${what} fits the budget of level ${level}`, async ({ page }) => {
+        await page.goto(`/?scene=${scene}&quality=${level}`);
+        await shown(page);
+        const most = await page.evaluate(async () => {
+          const { stage, metrics } = window.__juragan;
+          const top = { calls: 0, triangles: 0, pixelRatio: 0, textureMB: 0 };
+          for (let i = 0; i < 6; i++) {
+            stage.touch();
+            await new Promise(requestAnimationFrame);
+            const now = metrics();
+            for (const name of Object.keys(top) as (keyof typeof top)[]) top[name] = Math.max(top[name], now[name]);
+          }
+          return top;
+        });
+        test.info().annotations.push({ type: level, description: JSON.stringify(most) });
+        console.log(scene, level, JSON.stringify(most));
+        expect(most.calls).toBeGreaterThan(10);
+        expect(most.calls).toBeLessThanOrEqual(budget.calls);
+        expect(most.triangles).toBeLessThanOrEqual(budget.triangles);
+        expect(most.pixelRatio).toBe(budget.pixelRatio);
+        expect(most.textureMB).toBeLessThanOrEqual(budget.textureMB);
       });
-      test.info().annotations.push({ type: level, description: JSON.stringify(most) });
-      console.log(level, JSON.stringify(most));
-      expect(most.calls).toBeGreaterThan(10);
-      expect(most.calls).toBeLessThanOrEqual(budget.calls);
-      expect(most.triangles).toBeLessThanOrEqual(budget.triangles);
-      expect(most.pixelRatio).toBe(budget.pixelRatio);
-      expect(most.textureMB).toBeLessThanOrEqual(budget.textureMB);
-    });
 });
 
 for (const level of ['tinggi', 'sedang'])

@@ -54,15 +54,16 @@ export function gallery(stage: Stage, world: World, files: ReadonlyMap<string, A
   };
 }
 
-/** Four players, 26 tiles owned, 40 building levels, night, and dice in motion. */
-export function stress(stage: Stage, world: World, files: ReadonlyMap<string, Asset>): DebugScene {
+/** Four players, 26 tiles owned, 40 building levels, night, and dice in motion. With `houses` as many as Klasik can have: 12 hotels and 32 houses. */
+export function stress(stage: Stage, world: World, files: ReadonlyMap<string, Asset>, houses = false): DebugScene {
   const cities: number[] = [];
   board.tiles.forEach((tile, index) => tile.type === 'city' && cities.push(index));
   const owned = [...cities, ...board.tiles.flatMap((tile, index) => (tile.type === 'transport' ? [index] : []))].slice(0, 26);
   owned.forEach((tile, i) => world.setOwner(tile, i % 4));
-  let left = 40;
+  world.setHouses(houses);
+  let left = houses ? 92 : 40;
   cities.forEach((tile, i) => {
-    const level = Math.min(left, [4, 3, 2, 1][i % 4]!);
+    const level = Math.min(left, houses ? [5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 4, 4, 4, 4, 4, 4, 3, 2, 2, 1][i]! : [4, 3, 2, 1][i % 4]!);
     left -= level;
     if (level) world.setLevel(tile, level);
   });

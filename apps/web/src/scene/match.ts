@@ -1,5 +1,5 @@
 // A match on the board. It plays what happened, and afterwards makes sure that the board shows what the server says.
-import { RULES, type GameEvent, type PublicState } from '@juragan/engine';
+import { HOTEL, RULES, rulesOf, type GameEvent, type PublicState } from '@juragan/engine';
 import { BoxGeometry, Color, CylinderGeometry, Group, InstancedBufferAttribute, InstancedMesh, MathUtils, Matrix4, Mesh, MeshBasicMaterial, Quaternion, Raycaster, RingGeometry, Vector2, Vector3 } from 'three';
 import { LAMP, PLAYER_COLORS, tileColor } from '../colors.ts';
 import { soundOf, type Effect } from '../sound.ts';
@@ -258,6 +258,7 @@ export class MatchView {
     this.#cast = cast;
     this.#state = state;
     let wrong = 0;
+    if (state) world.setHouses(rulesOf(state.mode).maxLevel === HOTEL);
     for (let tile = 0; tile < TILES; tile++) {
       const { owner, level, mortgaged } = state?.tiles[tile] ?? { owner: null, level: 0, mortgaged: false };
       if (world.ownerOf(tile) !== owner) wrong++;

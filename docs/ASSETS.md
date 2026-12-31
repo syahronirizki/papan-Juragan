@@ -6,7 +6,7 @@ Written by `npm run assets`; do not edit by hand. `npm run assets:check` tests t
 
 - Bagel Fat One and Plus Jakarta Sans, both under the SIL Open Font License 1.1, from the `@fontsource` packages.
 
-**Total download:** 1762.2 kB, and 1372.8 kB of sound once the board is there.
+**Total download:** 1818.2 kB, and 1372.8 kB of sound once the board is there.
 
 ## Models
 
@@ -24,6 +24,11 @@ GLB with Meshopt compression. 1 unit is 1 tile, forward is +z, and the origin is
 | `ruko.glb` | 502 | 0.52 × 0.52 × 0.30 | 14.4 kB |  |
 | `pasar.glb` | 1176 | 0.68 × 0.55 × 0.48 | 15.3 kB |  |
 | `mal.glb` | 1652 | 0.68 × 0.79 × 0.50 | 52.6 kB |  |
+| `rumah1.glb` | 80 | 0.19 × 0.24 × 0.21 | 4.6 kB |  |
+| `rumah2.glb` | 160 | 0.39 × 0.24 × 0.21 | 6.4 kB |  |
+| `rumah3.glb` | 240 | 0.59 × 0.24 × 0.21 | 8.2 kB |  |
+| `rumah4.glb` | 320 | 0.79 × 0.24 × 0.21 | 10.0 kB |  |
+| `hotel.glb` | 790 | 0.66 × 0.67 × 0.43 | 26.9 kB |  |
 | `die.glb` | 296 | 0.30 × 0.30 × 0.30 | 6.0 kB |  |
 | `coin.glb` | 280 | 0.15 × 0.02 × 0.15 | 7.4 kB |  |
 | `becak.glb` | 1712 | 0.27 × 0.33 × 0.44 | 36.8 kB | idle, hop, cheer, slump |

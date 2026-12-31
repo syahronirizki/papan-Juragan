@@ -88,7 +88,7 @@ export function openTable(stage: Stage, scene: string | null, changed: (percent:
       files = new Map(loaded);
       const built = (world = new World(stage, files));
       if (scene === 'gallery') debug = gallery(stage, built, files);
-      if (scene === 'stress') debug = stress(stage, built, files);
+      if (scene === 'stress' || scene === 'houses') debug = stress(stage, built, files, scene === 'houses');
       if (scene === null) match = new MatchView(stage, built, files);
       stage.onLevel = (level) => built.setQuality(level);
       if (scene !== 'gallery') stage.showTable(0);

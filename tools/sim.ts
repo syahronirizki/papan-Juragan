@@ -49,7 +49,7 @@ function row(mode: ModeId, players: number, matches: number): string {
   const average = (value: number, digits = 0) => (value / matches).toFixed(digits);
   const percent = (value: number) => ((100 * value) / matches).toFixed(0);
   return [
-    `${mode.padEnd(8)} ${players}p  cap ${String(MODES[mode].rounds[players]).padStart(2)} rounds`,
+    `${mode.padEnd(8)} ${players}p  cap ${String(MODES[mode].rounds?.[players] ?? 'no').padStart(2)} rounds`,
     `avg ${average(sum.rounds, 1)} rounds, ${average(sum.turns)} turns, ~${average((sum.turns * SECONDS_PER_TURN) / 60)} min`,
     `bankruptcy ${percent(sum.bankruptcy)}%`,
     `ended early ${percent(sum.early)}%`,

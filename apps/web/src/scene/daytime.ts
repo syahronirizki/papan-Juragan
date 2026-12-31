@@ -10,7 +10,7 @@ const CITIES = TILES.flatMap(({ type }, index) => (type === 'city' ? [index] : [
 export function daytime(state: PublicState): number {
   const { mode, step, round, cap, turn, players } = state;
   if (step.type === 'over') return 1;
-  if (mode !== 'tuntas' && mode !== 'klasik') return Math.min(Math.max((round - 1 + turn / players.length) / cap, 0), 1);
+  if (cap !== null && mode !== 'tuntas' && mode !== 'klasik') return Math.min(Math.max((round - 1 + turn / players.length) / cap, 0), 1);
   // Nobody knows how many rounds these take. Selling the cities takes the first part, so that brings dusk; what comes
   // after is one player pulling away from the others, and that brings the night.
   const dealt = rulesOf(mode).startDeeds * players.length;
