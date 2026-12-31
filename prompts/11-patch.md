@@ -29,6 +29,7 @@ No criterion of `spec/acceptance.md` may get worse. No new packages without aski
 | 1.0.9 | The full classic rules in Klasik: houses and hotels that can run out, auctions after a bankruptcy, no limit of rounds, dice for who starts, a list of payments, and reasons when something is not possible | live since 2026-12-31 |
 | 1.0.10 | The classic board with 40 tiles for Klasik, with two utilities and the choice at the income tax | live since 2026-12-31 |
 | 1.0.11 | The game loads on a poor line: nothing is asked for only once, and a first visit downloads about 3 MB instead of 5 | live since 2027-01-01 |
+| 1.0.12 | Giving up without leaving: a button "Menyerah", and the room stays open for the results and a rematch | approved on 2027-01-01, being built |
 
 ### 1.0.1
 
@@ -444,6 +445,33 @@ Looked at and left out:
 - **An older physics engine**, which is half as large. The recording saves more, and the pinned version stays.
 
 **Done when** tests that fail today show: the board is whole although every file breaks off four times; it is there although each script and the style sheet break off once, also the first script; never more than four files are under way; and the page says something before the first script has arrived. The new lettering unpacks to exactly the same bytes as the old one. Every recorded throw ends with both dice flat in the tray and never passes through the tray or the other die, mirrored too, and all 36 pairs of numbers show right. No visit loads the engine before somebody enters the Plaza. The table above is measured again with the finished page, all twelve visits on the four breaking lines end with a whole board, and on a good line it is as fast as before. The eight visits to the live site are repeated after the release. The tool that makes the poor line stays in `tools`. All other checks as for every patch, with whole matches in Firefox, WebKit and Edge, and both leak tests. The two live tests that are still open are repeated. Roni judges whether the dice still look real, and whether the board comes up on his Wi-Fi and phone.
+
+### 1.0.12
+
+Nobody reported a problem with 1.0.11 and Roni named no wishes, so this is the candidate noted in the list below since 1.0.10, measured again on 2027-01-01 with bots.
+
+Whoever has no chance left can only press "Keluar" today. A bot then plays on in their place, they cannot come back to the room, and the others have to beat that bot. Two players, 500 matches for each mode, from the moment when one has three times as much as the other, with 16 seconds for a turn:
+
+| Two players | Happens in | Still to play | One in ten longer than | The weaker one still won |
+|---|---|---|---|---|
+| Normal | 26% | 2.7 min | 8 min | never |
+| Tuntas | 61% | 3.5 min | 10 min | never |
+| Klasik | 84% | 4.0 min | 12 min | never |
+
+1. **A button "Menyerah" in the menu.**
+   - It does the same as going bankrupt. The land goes to the bank, or to the player one owes at that moment. In Klasik the bank auctions it.
+   - Whoever gives up stays in the room, can watch, sees the results and plays the rematch. With two players the match ends at once.
+   - Only when the game waits for that player, and not during an auction or an open trade. Otherwise the button is grey and says why.
+   - A question first says what happens to the land.
+   - The others read "Ani menyerah", and the results say "menyerah" instead of "bangkrut".
+   - Bots never give up, and nobody does because their time ran out.
+2. **"Keluar" tells the truth.** Somebody who is bankrupt is told today that a bot will play on for them, which is wrong. Everybody else gets a line that points to "Menyerah".
+
+With three or four players it is fair, but saves little: the richest player wins 90% of the matches when a bot goes on, and 91% when the weakest gives up (Normal, four players). The match gets 2 to 3 minutes shorter, and in Klasik about six more auctions may use that up. Whoever gives up still waits for the results while the others play on.
+
+The PRD gets a paragraph "Giving up" in section 3, and `docs/CLASSIC.md` a note, because the list of classic rules does not cover it. The server is released first, then the page.
+
+Looked at and left out: loading the decoration later. It would save about 130 of the 1,550 kB before the board is there.
 
 ## Later, or not at all
 
