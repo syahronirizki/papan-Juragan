@@ -1,11 +1,12 @@
-import { createMatch, playOut, type GameEvent } from '@juragan/engine';
+import { createMatch, earned, isPayment, playOut, type GameEvent, type ModeId } from '@juragan/engine';
 import { afterEach, describe, expect, it } from 'vitest';
 import { seeded } from '../../../packages/engine/test/helpers';
-import { byTurn, earned, sentence } from '../src/news';
+import { byTurn, payment, sentence } from '../src/news';
 import { change } from '../src/settings';
 
 const NAMES = ['Ani', 'Budi', 'Citra', 'Dewi'];
-const tell = (event: GameEvent, me = 0) => sentence(event, { me, name: (seat) => NAMES[seat]! });
+const reader = (me = 0, mode: ModeId = 'normal') => ({ me, mode, name: (seat: number) => NAMES[seat]! });
+const tell = (event: GameEvent, me = 0, mode?: ModeId) => sentence(event, reader(me, mode));
 
 /** These say nothing by themselves, because the event right before or after them does. */
 const SILENT = ['flightBooked'];
@@ -17,10 +18,12 @@ describe('what happened, in a sentence', () => {
     change({ language });
     const told = new Map<string, string | null>();
     for (let seed = 1; seed < 120; seed += 2) {
-      const start = createMatch({ mode: seed % 8 === 1 ? 'klasik' : 'cepat', players: ['a', 'b', 'c', 'd'] }, seeded(seed));
+      const mode = seed % 8 === 1 ? 'klasik' : 'cepat';
+      const start = createMatch({ mode, players: ['a', 'b', 'c', 'd'] }, seeded(seed));
       playOut(start, ['bold', 'careful', 'bold', 'careful'], seeded(seed + 1), (_, events) => {
         for (const event of events) {
-          const text = tell(event);
+          const text = tell(event, 0, mode);
+          if (isPayment(event)) expect(payment(event, reader(0, mode)), JSON.stringify(event)).toMatch(/Rp\d/);
           told.set(event.type, told.get(event.type) ?? text);
           if (text !== null) expect(text, JSON.stringify(event)).not.toMatch(/undefined|null|NaN|\{|\}|^[a-z]/);
         }
@@ -39,6 +42,32 @@ describe('what happened, in a sentence', () => {
     expect(tell(rent, 0)).toBe('You paid Rp40m rent to Budi.');
     expect(tell(rent, 1)).toBe('Ani paid Rp40m rent to you.');
     expect(tell({ type: 'turnStarted', seat: 0, round: 2 }, 0)).toBe('Your turn.');
+  });
+});
+
+describe('Klasik in a sentence', () => {
+  it('counts houses, and calls a hotel a hotel', () => {
+    const built = (level: number, mode: ModeId) => tell({ type: 'built', seat: 1, tile: 1, level, amount: 50 }, 0, mode);
+    expect(built(3, 'klasik')).toBe('Budi membangun di Kupang, sekarang 3 rumah.');
+    expect(built(5, 'klasik')).toBe('Budi membangun di Kupang, sekarang hotel.');
+    expect(built(3, 'normal')).toBe('Budi membangun Pasar di Kupang.');
+  });
+  it('names the interest on mortgaged land', () => {
+    expect(tell({ type: 'paid', seat: 0, to: null, amount: 12, reason: 'interest' }, 0, 'klasik')).toBe('Kamu membayar bunga gadai Rp12\u00a0jt.');
+  });
+});
+
+describe('a payment in a sentence', () => {
+  const goods = (cash: number) => ({ cash, tiles: [1], passes: 0 });
+  it('says who paid whom in a trade, whichever side the cash is on', () => {
+    const trade = (give: number, get: number): GameEvent => ({ type: 'tradeAccepted', trade: { from: 0, to: 1, give: goods(give), get: goods(get) } });
+    expect(payment(trade(120, 0), reader(0))).toBe('Kamu membayar Rp120\u00a0jt ke Budi dalam tukar-menukar.');
+    expect(payment(trade(0, 80), reader(0))).toBe('Budi membayar Rp80\u00a0jt ke kamu dalam tukar-menukar.');
+  });
+  it('says who gets what a bankrupt player has left', () => {
+    const out = (to: number | null): GameEvent => ({ type: 'bankrupt', seat: 1, to, cash: 35, tiles: [] });
+    expect(payment(out(0), reader(0))).toBe('Budi bangkrut. Sisa uang Rp35\u00a0jt untuk kamu.');
+    expect(payment(out(null), reader(0))).toBe('Budi bangkrut. Sisa uang Rp35\u00a0jt untuk bank.');
   });
 });
 

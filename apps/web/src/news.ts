@@ -1,17 +1,18 @@
 // What happened, in words: one sentence for an event. Shown beside the board, and read aloud by a screen reader.
-import { CARDS, TILES, type GameEvent, type Seat } from '@juragan/engine';
-import { language, money, t, type TextKey } from './i18n';
+import { CARDS, TILES, type GameEvent, type ModeId, type Opening, type Seat } from '@juragan/engine';
+import { inMode, language, levelName, money, t, type TextKey } from './i18n';
 
 export interface Reader {
   /** The player at this screen, or -1. */
   me: Seat;
+  mode: ModeId;
   name(seat: Seat): string;
 }
 
-const PAID: Record<Extract<GameEvent, { type: 'paid' }>['reason'], TextKey> = { rent: 'paidRent', tax: 'paidTax', card: 'paidCard', jam: 'paidJam', flight: 'paidFlight' };
+const PAID: Record<Extract<GameEvent, { type: 'paid' }>['reason'], TextKey> = { rent: 'paidRent', tax: 'paidTax', card: 'paidCard', jam: 'paidJam', flight: 'paidFlight', interest: 'paidInterest' };
 
 /** Null for an event that says nothing the one beside it does not say already. */
-export function sentence(event: GameEvent, { me, name }: Reader): string | null {
+export function sentence(event: GameEvent, { me, mode, name }: Reader): string | null {
   /** At the beginning of a sentence, and further on. */
   const who = (seat: Seat) => (seat === me ? t('You') : name(seat));
   const whom = (seat: Seat) => (seat === me ? t('you') : name(seat));
@@ -40,7 +41,7 @@ export function sentence(event: GameEvent, { me, name }: Reader): string | null 
     case 'jamLeft':
       return say(event.how === 'pass' ? 'jamPass' : event.how === 'doubles' ? 'jamDoubles' : 'jamFree');
     case 'built':
-      return say('built', { level: t(`level${event.level}` as TextKey) });
+      return say(inMode(mode, 'built'), { level: mode === 'klasik' ? levelName(mode, event.level).toLowerCase() : levelName(mode, event.level) });
     case 'tradeOffered':
     case 'tradeAccepted':
     case 'tradeRejected':
@@ -57,31 +58,23 @@ export function sentence(event: GameEvent, { me, name }: Reader): string | null 
   }
 }
 
-/** What it did to the cash of this player: more, less, or 0. */
-export function earned(event: GameEvent, seat: Seat): number {
-  switch (event.type) {
-    case 'salaryPaid':
-    case 'received':
-    case 'potCollected':
-    case 'sold':
-    case 'mortgaged':
-      return event.seat === seat ? event.amount : 0;
-    case 'bought':
-    case 'auctionEnded':
-    case 'built':
-    case 'redeemed':
-      return event.seat === seat ? -event.amount : 0;
-    case 'paid':
-      return event.seat === seat ? -event.amount : event.to === seat ? event.amount : 0;
-    case 'bankrupt':
-      return event.seat === seat ? -event.cash : event.to === seat ? event.cash : 0;
-    case 'tradeAccepted': {
-      const { from, to, give, get } = event.trade;
-      return seat === from ? get.cash - give.cash : seat === to ? give.cash - get.cash : 0;
-    }
-    default:
-      return 0;
-  }
+/** The same for the list of payments, where some events have more to say than beside the board. */
+export function payment(event: GameEvent, reader: Reader): string | null {
+  const who = (seat: Seat) => (seat === reader.me ? t('You') : reader.name(seat));
+  const whom = (seat: Seat | null) => (seat === null ? t('bank') : seat === reader.me ? t('you') : reader.name(seat));
+  if (event.type === 'bankrupt') return t('paidLast', { who: who(event.seat), whom: whom(event.to), cost: money(event.cash) });
+  if (event.type === 'built') return t('paidBuilding', { who: who(event.seat), tile: TILES[event.tile]!.name, cost: money(event.amount) });
+  if (event.type !== 'tradeAccepted') return sentence(event, reader);
+  const { from, to, give, get } = event.trade;
+  const [payer, payee] = give.cash > 0 ? [from, to] : [to, from];
+  return t('paidTrade', { who: who(payer), whom: whom(payee), cost: money(give.cash + get.cash) });
+}
+
+/** Who threw what to begin, and who does. */
+export function openingText(opening: Opening, { me, name }: Reader): string {
+  const throws = opening.map((round, i) => t(i === 0 ? 'opening' : 'openingAgain', { totals: round.map(({ seat, dice: [a, b] }) => `${seat === me ? t('you') : name(seat)} ${a + b}`).join(', ') }));
+  const first = opening.at(-1)!.reduce((best, one) => (one.dice[0] + one.dice[1] > best.dice[0] + best.dice[1] ? one : best)).seat;
+  return [...throws, t('begins', { who: first === me ? t('You') : name(first) })].join(' ');
 }
 
 export interface Entry {

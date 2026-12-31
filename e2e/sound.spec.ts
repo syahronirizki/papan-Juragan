@@ -16,7 +16,7 @@ test.use({
 });
 
 const DAY = publicView(moment((state, me) => state.turn === me && state.step.type === 'end' && state.round === 3));
-const DARK: PublicState = { ...DAY, round: DAY.cap, revision: DAY.revision + 1 };
+const DARK: PublicState = { ...DAY, round: DAY.cap!, revision: DAY.revision + 1 };
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const slide = (page: Page, name: string, value: number) => page.locator(`#${name}`).fill(String(value));
 const music = async (page: Page) => (await played(page)).filter((name) => name.endsWith('.webm'));

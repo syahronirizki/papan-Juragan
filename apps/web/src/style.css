@@ -1812,6 +1812,11 @@ dialog h3 {
   background: #c9d3e2;
 }
 
+/* A hotel takes the place of four houses. */
+.steps [data-hotel] {
+  width: 2.25rem;
+}
+
 .steps .has {
   background: var(--night);
 }

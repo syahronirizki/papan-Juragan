@@ -1,14 +1,14 @@
 // Decisions that need more than one button. Each shows what it leads to before it is confirmed, and closes by itself when
 // the match has moved on.
-import { legalActions, REGIONS, rentFor, RULES, rulesOf, TILES } from '@juragan/engine';
+import { afterSale, HOTEL, legalActions, REGIONS, rentFor, rulesOf, TILES, transferFee } from '@juragan/engine';
 import type { Goods, Option, PublicState, Seat, Trade } from '@juragan/engine';
 import { signal } from '@preact/signals';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { PLAYER_COLORS, tileColor } from './colors';
 import { closeDeed, costOf, doText, tradeResult } from './hud';
-import { money, t, type TextKey } from './i18n';
-import { Amount, BackButton, Main, nameOf, Picture, seatInfo, Sheet, tileName } from './parts';
-import { after, botsWant, mayOffer } from './preview';
+import { levelName, money, t } from './i18n';
+import { Amount, BackButton, Main, nameOf, Picture, seatInfo, Sheet, stock, tileName } from './parts';
+import { after, botsWant, cannotPayFee, mayOffer } from './preview';
 import { act, playing, room, selected, unanswered } from './room';
 import { close, open } from './screen';
 import { progress } from './standing';
@@ -44,11 +44,11 @@ function useMoment(state: PublicState, possible: boolean): void {
 const isBusy = (): boolean => playing.value || unanswered.value !== null || room.value!.phase !== 'playing';
 
 /** How far a city is built, and what comes on top or goes away. */
-function Steps({ level, next }: { level: number; next: number }) {
+function Steps({ level, next, of }: { level: number; next: number; of: number }) {
   return (
     <span class="steps">
-      {Array.from({ length: RULES.maxLevel }, (_, i) => (
-        <i key={i} class={i < Math.min(level, next) ? 'has' : i < level ? 'less' : i < next ? 'more' : ''} />
+      {Array.from({ length: of }, (_, i) => (
+        <i key={i} data-hotel={i + 1 === HOTEL || undefined} class={i < Math.min(level, next) ? 'has' : i < level ? 'less' : i < next ? 'more' : ''} />
       ))}
     </span>
   );
@@ -88,6 +88,9 @@ export function PropertySheet({ state, me }: { state: PublicState; me: Seat }) {
   const next = kind === 'fly' ? null : after(state, me, { type: kind, tile });
   const [was, will] = [state.tiles[tile]!, next?.tiles[tile]];
   const [before, then] = [rentFor(state, tile), next ? rentFor(next, tile) : 0];
+  // Without four houses for a hotel, its neighbours go down with it.
+  const falls = kind === 'sell' ? afterSale(state, tile) : [];
+  const left = kind === 'build' || kind === 'sell' || kind === 'freeBuild' ? stock(state) : null;
   const confirm = (event: SubmitEvent) => {
     event.preventDefault();
     if (isBusy()) return;
@@ -115,13 +118,13 @@ export function PropertySheet({ state, me }: { state: PublicState; me: Seat }) {
         <div class="choices" role="radiogroup" aria-label={t(kind)}>
           {tiles.map((one) => {
             const { level } = state.tiles[one]!;
-            const cost = costOf(kind, one);
+            const cost = costOf(state, kind, one);
             return (
               <label key={one} class="choice" style={{ '--region': tileColor(one) }}>
                 <input type="radio" name="tile" value={one} checked={one === tile} onChange={() => pick(one)} />
                 <span>
                   <b>{tileName(one)}</b>
-                  {TILES[one]!.type === 'city' && kind !== 'fly' && <Steps level={level} next={one !== tile ? level : (will?.level ?? level)} />}
+                  {TILES[one]!.type === 'city' && kind !== 'fly' && <Steps of={rulesOf(state.mode).maxLevel} level={level} next={next?.tiles[one]!.level ?? level} />}
                 </span>
                 {cost > 0 && <small>{money(cost)}</small>}
               </label>
@@ -134,19 +137,23 @@ export function PropertySheet({ state, me }: { state: PublicState; me: Seat }) {
           ) : (
             <>
               <p>
-                {will && will.level !== was.level && `${t('levelChange', { from: t(`level${was.level}` as TextKey), to: t(`level${will.level}` as TextKey) })} `}
+                {falls.length > 1
+                  ? `${t('regionDown', { region: REGIONS[regionOf(tile)!]!.name, cities: falls.map(({ tile, level }) => `${tileName(tile)} (${levelName(state.mode, level).toLowerCase()})`).join(', ') })} `
+                  : will && will.level !== was.level && `${t('levelChange', { from: levelName(state.mode, was.level), to: levelName(state.mode, will.level) })} `}
                 {next && t('cashLeft', { cost: money(next.players[me]!.cash) })}
               </p>
               <p class="change">
                 {t('rentFromTo', { tile: tileName(tile) })} <b>{money(before)}</b> {t('becomes')} <b class={then < before ? 'loss' : 'gain'}>{money(then)}</b>
               </p>
+              {kind === 'redeem' && was.feePaid && <p>{t('feePaid')}</p>}
+              {left && <p>{left}</p>}
             </>
           )}
         </div>
         <div class="buttons">
           <BackButton />
           <Main move={kind} busy={isBusy()} timed>
-            {doText(kind, tile)}
+            {doText(state, kind, tile)}
           </Main>
         </div>
       </form>
@@ -167,6 +174,7 @@ function Good({ state, tile, to, me }: { state: PublicState; tile: number; to: S
   return (
     <small>
       {'price' in info && money(info.price)}
+      {state.tiles[tile]!.mortgaged && ` ${t('inPawn')}`}
       {found && region && (found.completes ? (
         <b>{t(mine ? 'lastOne' : 'lastOneFor', { region, name })}</b>
       ) : (
@@ -229,6 +237,9 @@ export function TradeSheet({ state, me }: { state: PublicState; me: Seat }) {
   const trade: Trade = { from: me, to: partner.seat, give, get };
   const possible = mayOffer(state, trade);
   const name = nameOf(state, partner.seat);
+  const poor = cannotPayFee(state, trade);
+  const fee = (tiles: number[]) => money(transferFee(state, tiles));
+  const problem = poor === null ? t('tradeEmpty') : poor === me ? t('feeTooMuchMine', { cost: fee(get.tiles) }) : t('feeTooMuchTheirs', { name, cost: fee(give.tiles) });
   const last = seatInfo(state, partner.seat).bot ? get.tiles.find((tile) => progress(state, tile, me)?.completes) : undefined;
   const info = last === undefined ? null : TILES[last]!;
   const confirm = (event: SubmitEvent) => {
@@ -264,7 +275,7 @@ export function TradeSheet({ state, me }: { state: PublicState; me: Seat }) {
           <Side key={partner.seat} side="get" state={state} have={partner} goods={get} seat={partner.seat} to={me} me={me} onChange={setGet} />
         </div>
         <div class="result" aria-live="polite" data-testid="trade-result">
-          <p>{possible ? tradeResult(state, trade, me).join(' ') : t('tradeEmpty')}</p>
+          <p>{possible ? tradeResult(state, trade, me).join(' ') : problem}</p>
           {info && 'price' in info && <p>{t('botsWant', { tile: info.name, cost: money(botsWant(state.mode, info.price)) })}</p>}
         </div>
         <div class="buttons">

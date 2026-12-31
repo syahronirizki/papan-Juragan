@@ -1,5 +1,5 @@
 // A server that says what a test wants, for moments that would take a whole match to reach.
-import { chooseMove, createMatch, highlightsOf, newTally, playOut, publicView, reduce, waitingFor, type GameEvent, type MatchState, type ModeId, type PublicState } from '@juragan/engine';
+import { chooseMove, createMatch, highlightsOf, newTally, playOut, publicView, reduce, tileIndex, waitingFor, type GameEvent, type MatchState, type ModeId, type PublicState } from '@juragan/engine';
 import { PIECES, type ClientMessageInput, type ServerMessage, type Snapshot } from '@juragan/protocol';
 import type { Page } from '@playwright/test';
 import { seeded } from '../packages/engine/test/helpers.ts';
@@ -33,6 +33,16 @@ export function moment(fits: (state: PublicState, me: number) => boolean, mode: 
   throw new Error('no such moment');
 }
 
+/** Klasik with exactly this on the table, and the player at the screen begins. */
+export function table(change: (state: MatchState, me: number) => void, seats = 3): PublicState {
+  const state = createMatch({ mode: 'klasik', players: SEATS.slice(0, seats).map(({ id }) => id) }, seeded(1));
+  delete state.opening;
+  state.turn = meIn(state);
+  change(state, state.turn);
+  return publicView(state);
+}
+export const own = (state: MatchState, owner: number, level: number, ...ids: string[]): void => ids.forEach((id) => Object.assign(state.tiles[tileIndex(id)]!, { owner, level }));
+
 /** From here on the test is the server: `say` sends the page a message, and `heard` is what the page sent. */
 export async function serve(page: Page): Promise<void> {
   await page.addInitScript(() => {
@@ -63,7 +73,7 @@ export const say = (page: Page, message: ServerMessage) => page.evaluate((messag
 export const heard = (page: Page) => page.evaluate(() => (window as unknown as Fake).heard.splice(0));
 
 export function snapshotOf(match: PublicState | null, more: Partial<Snapshot> = {}): Snapshot {
-  return { phase: 'playing', mode: 'cepat', host: ME, seats: SEATS.slice(0, match?.players.length ?? 4), match, highlights: null, pausesLeft: 2, clock: null, now: 0, ...more };
+  return { phase: 'playing', mode: 'cepat', host: ME, seats: SEATS.slice(0, match?.players.length ?? 4), match, highlights: null, pausesLeft: 2, clock: null, now: 0, payments: [], ...more };
 }
 export const show = (page: Page, snapshot: Snapshot) => say(page, { t: 'snapshot', snapshot });
 

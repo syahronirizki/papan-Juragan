@@ -1,10 +1,11 @@
 // Pieces that several screens, panels and dialogs are made of.
-import { TILES, type PublicState, type Seat } from '@juragan/engine';
+import { hotelsLeft, housesLeft, TILES, type PublicState, type Seat } from '@juragan/engine';
 import type { Piece, SeatInfo } from '@juragan/protocol';
 import type { ComponentChildren, TargetedPointerEvent } from 'preact';
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { PLAYER_COLORS } from './colors';
 import { money, t } from './i18n';
+import type { Reader } from './news';
 import { allowed, called, deadline, mySeat, problem, room, status } from './room';
 import { PATTERNS, REGIONS as REGION_IDS, type Region } from './scene/layout';
 import { close } from './screen';
@@ -36,6 +37,13 @@ export const nameOf = (state: PublicState, seat: Seat): string => seatInfo(state
 export const tileName = (tile: number): string => TILES[tile]!.name;
 /** The player at this screen, or -1. */
 export const myself = (state: PublicState): Seat => state.players.findIndex(({ id }) => id === mySeat.value);
+
+/** For the sentences about what happens. */
+export const readerOf = (state: PublicState): Reader => ({ me: myself(state), mode: state.mode, name: (seat) => nameOf(state, seat) });
+
+/** How many houses and hotels are left, where they can run out. A match from before 1.0.9 may have more than there are. */
+export const stock = (state: PublicState): string | null =>
+  housesLeft(state) === Infinity ? null : t('stock', { houses: Math.max(housesLeft(state), 0), hotels: Math.max(hotelsLeft(state), 0) });
 
 // ---------------------------------------------------------------- The rim of a region
 

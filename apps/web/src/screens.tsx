@@ -1,15 +1,15 @@
 // Everything before and after a match, and the pages that can be opened from anywhere.
-import { netWorth, REGIONS, rentFor, RULES, rulesOf, MODES, TILES, worthOf, type ModeId, type PublicState, type Seat } from '@juragan/engine';
+import { earned, netWorth, REGIONS, rentFor, RULES, rulesOf, MODES, TILES, worthOf, type ModeId, type PublicState, type Seat } from '@juragan/engine';
 import { MAX_SEATS, PIECES } from '@juragan/protocol';
 import { signal } from '@preact/signals';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { PLAYER_COLORS, tileColor } from './colors';
-import { inMode, money, t, type TextKey } from './i18n';
-import { byTurn, earned, sentence } from './news';
+import { inMode, levelName, money, t, type TextKey } from './i18n';
+import { byTurn, payment, sentence } from './news';
 import { usePanel } from './panels';
-import { BackButton, BackToMatch, keyName, Main, myself, nameOf, Notice, Picture, seatInfo, Sheet, tileName } from './parts';
-import { alone, choosePiece, createRoom, enterPlaza, giveUp, joinRoom, leave, log, mySeat, nickname, practise, problem, purses, rejoin, room, roomCode, seatedIn, selected, send, status } from './room';
+import { BackButton, BackToMatch, keyName, Main, myself, nameOf, Notice, Picture, readerOf, seatInfo, Sheet, tileName } from './parts';
+import { alone, choosePiece, createRoom, enterPlaza, giveUp, joinRoom, leave, log, mySeat, nickname, payments, practise, problem, purses, rejoin, room, roomCode, seatedIn, selected, send, status } from './room';
 import { close, go, open } from './screen';
 import { ACTIONS, bind, change, DEFAULT_KEYS, settings, type Action, type Settings } from './settings';
 import { hear } from './speaker';
@@ -252,7 +252,7 @@ export function Results({ state }: { state: PublicState }) {
   const name = (seat: Seat) => nameOf(state, seat);
   return (
     <Plate title={winner === me ? t('resultsYou') : t('results', { name: name(winner) })} name="results">
-      <p>{reason === 'roundCap' ? t('endedCap', { n: state.cap }) : t('endedLast')}</p>
+      <p>{reason === 'roundCap' ? t('endedCap', { n: state.cap ?? state.round }) : t('endedLast')}</p>
       <ol class="ranking">
         {ranking.map(({ seat, netWorth }, place) => {
           const { cash, land, buildings } = worthOf(state, seat);
@@ -299,15 +299,31 @@ export function Results({ state }: { state: PublicState }) {
 
 // ---------------------------------------------------------------- What happened
 
-/** What the board has shown lately. It goes on while it is open. */
+const LISTS = ['happened', 'payments', 'ownMoney'] as const;
+
+/** What the board has shown lately, or every payment of the match. It goes on while it is open. */
 export function HistorySheet({ state }: { state: PublicState }) {
   const me = myself(state);
-  const name = (seat: Seat) => nameOf(state, seat);
-  const turns = byTurn(log.value);
+  const reader = readerOf(state);
+  const { name } = reader;
+  const [list, choose] = useState<(typeof LISTS)[number]>('happened');
+  const turns =
+    list === 'happened'
+      ? byTurn(log.value)
+      : byTurn(payments.value.map((event, id) => ({ id, event })).filter(({ event }) => list === 'payments' || event.type === 'turnStarted' || earned(event, me) !== 0)).filter(({ entries }) => entries.length > 0);
   return (
     <Sheet title={t('history')} name="history" timed>
+      <fieldset class="tabs">
+        <legend class="spoken">{t('what')}</legend>
+        {LISTS.map((one) => (
+          <label key={one}>
+            <input type="radio" name="list" value={one} checked={one === list} onChange={() => choose(one)} />
+            {t(one)}
+          </label>
+        ))}
+      </fieldset>
       <div class="say grouped history" tabIndex={0} role="region" aria-label={t('history')}>
-        {turns.length === 0 && <p>{t('noHistory')}</p>}
+        {turns.length === 0 && <p>{t(list === 'happened' ? 'noHistory' : 'noPayments')}</p>}
         {turns.map(({ id, start, entries }, i) => {
           const seat = start?.seat ?? (i === 0 ? state.turn : null);
           return (
@@ -319,7 +335,7 @@ export function HistorySheet({ state }: { state: PublicState }) {
               </h3>
               <ul>
                 {entries.map(({ id, event }) => {
-                  const text = sentence(event, { me, name });
+                  const text = (list === 'happened' ? sentence : payment)(event, reader);
                   const cash = earned(event, me);
                   return (
                     text && (
@@ -399,7 +415,7 @@ export function PlayerSheet({ state }: { state: PublicState }) {
                   <li key={tile}>
                     <button type="button" class="choice" style={{ '--region': tileColor(tile) }} onClick={() => showTile(tile)}>
                       <span>
-                        <b>{TILES[tile]!.name}</b> {level > 0 && <small>{t(`level${level}` as TextKey)}</small>}
+                        <b>{TILES[tile]!.name}</b> {level > 0 && <small>{levelName(state.mode, level)}</small>}
                       </span>
                       <small>{mortgaged ? t('inPawn') : t('rentNow', { cost: money(rentFor(state, tile)) })}</small>
                     </button>
@@ -614,8 +630,8 @@ const CHAPTERS = ['helpGoal', 'helpTurn', 'helpBuy', 'helpBuild', 'helpTrade', '
 
 export function HelpSheet() {
   const mode = room.value?.mode ?? 'normal';
-  const { salary, auctionStart, jamTurns } = rulesOf(mode);
-  const numbers = { salary: money(salary), start: money(auctionStart), tries: jamTurns, rounds: Math.max(...Object.values(MODES[mode].rounds)) };
+  const { salary, auctionStart, jamTurns, houseStock, hotelStock } = rulesOf(mode);
+  const numbers = { salary: money(salary), start: money(auctionStart), tries: jamTurns, houses: houseStock, hotels: hotelStock };
   return (
     <Sheet title={t('help')} name="help">
       <div class="say" tabIndex={0} role="region" aria-label={t('help')}>

@@ -1,5 +1,5 @@
 // The room as this player knows it: the connection, what the server said, and how far the board is in showing it.
-import { waitingFor } from '@juragan/engine';
+import { record, waitingFor } from '@juragan/engine';
 import type { GameEvent, Move, PublicState } from '@juragan/engine';
 import { CLOCK, CLOSE, createdRoomSchema, MAX_SEATS, nicknameSchema, parseServerMessage, PIECES, roomCodeSchema } from '@juragan/protocol';
 import type { ClientMessageInput, Emote, Piece, ServerMessage, Snapshot } from '@juragan/protocol';
@@ -44,6 +44,8 @@ export const lastCard = signal<string | null>(null);
 export const log = signal<readonly Entry[]>([]);
 const LOG_LENGTH = 60;
 let logged = 0;
+/** Every payment of the match up to what the board shows. The server has the same list, for whoever comes back. */
+export const payments = signal<readonly GameEvent[]>([]);
 /** Night has fallen on the table. */
 export const night = signal(false);
 /** The last emote, for whoever cannot see the bubble. */
@@ -67,6 +69,7 @@ const queue = new EventQueue({
     if (event.type === 'cardDrawn') lastCard.value = event.card;
     if (event.type === 'turnStarted') lastCard.value = null;
     log.value = [...log.value.slice(1 - LOG_LENGTH), { id: logged++, event }];
+    payments.value = record(payments.value, [event], (shown.value ?? room.value!.match)!);
   },
   reached: (match, played) =>
     batch(() => {
@@ -75,7 +78,7 @@ const queue = new EventQueue({
       playing.value = !queue.idle;
       if (!match) {
         lastRoll.value = lastCard.value = selected.value = null;
-        log.value = [];
+        log.value = payments.value = [];
       }
       // The deed may lie over the button that is needed now.
       if (!waited && isMine(match)) selected.value = null;
@@ -422,6 +425,7 @@ function take(snapshot: Snapshot): void {
   if (!isNews) return;
   lastRoll.value = lastCard.value = null; // nobody tells what was thrown or drawn in between
   log.value = [];
+  payments.value = snapshot.payments;
   queue.jump(snapshot.match);
 }
 

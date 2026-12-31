@@ -116,9 +116,10 @@ test('the leader has a mark, by net worth and not by cash', async ({ page }) => 
 
 test('the last round is announced', async ({ page }) => {
   const mine = publicView(moment((state, me) => state.turn === me && state.step.type === 'roll' && state.round === state.cap && state.doubles === 0 && !state.players[me]!.jam && !state.players[me]!.flight));
+  const cap = mine.cap!;
   const panel = page.getByTestId('controls');
-  await enter(page, snapshotOf({ ...mine, round: mine.cap - 1 }));
-  await expect(page.locator('.round')).toContainText(`Putaran ${mine.cap - 1} dari ${mine.cap}`);
+  await enter(page, snapshotOf({ ...mine, round: cap - 1 }));
+  await expect(page.locator('.round')).toContainText(`Putaran ${cap - 1} dari ${cap}`);
   await expect(panel).toBeVisible();
   await expect(panel).not.toContainText('Putaran terakhir');
   await show(page, snapshotOf({ ...mine, revision: mine.revision + 1 }));

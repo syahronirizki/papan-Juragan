@@ -1,8 +1,8 @@
 // Every screen, panel and dialog there is, each in a moment that shows a lot of it.
-import { legalActions, publicView, type PublicState } from '@juragan/engine';
+import { legalActions, publicView, record as keep, tileIndex, type GameEvent, type PublicState } from '@juragan/engine';
 import type { Snapshot } from '@juragan/protocol';
 import type { Page } from '@playwright/test';
-import { enter, ending, moment, record, say, SEATS, serve, show, snapshotOf } from './fake.ts';
+import { enter, ending, moment, own as put, record, say, SEATS, serve, show, snapshotOf, table } from './fake.ts';
 
 const can = (state: PublicState, me: number, type: string) => legalActions(state, me).some((option) => option.type === type);
 const mine = (state: PublicState, me: number) => state.turn === me;
@@ -43,6 +43,38 @@ export async function tell(page: Page, { seed = 3, from = 40, count = 60 } = {})
   for (const { events, match } of batches.slice(from, from + count)) await say(page, { t: 'events', events, match, ...clock() });
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); // straight to the end of it
 }
+
+// Klasik, with what only it has. Everybody has land and houses, and the bank is running out of them.
+const TOWN = ['semarang', 'yogyakarta', 'surabaya', 'bogor', 'tangerang', 'jakarta', 'ubud'];
+const klasik = (match: PublicState) => snapshotOf(match, { ...clock(), mode: 'klasik', seats: people });
+const houses = table((s, me) => {
+  put(s, me, 3, 'ambon', 'sorong', 'jayapura');
+  put(s, me, 0, 'padang', 'palembang');
+  put(s, (me + 1) % 4, 2, 'bogor', 'tangerang', 'jakarta');
+  put(s, (me + 2) % 4, 1, 'semarang', 'yogyakarta', 'surabaya');
+}, 4);
+const falling = table((s, me) => {
+  put(s, me, 5, 'ambon', 'sorong', 'jayapura');
+  put(s, (me + 1) % 4, 4, ...TOWN);
+  put(s, (me + 1) % 4, 2, 'denpasar');
+}, 4);
+const fees = table((s, me) => {
+  put(s, me, 0, 'kupang', 'padang', 'palembang');
+  put(s, (me + 1) % 4, 0, 'labuan-bajo', 'medan', 'manado', 'balikpapan');
+  for (const id of ['kupang', 'medan', 'manado']) s.tiles[tileIndex(id)]!.mortgaged = true;
+}, 4);
+const thrown: PublicState = {
+  ...table(() => undefined, 4),
+  opening: [[4, 5], [6, 3], [2, 1], [3, 6]].map((dice, seat) => ({ seat, dice: dice as [number, number] })).reduce<NonNullable<PublicState['opening']>>(([round], one) => [[...round!, one]], [[]]).concat([[{ seat: 0, dice: [5, 5] }, { seat: 1, dice: [2, 5] }, { seat: 3, dice: [1, 3] }]]),
+};
+/** Opens the deed of this tile with the keyboard. */
+const deed = (match: PublicState, id: string) => async (page: Page) => {
+  const from = match.players.find((player) => player.id === 's0')!.position;
+  for (let i = 0; i < (tileIndex(id) - from + match.tiles.length) % match.tiles.length; i++) await page.keyboard.press('ArrowLeft');
+};
+const long = record(2, 'klasik', 4);
+const paid = long.batches.slice(0, 200);
+const payments = paid.reduce<GameEvent[]>((sum, { events }, i) => keep(sum, events, paid[i - 1]?.match ?? long.start), []);
 
 type Shot = { snapshot?: Snapshot; then?: (page: Page) => Promise<unknown> };
 const key = (name: string) => (page: Page) => page.keyboard.press(name);
@@ -130,6 +162,27 @@ export const SHOTS: Record<string, Shot> = {
     then: async (page) => {
       await tell(page);
       await page.locator('.round').click();
+    },
+  },
+  /** The longest deed there is: a rent for a hotel, three reasons and what is left in the bank. */
+  hotel: { snapshot: klasik(falling), then: deed(falling, 'sorong') },
+  reasons: { snapshot: klasik(houses), then: deed(houses, 'padang') },
+  houses: { snapshot: klasik(houses), then: key('b') },
+  falling: { snapshot: klasik(falling), then: key('b') },
+  fees: {
+    snapshot: klasik(fees),
+    then: async (page) => {
+      await page.keyboard.press('t');
+      await page.locator('[name=give-tiles]').first().check();
+      await page.locator('.pick', { hasText: 'Medan' }).locator('input').check();
+    },
+  },
+  opening: { snapshot: klasik(thrown) },
+  payments: {
+    snapshot: { ...klasik(paid.at(-1)!.match), payments },
+    then: async (page) => {
+      await page.locator('.round').click();
+      await page.locator('[name=list]').nth(1).check({ force: true });
     },
   },
   // Nobody owns more tiles than whoever leads here.

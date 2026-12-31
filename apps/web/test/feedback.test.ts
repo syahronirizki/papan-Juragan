@@ -6,8 +6,7 @@ import { CameraRig, tableView } from '../src/scene/camera.ts';
 import { daytime, NIGHT } from '../src/scene/daytime.ts';
 import { knocksOf, secondsOf, tumble } from '../src/scene/dice.ts';
 
-const rolls = (seed: number) => () => 0 * seed;
-const start = (mode: 'cepat' | 'normal' | 'tuntas' | 'klasik', players = 4) => createMatch({ mode, players: ['a', 'b', 'c', 'd'].slice(0, players) }, rolls(1));
+const start = (mode: 'cepat' | 'normal' | 'tuntas' | 'klasik', players = 4) => createMatch({ mode, players: ['a', 'b', 'c', 'd'].slice(0, players) }, seeded(1));
 const cities = TILES.flatMap(({ type }, index) => (type === 'city' ? [index] : []));
 const own = (state: MatchState, count: number, seat: (i: number) => number): MatchState => ({
   ...state,
@@ -18,9 +17,9 @@ describe('time of day', () => {
   test('follows the rounds when their number is known', () => {
     const state = start('normal');
     expect(daytime(state)).toBe(0);
-    expect(daytime({ ...state, round: state.cap / 2 + 1 })).toBeCloseTo(0.5);
-    expect(daytime({ ...state, round: state.cap * 0.75 + 1 })).toBeCloseTo(NIGHT);
-    expect(daytime({ ...state, round: state.cap * 0.75, turn: 3 })).toBeLessThan(NIGHT);
+    expect(daytime({ ...state, round: state.cap! / 2 + 1 })).toBeCloseTo(0.5);
+    expect(daytime({ ...state, round: state.cap! * 0.75 + 1 })).toBeCloseTo(NIGHT);
+    expect(daytime({ ...state, round: state.cap! * 0.75, turn: 3 })).toBeLessThan(NIGHT);
   });
 
   test('in Tuntas selling all cities brings dusk, and the lead of one player brings the night', () => {

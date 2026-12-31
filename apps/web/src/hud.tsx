@@ -1,16 +1,16 @@
 // Everything around the board during a match: who plays, what to do now, and the deed of a tile.
 // What is offered comes from legalActions, so nothing here knows the rules.
-import { buildingSale, CARDS, legalActions, mortgageValue, netWorth, redeemCost, REGIONS, rentFor, RULES, rulesOf, TILES, waitingFor } from '@juragan/engine';
-import type { Goods, Move, Option, PublicState, Seat, Trade } from '@juragan/engine';
+import { afterSale, buildingSale, CARDS, HOTEL, legalActions, mortgageValue, needsToBuild, netWorth, redeemPrice, REGION_TILES, REGIONS, rentAt, rentFor, RULES, rulesOf, TILES, transferFee, waitingFor, whyNot } from '@juragan/engine';
+import type { CityTile, Goods, Move, Obstacle, Option, PublicState, Seat, Trade } from '@juragan/engine';
 import { EMOTE_GAP, EMOTES, type Emote } from '@juragan/protocol';
 import { Fragment, type ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { PLAYER_COLORS, tileColor } from './colors';
 import { startProperty, type PropertyKind } from './dialogs';
-import { inMode, language, money, t, type TextKey } from './i18n';
-import { sentence } from './news';
+import { inMode, language, levelName, money, t, type TextKey } from './i18n';
+import { openingText, sentence } from './news';
 import { usePanel } from './panels';
-import { Amount, Band, Cash, Countdown, Key, Main, myself, nameOf, Notice, Picture, seatInfo, Sign, tileName } from './parts';
+import { Amount, Band, Cash, Countdown, Key, Main, myself, nameOf, Notice, Picture, readerOf, seatInfo, Sign, stock, tileName } from './parts';
 import { after, afterTrade, gains } from './preview';
 import { act, alone, lastCard, lastRoll, log, mySeat, playing, room, said, selected, send, shown, unanswered } from './room';
 import { open } from './screen';
@@ -95,7 +95,7 @@ function Top({ state, me }: { state: PublicState; me: Seat }) {
     <header class="top" ref={panel}>
       <button type="button" class="round" data-key="history" title={t('history')} aria-haspopup="dialog" onClick={() => open('history')}>
         <span>
-          <span>{t(isLast(state) ? 'lastRound' : 'round', { round: state.round, cap: state.cap })}</span>
+          <span>{isLast(state) ? t('lastRound') : state.cap === null ? t('inRound', { n: state.round }) : t('round', { round: state.round, cap: state.cap })}</span>
           <span class={roll ? '' : 'spoken'}>
             {roll && `${t('dice')} `}
             <b data-testid="dice">{roll && `${roll[0]} + ${roll[1]}`}</b>
@@ -197,8 +197,12 @@ export function tradeResult(state: PublicState, trade: Trade, me: Seat): string[
   const theirs = gains(state, next, other);
   const name = nameOf(state, other);
   const region = (id: string) => REGIONS[id]!.name;
+  const [mineToGet, theirsToGet] = me === trade.from ? [trade.get, trade.give] : [trade.give, trade.get];
+  const [fee, theirFee] = [transferFee(state, mineToGet.tiles), transferFee(state, theirsToGet.tiles)];
   return [
+    ...(fee > 0 ? [t('feeMine', { cost: money(fee) })] : []),
     t('afterwards', { cost: money(next.players[me]!.cash) }),
+    ...(theirFee > 0 ? [t('feeTheirs', { name, cost: money(theirFee) })] : []),
     ...mine.complete.map((id) => t('youComplete', { region: region(id) })),
     ...mine.buildable.map((id) => t('youBuild', { region: region(id) })),
     ...theirs.complete.map((id) => t('theyComplete', { name, region: region(id) })),
@@ -222,7 +226,7 @@ function buyResult(state: PublicState, me: Seat, tile: number): string[] {
 
 /** The last things that happened, without what the panel says in another way. */
 function latest(state: PublicState): string[] {
-  const reader = { me: myself(state), name: (seat: Seat) => nameOf(state, seat) };
+  const reader = readerOf(state);
   return log.value
     .filter(({ event }) => event.type !== 'turnStarted' && event.type !== 'cardDrawn')
     .slice(-2)
@@ -272,6 +276,7 @@ function describe(state: PublicState, me: Seat): Now {
       const lines = [bidder === null ? t('noBid') : bidder === me ? t('youLead', { cost: money(bid) }) : t('highBid', { cost: money(bid), name: name(bidder) })];
       if (me >= 0 && player!.out === null && !active.includes(me)) lines.push(t('youLeft'));
       if ('price' in tile) lines.push(t('boardPrice', { cost: money(tile.price) }));
+      if (state.sale?.length) lines.push(t('saleLeft', { n: state.sale.length }));
       return { title: t('auction', { tile: tile.name }), tile: step.tile, lines };
     }
     case 'trade': {
@@ -336,7 +341,7 @@ type Simple = Exclude<Move['type'], 'bid' | 'offerTrade' | PropertyKind>;
 /** The first of these that is possible is the next step. */
 const STEPS: Simple[] = ['buy', 'bookFlight', 'acceptTrade', 'roll', 'endTurn'];
 const REFUSALS: Simple[] = ['decline', 'pass', 'skipFlight', 'rejectTrade', 'cancelTrade'];
-const MANAGE: PropertyKind[] = ['build', 'sell', 'mortgage', 'redeem'];
+const MANAGE = ['build', 'sell', 'mortgage', 'redeem'] as const;
 
 function Controls({ state, me, options, busy }: { state: PublicState; me: Seat; options: Option[]; busy: boolean }) {
   const can = (type: Option['type']) => options.some((option) => option.type === type);
@@ -434,6 +439,25 @@ function Hint({ id, text, hidden }: { id: string; text: TextKey; hidden: boolean
   );
 }
 
+/** How long the opening roll can be read when a bot goes on at once, in milliseconds. */
+const OPENING = 7000;
+
+/** Who threw what to begin. */
+function Opening({ state }: { state: PublicState }) {
+  const [opening] = useState(state.opening);
+  const [early, setEarly] = useState(true);
+  useEffect(() => {
+    const timer = setTimeout(() => setEarly(false), OPENING);
+    return () => clearTimeout(timer);
+  }, []);
+  if (!opening || !(early || state.opening)) return null;
+  return (
+    <p class="card" role="status" data-testid="opening">
+      {openingText(opening, readerOf(state))}
+    </p>
+  );
+}
+
 function Panel({ state, me }: { state: PublicState; me: Seat }) {
   const panel = usePanel<HTMLElement>();
   const { phase, host, seats } = room.value!;
@@ -455,6 +479,7 @@ function Panel({ state, me }: { state: PublicState; me: Seat }) {
         <Countdown />
       </div>
       <div class="say">
+        <Opening state={state} />
         {card && !paused && (
           <p class="card" data-testid="card">
             {CARDS[card]!.text[language.value]}
@@ -480,16 +505,39 @@ function Panel({ state, me }: { state: PublicState; me: Seat }) {
 
 const PLACES: Record<string, TextKey> = { payday: 'salaryTile', jam: 'jamTile', market: 'pot', airport: 'airportTile' };
 
-export function costOf(kind: PropertyKind, tile: number): number {
+export function costOf(state: PublicState, kind: PropertyKind, tile: number): number {
   const info = TILES[tile]!;
   if (info.type === 'city' && kind === 'build') return info.build;
-  if (info.type === 'city' && kind === 'sell') return buildingSale(info.build);
+  // One building, or more when a hotel cannot become four houses.
+  if (kind === 'sell') return afterSale(state, tile).reduce((sum, { tile, level }) => sum + (state.tiles[tile]!.level - level) * buildingSale((TILES[tile] as CityTile).build), 0);
   if ('price' in info && kind === 'mortgage') return mortgageValue(info.price);
-  if ('price' in info && kind === 'redeem') return redeemCost(info.price);
+  if (kind === 'redeem') return redeemPrice(state, tile);
   return 0;
 }
 
-export const doText = (kind: PropertyKind, tile: number): string => t(`${kind}Do`, { cost: money(costOf(kind, tile)), tile: tileName(tile) });
+export const doText = (state: PublicState, kind: PropertyKind, tile: number): string => t(`${kind}Do`, { cost: money(costOf(state, kind, tile)), tile: tileName(tile) });
+
+const WHY: Record<Exclude<Obstacle, 'other' | 'bare'>, TextKey> = {
+  full: 'whyFull', region: 'whyRegion', mortgaged: 'whyMortgaged', regionMortgaged: 'whyRegionMortgaged', even: 'whyEven', houses: 'whyHouses',
+  hotels: 'whyHotels', cash: 'whyCash', buildings: 'whyBuildings', regionBuildings: 'whyRegionBuildings',
+};
+
+/** Why there is no button for something. Not what the deed shows anyway: that nothing stands there, or that there is a mortgage already. */
+function obstacles(state: PublicState, me: Seat, tile: number, possible: PropertyKind[]): string[] {
+  const info = TILES[tile]!;
+  const region = info.type === 'city' ? info.region : null;
+  const found = new Map<string, string[]>();
+  for (const kind of MANAGE) {
+    const obstacle = whyNot(state, me, kind, tile);
+    if (possible.includes(kind) || obstacle === 'other' || obstacle === 'bare' || (kind === 'mortgage' && obstacle === 'mortgaged')) continue;
+    const why = obstacle === null ? t('whyWait') : t(WHY[obstacle], {
+      short: money(costOf(state, kind, tile) - state.players[me]!.cash),
+      ...(region && { region: REGIONS[region]!.name, n: needsToBuild(state.mode, region), has: REGION_TILES[region]!.filter((one) => state.tiles[one]!.owner === me).length }),
+    });
+    found.set(why, [...(found.get(why) ?? []), t(kind)]);
+  }
+  return [...found].map(([why, kinds]) => `${kinds.join(', ')}: ${why}`);
+}
 
 /** From tile to tile around the board, starting at the own token. */
 export function browse(by: number): void {
@@ -545,11 +593,13 @@ function Tip({ state }: { state: PublicState }) {
 function Deed({ state, me, tile }: { state: PublicState; me: Seat; tile: number }) {
   const panel = usePanel<HTMLElement>();
   const info = TILES[tile]!;
-  const { owner, level, mortgaged } = state.tiles[tile]!;
+  const { owner, level, mortgaged, feePaid } = state.tiles[tile]!;
+  const { maxLevel } = rulesOf(state.mode);
   const now = rentFor(state, tile);
   const count = info.type === 'transport' && owner !== null ? TILES.filter(({ type, index }) => type === 'transport' && state.tiles[index]!.owner === owner).length - 1 : -1;
   const kinds = me < 0 ? [] : legalActions(state, me).flatMap((option) => ('tile' in option && option.tile === tile ? [option.type] : []));
   const busy = playing.value || unanswered.value !== null || room.value!.phase !== 'playing';
+  const why = owner === me && state.step.type !== 'over' ? obstacles(state, me, tile, kinds) : [];
   return (
     <section class="plate deed" ref={panel} aria-label={info.name} data-testid="deed" style={{ '--rim': tileColor(tile) }}>
       <Band tile={tile} />
@@ -557,7 +607,8 @@ function Deed({ state, me, tile }: { state: PublicState; me: Seat; tile: number 
         <h2>{info.name}</h2>
         {info.type === 'city' && <p>{REGIONS[info.region]!.name}</p>}
       </div>
-      <div class="say">
+      {/* On a low screen it scrolls, and the keyboard has to reach it for that. */}
+      <div class="say" tabIndex={0} role="region" aria-label={t('deedText')}>
         {'price' in info ? (
           <div class="facts">
             <dl>
@@ -573,11 +624,11 @@ function Deed({ state, me, tile }: { state: PublicState; me: Seat; tile: number 
               )}
             </dl>
             <dl aria-label={t('rent')}>
-              {(info.type === 'city' ? info.rent : RULES.transportRent).map((rent, i) => {
+              {(info.type === 'city' ? Array.from({ length: maxLevel + 1 }, (_, i) => rentAt(info, i)) : RULES.transportRent).map((rent, i) => {
                 const here = owner !== null && !mortgaged && i === (info.type === 'city' ? level : count);
                 return (
                   <Fragment key={i}>
-                    <dt class={here ? 'here' : ''}>{info.type === 'city' ? t(`level${i}` as TextKey) : t('transports', { n: i + 1 })}</dt>
+                    <dt class={here ? 'here' : ''}>{info.type === 'city' ? levelName(state.mode, i) : t('transports', { n: i + 1 })}</dt>
                     <dd class={here ? 'here' : ''}>{money(here ? now : rent)}</dd>
                   </Fragment>
                 );
@@ -587,8 +638,13 @@ function Deed({ state, me, tile }: { state: PublicState; me: Seat; tile: number 
         ) : (
           <p>{placeText(state, tile)}</p>
         )}
-        {info.type === 'city' && owner !== null && !mortgaged && now !== info.rent[level] && <p>{t(inMode(state.mode, 'fullRegion'))}</p>}
+        {info.type === 'city' && owner !== null && !mortgaged && now !== rentAt(info, level) && <p>{t(inMode(state.mode, 'fullRegion'))}</p>}
         {mortgaged && <p>{t('isMortgaged')}</p>}
+        {feePaid && owner === me && <p>{t('feePaid')}</p>}
+        {why.map((text) => (
+          <p key={text}>{text}</p>
+        ))}
+        {info.type === 'city' && maxLevel === HOTEL && <p>{stock(state)}</p>}
       </div>
       <div class="tray">
         {kinds.map((kind) => (
@@ -618,7 +674,7 @@ const READ_ALOUD = 8;
 
 /** Reads aloud what happens, one sentence after the other. */
 function Spoken({ state }: { state: PublicState }) {
-  const reader = { me: myself(state), name: (seat: Seat) => nameOf(state, seat) };
+  const reader = readerOf(state);
   return (
     <div class="spoken" role="log" aria-live="polite" data-testid="log">
       {log.value.slice(-READ_ALOUD).map(({ id, event }) => {

@@ -1,7 +1,7 @@
 import { chooseMove, createMatch, legalActions, mortgageValue, netWorth, playOut, publicView, REGION_TILES, rentFor, reduce, tileIndex, TILES, type BotStyle, type MatchState, type ModeId } from '@juragan/engine';
 import { describe, expect, it } from 'vitest';
 import { blank, own, play, seeded, tile } from '../../../packages/engine/test/helpers';
-import { after, afterTrade, botsWant, gains } from '../src/preview';
+import { after, afterTrade, botsWant, cannotPayFee, gains, mayOffer } from '../src/preview';
 
 const at = (state: MatchState, step: MatchState['step']): MatchState => ({ ...state, step });
 
@@ -42,6 +42,29 @@ describe('selling to pay a debt', () => {
   it('works for a player whose turn it is not', () => {
     const other = { ...publicView(state), turn: 1 };
     expect(after(other, 0, { type: 'mortgage', tile: tileIndex('ubud') })!.players[0]!.cash).toBeGreaterThan(40);
+  });
+});
+
+describe('interest on a mortgage that changes hands', () => {
+  const state = at(createMatch({ mode: 'klasik', players: ['a', 'b'] }, seeded(1)), { type: 'end' });
+  state.turn = 0;
+  own(state, 0, 'kupang');
+  own(state, 1, 'jakarta');
+  tile(state, 'jakarta').mortgaged = true; // for 200, so 20 to the bank
+  const trade = (cash: number, back = 0) => ({ from: 0, to: 1, give: { cash, tiles: [tileIndex('kupang')], passes: 0 }, get: { cash: back, tiles: [tileIndex('jakarta')], passes: 0 } });
+  const rich = (first: number, second = 1500) => ({ ...publicView(state), players: state.players.map((player, seat) => ({ ...player, cash: [first, second][seat]! })) });
+
+  it('is paid by whoever gets the land, and is in what they are told they have left', () => {
+    expect(afterTrade(rich(500), trade(100))!.players.map(({ cash }) => cash)).toEqual([380, 1600]);
+  });
+
+  it('is the reason when one of the two could not pay it, and only then', () => {
+    expect(cannotPayFee(rich(120), trade(100))).toBeNull();
+    expect(cannotPayFee(rich(119), trade(100))).toBe(0);
+    expect(cannotPayFee(rich(0), trade(0, 20))).toBeNull(); // out of what the other one gives
+    for (const cash of [119, 120]) expect(mayOffer(rich(cash), trade(100))).toBe(cash === 120);
+    const other = { ...trade(0), from: 1, to: 0, give: trade(0).get, get: trade(0).give };
+    expect(cannotPayFee(rich(10), other)).toBe(0);
   });
 });
 
