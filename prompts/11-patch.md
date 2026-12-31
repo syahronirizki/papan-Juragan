@@ -27,6 +27,7 @@ No criterion of `spec/acceptance.md` may get worse. No new packages without aski
 | 1.0.7 | Trading that shows what a tile is good for, less waiting for the others again, and a way to the results once only bots are left | live since 2026-12-26 |
 | 1.0.8 | A stronger bot for whoever wants one, building several in one go, and a button that does not change under the finger | live since 2026-12-26 |
 | 1.0.9 | The full classic rules in Klasik: houses and hotels that can run out, auctions after a bankruptcy, no limit of rounds, dice for who starts, a list of payments, and reasons when something is not possible | live since 2026-12-31 |
+| 1.0.10 | The classic board with 40 tiles for Klasik, with two utilities and the choice at the income tax | planned, waits for approval |
 
 ### 1.0.1
 
@@ -341,11 +342,55 @@ Looked at and left out:
 
 What came out is under "Patch 1.0.9" in `docs/STATUS.md`. The times there were measured with the finished rules and replace the ones above.
 
+### 1.0.10
+
+The last two of Roni's 125 criteria: the two utilities (041) and the choice at the income tax (023). Only Klasik changes; the three other modes keep their board, their rules and their numbers. On 2026-12-31 the rules were tried out in a copy outside the project, with 20,100 matches of bots, and the look in a trial that was taken out again. `docs/screenshots/patch-1.0.10/trial-board.jpg` shows it: a computer, a phone, both utilities and the income tax.
+
+1. **A board of 40 tiles for Klasik.** Five tiles are new and one goes: the two utilities, one more Kabar, one more Rezeki, and Pajak Penghasilan in place of Pajak Parkir. The transports then stand in the middle of each side.
+   - From Gajian on: Kupang, Kabar, Labuan Bajo, Pajak Penghasilan, Terminal Bus Mengwi, Ambon, Rezeki, Sorong, Jayapura; Macet, Pontianak, **PLTB Sidrap**, Banjarmasin, Balikpapan, Pelabuhan Bitung, Kendari, Rezeki, Manado, Makassar; Pasar Malam, Padang, Kabar, Palembang, Medan, Stasiun Tugu, Semarang, Yogyakarta, **Waduk Jatiluhur**, Surabaya; Bandara, Ubud, Denpasar, Kabar, Bogor, Dermaga Merak, Rezeki, Tangerang, Pajak Barang Mewah, Jakarta.
+   - Cities and transports keep their prices and rents.
+   - The board in the middle of the table grows with it, the islands and the dice tray stay. On a phone that shows the whole board, a tile is 9% smaller than today. In close-ups it is as large as before.
+   - On the menu and in the lobby the board of 36 tiles lies on the table, as today. The other one comes with the match.
+2. **Two utilities** (041): PLTB Sidrap, the wind farm in Sulawesi, and Waduk Jatiluhur, the reservoir in West Java. Each costs 150. The rent is 4 times the total of the dice, or 10 times when one player owns both. After a card that moves the token, the dice of this turn count.
+   - They can be bought, auctioned, traded and mortgaged like a transport, and nothing is built on them.
+   - They have a sign of their own, a windmill and a dam, and a rim in brown. The deed names both rents, and the panel says how the amount came about, for example 4 × 9.
+   - In the trial a utility cost somebody rent three to five times a match, 43 to 51 each time.
+3. **The choice at the income tax** (023): 200, or 10% of everything one owns. That is cash, the printed price of all land, also when it is mortgaged, and what the buildings cost, rounded down.
+   - One chooses before it is calculated, as the list says. So the page explains what counts and does not show an amount beside the 10%. The list of payments shows it afterwards.
+   - Whoever lets the clock run out pays the 10%. For somebody with little that is less than 200, so being away seldom ruins anybody. It is not always the cheaper one, or waiting would be the best choice.
+   - Bots take the cheaper one. In the trial that was the 10% in 23% of cases with two players and in 52% with four.
+   - Today this tile takes a fixed 50. Pajak Barang Mewah stays at 120.
+
+How long a match takes, 1,500 matches of bots for each number, minutes at 16 seconds for a turn, which is an estimate:
+
+| Players | Half of the matches are over after: today, then 1.0.10 | One in ten takes longer than |
+|---|---|---|
+| 2 | 34, 37 minutes | 48, 55 minutes |
+| 3 | 36, 40 minutes | 51, 58 minutes |
+| 4 | 41, 44 minutes | 61, 63 minutes |
+
+So Klasik gets about three to four minutes longer. With a fixed 200 instead of the choice it was the same. All matches but one or two in a thousand end with one player left. The strong bot still wins 71, 61 and 53 of 100 matches against one, two and three ordinary ones.
+
+How it is built, so that little can go wrong:
+
+- **Every tile keeps its number.** The new ones get the numbers 36 to 40, and each mode has a list with the order of its tiles. Only the places that move a token or lay out the board read that list. For the three other modes it is 0 to 35, which is what they do today.
+- **A match of Klasik that is running during the release** keeps its 36 tiles to the end. The number of tiles in the match says which board it is.
+- **The server goes live before the page.** The page of 1.0.9 would accept the first messages of a new match of Klasik and fail at a tile it does not know. So the server makes sure that it asks to be reloaded right at the start, as it did last time. The three other modes go on.
+- **The PRD** gets the new rows for Klasik, `spec/board.json` the tiles and numbers, `docs/RELEASE.md` a line about going back. In `docs/CLASSIC.md` 023 and 041 get their proof. `spec/acceptance.md` stays as it is.
+- Two lines that stand twice in `spec/board.json` since 1.0.9 go. They do no harm.
+- No new packages. The lettering of the board needs 72 KB more, once.
+
+Looked at and left out:
+
+- **The same two rules on 36 tiles**, with the utilities in place of two of the four card tiles. That would leave the board as it is, and a match would take about as long. But cards would come up half as often, and it would not be the classic board.
+- **A card that leads to the nearest utility.** The list does not ask for one.
+
+**Done when** all 125 criteria and 18 scenarios have a proof in `docs/CLASSIC.md`; tests that fail today show the rent of one and of both utilities, also after a card, and both answers at the income tax, with mortgaged land and with a clock that runs out; whole matches in Cepat, Normal and Tuntas are the same as before, move by move; 10,000 matches in Klasik with both kinds of bot end without an illegal move, a stall or negative cash; the times above are measured again with the finished rules; a match of Klasik begun with 1.0.9 is played to its end by the new server and the new page, and the page of 1.0.9 asks to be reloaded in a new one; on the board of 40 tiles every token stops on the right tile, no panel covers it, all names can be read, and the budgets for drawing hold at every level; after Klasik a match in another mode has its 36 tiles again, and ten matches in turns leave nothing behind in memory; everything new fits every size in both languages; whole matches pass in Firefox, WebKit and Edge; and `node tools/cheat.ts` finds nothing. The two tests that are still open on the live site from 1.0.9 are repeated as soon as the line is steady. Roni judges whether the larger board is easy to read on his phone, and whether Klasik is fun with it.
+
 ## Later, or not at all
 
 | Item | Why it waits |
 |---|---|
-| Two utilities and the choice at the income tax in Klasik | Meant for 1.0.10, see "Looked at and left out" under 1.0.9. They need a board of 40 tiles for this mode |
 | Matches get harsher when players trade a lot | Only bots have shown it so far. Decide when it is noticed in real matches |
 | A limit on creating rooms | Needs a domain of one's own, see `docs/QA.md` |
 | Your own token stands on the name of its tile | The panel says the name. Moving the token would hide the price or a building instead |
