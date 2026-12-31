@@ -224,7 +224,7 @@ describe('Macet', () => {
 
   it('the third try without doubles costs 50 and moves by that roll', () => {
     const { state } = play(stuck(1), 0, { type: 'roll' }, dice(1, 2));
-    expect(state.players[0]).toMatchObject({ jam: 0, position: at('macet') + 3, cash: 1450 });
+    expect(state.players[0]).toMatchObject({ jam: 0, position: at('banjarmasin'), cash: 1450 });
   });
 
   it('whoever is stuck still collects rent, builds, trades and bids', () => {
@@ -360,7 +360,7 @@ describe('going bankrupt', () => {
       tile(s, 'padang').mortgaged = true;
       s.players[0]!.cash = 5;
     });
-    let { state: now, events } = landOn(state, 'pajak-parkir');
+    let { state: now, events } = landOn(state, 'pajak-barang-mewah');
     expect(types(events).slice(-2)).toEqual(['bankrupt', 'auctionStarted']);
     expect(now.step).toMatchObject({ type: 'auction', tile: at('kupang'), active: [1, 2] });
     expect(now.sale).toEqual([at('padang')]);
@@ -525,7 +525,7 @@ describe('why something is not possible', () => {
         if (state.step.type !== 'end') return;
         const options = legalActions(publicView(state), state.turn);
         for (const what of ['build', 'sell', 'mortgage', 'redeem'] as const) {
-          for (const { index } of TILES) {
+          for (const index of state.tiles.keys()) {
             if (state.tiles[index]!.owner !== state.turn) continue;
             const allowed = options.some((option) => option.type === what && option.tile === index);
             if (allowed !== (whyNot(state, state.turn, what, index) === null)) throw new Error(`${what} on ${index}`);

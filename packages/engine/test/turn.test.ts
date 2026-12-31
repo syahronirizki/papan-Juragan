@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { CARDS, createMatch, DECKS, defaultMove, legalActions, publicView, REGION_TILES, tileIndex, TILES, waitingFor } from '../src/index.ts';
+import { CARDS, createMatch, DECKS, defaultMove, legalActions, publicView, REGION_TILES, routeOf, tileIndex, TILES, waitingFor } from '../src/index.ts';
 import { blank, dice, landOn, nextCard, own, play, refuse, seeded, tile, types } from './helpers.ts';
 
 describe('board data', () => {
-  it('has 36 tiles in order, 22 cities, 4 transports and complete price lists', () => {
-    expect(TILES.map((t) => t.index)).toEqual(Array.from({ length: 36 }, (_, i) => i));
+  it('has 36 tiles in order and five more for Klasik, 22 cities, 4 transports and complete price lists', () => {
+    expect(TILES.map((t) => t.index)).toEqual(Array.from({ length: 41 }, (_, i) => i));
+    for (const mode of ['cepat', 'normal', 'tuntas'] as const) expect(routeOf(blank(2, mode))).toEqual(TILES.slice(0, 36).map((t) => t.index));
     const cities = TILES.filter((t) => t.type === 'city');
     expect(cities).toHaveLength(22);
     expect(TILES.filter((t) => t.type === 'transport')).toHaveLength(4);
@@ -20,7 +21,7 @@ describe('setting up a match', () => {
     expect(state.players.map((p) => p.cash)).toEqual([1200, 1220, 1240, 1260]);
     expect(state.players.map((p) => p.id).sort()).toEqual(['a', 'b', 'c', 'd']);
     for (const seat of [0, 1, 2, 3]) {
-      const mine = TILES.filter((t) => state.tiles[t.index]!.owner === seat);
+      const mine = TILES.filter((t) => state.tiles[t.index]?.owner === seat);
       expect(mine).toHaveLength(2);
       for (const t of mine) expect(t.type === 'city' && t.price <= 280).toBe(true);
     }

@@ -1,4 +1,4 @@
-import { CARDS, DECKS, JAM, MODES, RULES, rulesOf, TILES, tileIndex } from './board.ts';
+import { CARDS, DECKS, JAM, MODES, routeFor, routeOf, RULES, rulesOf, stepsTo, tileAhead, TILES, tileIndex } from './board.ts';
 import {
   afterSale,
   bankruptcyOutlook,
@@ -12,17 +12,19 @@ import {
   rentFor,
   solventSeats,
   standings,
+  taxFor,
   transferFee,
 } from './rules.ts';
-import type { Action, CityTile, DeckId, GameEvent, MatchState, ModeId, Opening, PayReason, Player, Result, Rolls, Seat, Step, Tile, Trade } from './types.ts';
+import type { Action, CityTile, Debt, DeckId, GameEvent, MatchState, ModeId, Opening, Player, Result, Rolls, Seat, Step, Tile, Trade } from './types.ts';
 
-const SIZE = TILES.length;
 type AuctionStep = Extract<Step, { type: 'auction' }>;
 
 /** A private copy of the state being changed, and what happened so far. */
 interface Game {
   s: MatchState;
   events: GameEvent[];
+  /** What the dice showed that moved the token in this action. */
+  dice?: number;
 }
 
 export function createMatch({ mode, players }: { mode: ModeId; players: string[] }, rolls: Rolls): MatchState {
@@ -56,7 +58,7 @@ export function createMatch({ mode, players }: { mode: ModeId; players: string[]
       flight: false,
       out: null,
     })),
-    tiles: TILES.map(({ index }) => ({
+    tiles: TILES.slice(0, Math.max(...routeFor(mode)) + 1).map(({ index }) => ({
       owner: deeds.includes(index) ? deeds.indexOf(index) % players.length : null,
       level: 0,
       mortgaged: false,
@@ -130,7 +132,7 @@ function apply(g: Game, action: Action, rolls: Rolls): void {
     case 'roll':
       return roll(g, [rolls(6) + 1, rolls(6) + 1]);
     case 'payJam':
-      pay(g, seat, null, RULES.jamFee, 'jam');
+      pay(g, { seat, to: null, amount: RULES.jamFee, reason: 'jam' });
       return leaveJam(g, 'fee');
     case 'usePass':
       returnPass(s, player.passes.shift()!);
@@ -138,7 +140,7 @@ function apply(g: Game, action: Action, rolls: Rolls): void {
     case 'fly':
       player.flight = false;
       s.again = false;
-      return moveForward(g, (action.tile - player.position + SIZE) % SIZE, 'flight');
+      return moveForward(g, stepsTo(routeOf(s), player.position, action.tile), 'flight');
     case 'endTurn':
       return nextTurn(g);
 
@@ -162,7 +164,7 @@ function apply(g: Game, action: Action, rolls: Rolls): void {
       return auction(g, tile, bid, bidder, active.filter((other) => other !== seat));
     }
     case 'bookFlight':
-      pay(g, seat, null, RULES.flightCost, 'flight');
+      pay(g, { seat, to: null, amount: RULES.flightCost, reason: 'flight' });
       player.flight = true;
       s.again = false;
       g.events.push({ type: 'flightBooked', seat });
@@ -171,6 +173,10 @@ function apply(g: Game, action: Action, rolls: Rolls): void {
       return advance(g);
     case 'freeBuild':
       build(g, seat, action.tile, 0);
+      return advance(g);
+    case 'taxFixed':
+    case 'taxShare':
+      s.debts = [{ seat, to: null, amount: taxFor(s, seat, action.type), reason: 'tax' }];
       return advance(g);
 
     case 'build':
@@ -217,7 +223,7 @@ function advance(g: Game): void {
     const debt = s.debts[0]!;
     if (s.players[debt.seat]!.cash >= debt.amount) {
       s.debts = s.debts.slice(1);
-      pay(g, debt.seat, debt.to, debt.amount, debt.reason);
+      pay(g, debt);
     } else {
       s.step = { type: 'debt' };
       // In Klasik nobody has to mortgage everything first when even that would not be enough.
@@ -299,10 +305,12 @@ function roll(g: Game, dice: [number, number]): void {
 function moveForward(g: Game, steps: number, by: 'dice' | 'card' | 'flight'): void {
   const { s } = g;
   const player = s.players[s.turn]!;
+  const route = routeOf(s);
   const from = player.position;
-  player.position = (from + steps) % SIZE;
+  player.position = tileAhead(route, from, steps);
+  if (by === 'dice') g.dice = steps;
   g.events.push({ type: 'tokenMoved', seat: s.turn, from, to: player.position, steps, by });
-  if (from + steps >= SIZE) {
+  if (route.indexOf(from) + steps >= route.length) {
     const { salary } = rulesOf(s.mode);
     player.cash += salary;
     g.events.push({ type: 'salaryPaid', seat: s.turn, amount: salary });
@@ -313,7 +321,7 @@ function moveForward(g: Game, steps: number, by: 'dice' | 'card' | 'flight'): vo
 function moveBack(g: Game, steps: number): void {
   const player = g.s.players[g.s.turn]!;
   const from = player.position;
-  player.position = (from - steps + SIZE) % SIZE;
+  player.position = tileAhead(routeOf(g.s), from, -steps);
   g.events.push({ type: 'tokenMoved', seat: g.s.turn, from, to: player.position, steps: -steps, by: 'card' });
   land(g);
 }
@@ -346,17 +354,22 @@ function land(g: Game): void {
   const rules = rulesOf(s.mode);
   switch (tile.type) {
     case 'city':
-    case 'transport': {
+    case 'transport':
+    case 'utility': {
       const { owner } = s.tiles[tile.index]!;
       if (owner === null) {
         s.step = { type: 'buy', tile: tile.index };
         return;
       }
-      const rent = owner === seat ? 0 : rentFor(s, tile.index);
-      if (rent > 0) s.debts = [{ seat, to: owner, amount: rent, reason: 'rent' }];
+      const rent = owner === seat ? 0 : rentFor(s, tile.index, g.dice);
+      if (rent > 0) s.debts = [{ seat, to: owner, amount: rent, reason: 'rent', ...(tile.type === 'utility' && { dice: g.dice }) }];
       break;
     }
     case 'tax':
+      if (tile.share) {
+        s.step = { type: 'tax', tile: tile.index };
+        return;
+      }
       s.debts = [{ seat, to: null, amount: tile.amount, reason: 'tax' }];
       break;
     case 'card':
@@ -413,12 +426,13 @@ function draw(g: Game, deck: DeckId): void {
       break;
     }
     case 'moveTo':
-      return moveForward(g, (tileIndex(effect.tile) - player.position + SIZE) % SIZE, 'card');
+      return moveForward(g, stepsTo(routeOf(s), player.position, tileIndex(effect.tile)), 'card');
     case 'moveBy':
       return effect.steps > 0 ? moveForward(g, effect.steps, 'card') : moveBack(g, -effect.steps);
     case 'nearest': {
+      const route = routeOf(s);
       let steps = 1;
-      while (TILES[(player.position + steps) % SIZE]!.type !== effect.tileType) steps++;
+      while (TILES[tileAhead(route, player.position, steps)]!.type !== effect.tileType) steps++;
       return moveForward(g, steps, 'card');
     }
     case 'jam':
@@ -444,11 +458,12 @@ function toBank(s: MatchState, amount: number): void {
 }
 
 /** Moves cash that is known to be there. */
-function pay(g: Game, seat: Seat, to: Seat | null, amount: number, reason: PayReason): void {
+function pay(g: Game, debt: Debt): void {
+  const { seat, to, amount } = debt;
   g.s.players[seat]!.cash -= amount;
   if (to === null) toBank(g.s, amount);
   else g.s.players[to]!.cash += amount;
-  g.events.push({ type: 'paid', seat, to, amount, reason });
+  g.events.push({ type: 'paid', ...debt });
 }
 
 function build(g: Game, seat: Seat, tile: number, amount: number): void {
@@ -501,7 +516,7 @@ function bankrupt(g: Game, seat: Seat, to: Seat | null): void {
   const { s } = g;
   const player = s.players[seat]!;
   const full = rulesOf(s.mode).fullBankruptcy;
-  const tiles = TILES.map(({ index }) => index).filter((index) => s.tiles[index]!.owner === seat);
+  const tiles = s.tiles.flatMap(({ owner }, index) => (owner === seat ? [index] : []));
   if (full) for (const index of tiles) if (s.tiles[index]!.level > 0) sellDown(g, seat, index, 0);
   const fee = to === null ? 0 : transferFee(s, tiles);
   g.events.push({ type: 'bankrupt', seat, to, cash: player.cash, tiles });
@@ -565,7 +580,7 @@ function closeTrade(g: Game, type: 'tradeAccepted' | 'tradeRejected' | 'tradeCan
     to.passes.push(...given);
     for (const [seat, tiles] of [[trade.from, trade.get.tiles], [trade.to, trade.give.tiles]] as const) {
       const fee = transferFee(s, tiles);
-      if (fee > 0) pay(g, seat, null, fee, 'interest');
+      if (fee > 0) pay(g, { seat, to: null, amount: fee, reason: 'interest' });
       markPaid(s, tiles);
     }
   }

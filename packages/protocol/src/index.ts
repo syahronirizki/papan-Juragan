@@ -140,6 +140,8 @@ const serverMessageSchema = z.discriminatedUnion('t', [
   }),
 ]);
 export type ServerMessage = z.infer<typeof serverMessageSchema>;
+/** What the server writes: without what a page fills in by itself. */
+export type ServerMessageInput = z.input<typeof serverMessageSchema>;
 
 /** Close codes the server uses. A browser cannot read the HTTP status of a failed upgrade, so these carry the reason. */
 export const CLOSE = {

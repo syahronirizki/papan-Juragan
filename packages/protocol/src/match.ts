@@ -20,7 +20,7 @@ export const moveSchema = z.discriminatedUnion('type', [
   z.strictObject({
     type: z.literal([
       'roll', 'payJam', 'usePass', 'endTurn', 'buy', 'decline', 'pass', 'bookFlight', 'skipFlight',
-      'acceptTrade', 'rejectTrade', 'cancelTrade', 'settleDebt',
+      'acceptTrade', 'rejectTrade', 'cancelTrade', 'settleDebt', 'taxFixed', 'taxShare',
     ]),
   }),
   z.strictObject({ type: z.literal(['fly', 'build', 'sell', 'mortgage', 'redeem', 'freeBuild']), tile }),
@@ -34,7 +34,7 @@ const goods = z.object({ cash: whole, tiles: z.array(tile), passes: whole }) sat
 const trade = z.object({ from: seat, to: seat, give: goods, get: goods }) satisfies z.ZodType<Trade>;
 const reason = z.enum(['rent', 'tax', 'card', 'jam', 'flight', 'interest']);
 const dice = z.tuple([z.int().min(1).max(6), z.int().min(1).max(6)]);
-const debt = { seat, to: seat.nullable(), amount: whole, reason };
+const debt = { seat, to: seat.nullable(), amount: whole, reason, dice: whole.optional() };
 const ending = {
   reason: z.enum(['lastStanding', 'roundCap']),
   ranking: z.array(z.object({ seat, netWorth: whole, cash: whole }) satisfies z.ZodType<Standing>),
@@ -45,8 +45,11 @@ export const modeSchema = z.enum(['cepat', 'normal', 'tuntas', 'klasik']);
 export const matchSchema = z.object({
   mode: modeSchema,
   round: whole,
-  /** null in a mode without a last round. A page from before 1.0.9 does not know that, and asks to be loaded again. */
-  cap: whole.nullable(),
+  /**
+   * null in a mode without a last round. A page from before 1.0.9 does not know that, and asks to be loaded again.
+   * On the board of 40 tiles the server leaves it out altogether, and a page from before 1.0.10 does the same.
+   */
+  cap: whole.nullable().default(null),
   turn: seat,
   revision: whole,
   pot: whole,
@@ -59,6 +62,7 @@ export const matchSchema = z.object({
     z.object({ type: z.literal('auction'), tile, bid: whole, bidder: seat.nullable(), active: z.array(seat) }),
     z.object({ type: z.literal('airport') }),
     z.object({ type: z.literal('freeBuild') }),
+    z.object({ type: z.literal('tax'), tile }),
     z.object({ type: z.literal('trade'), trade, back: z.enum(['roll', 'end']) }),
     z.object({ type: z.literal('debt') }),
     z.object({ type: z.literal('end') }),

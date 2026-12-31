@@ -1,10 +1,23 @@
 import board from '../../../spec/board.json' with { type: 'json' };
 import cards from '../../../spec/cards.json' with { type: 'json' };
-import type { Card, DeckId, ModeId, Tile } from './types.ts';
+import type { Card, DeckId, ModeId, PublicState, Tile } from './types.ts';
 
 /** What every mode starts from. Where a mode has its own number or rule, ask `rulesOf`. */
 export const RULES = board.rules;
+/** By number. Not every board has all of them, and `routeOf` says in which order they lie. */
 export const TILES = board.tiles as Tile[];
+/** The board of 36 tiles, which lie in the order of their numbers. */
+export const BASIC_ROUTE: readonly number[] = Array.from({ length: 36 }, (_, index) => index);
+const CLASSIC_ROUTE: readonly number[] = board.modes.klasik.route;
+export const routeFor = (mode: ModeId): readonly number[] => (mode === 'klasik' ? CLASSIC_ROUTE : BASIC_ROUTE);
+/** The tiles of this match in the order one walks over them. A match of Klasik from before 1.0.10 has the 36 of the other modes. */
+export const routeOf = ({ tiles }: Pick<PublicState, 'tiles'>): readonly number[] => (tiles.length > BASIC_ROUTE.length ? CLASSIC_ROUTE : BASIC_ROUTE);
+/** The tile this many steps further on, or back when negative. */
+export const tileAhead = (route: readonly number[], from: number, steps: number): number =>
+  route[(route.indexOf(from) + steps + route.length) % route.length]!;
+/** Steps forward from one tile to another. */
+export const stepsTo = (route: readonly number[], from: number, to: number): number => (route.indexOf(to) - route.indexOf(from) + route.length) % route.length;
+
 export const REGIONS: Record<string, { name: string; color: string }> = board.regions;
 /** Round cap by number of players or null for none, and what this mode does differently. */
 export const MODES: Record<ModeId, { rounds: Record<string, number> | null; rules?: Partial<typeof RULES> }> = board.modes;
@@ -27,6 +40,7 @@ for (const tile of TILES) if (tile.type === 'city') (REGION_TILES[tile.region] ?
 export const HOTEL = 5;
 
 export const TRANSPORTS = TILES.filter((tile) => tile.type === 'transport').map((tile) => tile.index);
+export const UTILITIES = TILES.filter((tile) => tile.type === 'utility').map((tile) => tile.index);
 export const JAM = tileIndex('macet');
 
 export function tileIndex(id: string): number {

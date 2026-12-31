@@ -23,7 +23,7 @@ describe('Klasik', () => {
 
   it('pays 200 at Gajian', () => {
     const state = blank(2, 'klasik');
-    state.players[0]!.position = 34;
+    state.players[0]!.position = at('pajak-barang-mewah');
     own(state, 0, 'kupang');
     const { state: next, events } = play(state, 0, { type: 'roll' }, dice(1, 2));
     expect(next.players[0]!.cash).toBe(1400);
@@ -84,7 +84,7 @@ describe('Klasik', () => {
     now = play(now, 0, { type: 'endTurn' }).state;
     const last = play({ ...now, turn: 0 }, 0, { type: 'roll' }, dice(1, 2));
     expect(last.events).toContainEqual({ type: 'paid', seat: 0, to: null, amount: 50, reason: 'jam' });
-    expect(last.state.players[0]).toMatchObject({ position: at('macet') + 3, jam: 0 });
+    expect(last.state.players[0]).toMatchObject({ position: at('banjarmasin'), jam: 0 });
   });
 
   it('cancels every flight: Bandara leads straight to Macet, without another roll', () => {
@@ -101,12 +101,12 @@ describe('Klasik', () => {
   });
 
   it('pays taxes, fees and what a bankrupt player leaves to the bank, so Pasar Malam is a rest', () => {
-    const taxed = landOn(blank(2, 'klasik'), 'pajak-parkir');
-    expect(taxed.state.players[0]!.cash).toBe(1150); // what the tile says, 50
+    const taxed = landOn(blank(2, 'klasik'), 'pajak-barang-mewah');
+    expect(taxed.state.players[0]!.cash).toBe(1080); // what the tile says, 120
     expect(taxed.state.pot).toBe(0);
     const poor = blank(3, 'klasik');
     poor.players[0]!.cash = 5;
-    expect(landOn(poor, 'pajak-parkir').state).toMatchObject({ pot: 0, players: [{ out: 1, cash: 0 }, {}, {}] });
+    expect(landOn(poor, 'pajak-barang-mewah').state).toMatchObject({ pot: 0, players: [{ out: 1, cash: 0 }, {}, {}] });
     const rest = landOn(blank(2, 'klasik'), 'pasar-malam');
     expect(types(rest.events)).toEqual(['diceRolled', 'tokenMoved']);
     expect(rest.state.players[0]!.cash).toBe(1200);
@@ -142,25 +142,28 @@ describe('Klasik', () => {
 });
 
 /** A short number for everything that happened, the same on every computer. */
-function fingerprint(mode: ModeId): string {
+function fingerprint(mode: ModeId, tiles?: number): string {
   let hash = 0x811c9dc5;
   for (let seed = 0; seed < 60; seed++) {
     const rolls = seeded(seed);
     const players = ['a', 'b', 'c', 'd'].slice(0, 2 + (seed % 3));
     const styles = players.map((_, i): BotStyle => ((seed + i) % 2 ? 'careful' : 'bold'));
-    playOut(createMatch({ mode, players }, rolls), styles, rolls, (state, events) => {
+    const start = createMatch({ mode, players }, rolls);
+    if (tiles) start.tiles.length = tiles;
+    playOut(start, styles, rolls, (state, events) => {
       for (const char of JSON.stringify([state, events])) hash = Math.imul(hash ^ char.charCodeAt(0), 0x01000193);
     });
   }
   return (hash >>> 0).toString(16);
 }
 
-// Taken from 1.0.5 before Klasik was added, and for Klasik from 1.0.9, with the full classic rules. Whoever changes these modes or the bots on purpose takes new ones.
+// Taken from 1.0.5 before Klasik was added, and for Klasik on 36 tiles from 1.0.9: a match that began before 1.0.10 has those, and goes on with them.
+// Whoever changes these modes or the bots on purpose takes new ones.
 it.each([
   ['cepat', '7325ffc8'],
   ['normal', '40128b18'],
   ['tuntas', 'f81bd0bc'],
-  ['klasik', 'd1a43c6e'],
-] as [ModeId, string][])('%s is played exactly as before', (mode, before) => {
-  expect(fingerprint(mode)).toBe(before);
+  ['klasik', 'd1a43c6e', 36],
+] as [ModeId, string, number?][])('%s is played exactly as before', (mode, before, tiles) => {
+  expect(fingerprint(mode, tiles)).toBe(before);
 }, 60_000);

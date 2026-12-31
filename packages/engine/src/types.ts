@@ -25,9 +25,16 @@ export interface TransportTile extends TileBase {
   type: 'transport';
   price: number;
 }
+/** Its rent depends on the dice. */
+export interface UtilityTile extends TileBase {
+  type: 'utility';
+  price: number;
+}
 export interface TaxTile extends TileBase {
   type: 'tax';
   amount: number;
+  /** Whoever stops here may pay this part of everything they own instead. */
+  share?: number;
 }
 export interface CardTile extends TileBase {
   type: 'card';
@@ -37,7 +44,7 @@ export interface CornerTile extends TileBase {
   type: 'corner';
   kind: 'payday' | 'jam' | 'market' | 'airport';
 }
-export type Tile = CityTile | TransportTile | TaxTile | CardTile | CornerTile;
+export type Tile = CityTile | TransportTile | UtilityTile | TaxTile | CardTile | CornerTile;
 
 export type CardEffect =
   | { type: 'cash'; amount: number }
@@ -97,6 +104,8 @@ export interface Debt {
   to: Seat | null;
   amount: number;
   reason: PayReason;
+  /** What the dice showed, when the rent depends on them. */
+  dice?: number;
 }
 
 export interface Standing {
@@ -112,6 +121,7 @@ export type Step =
   | { type: 'auction'; tile: number; bid: number; bidder: Seat | null; active: Seat[] }
   | { type: 'airport' }
   | { type: 'freeBuild' }
+  | { type: 'tax'; tile: number }
   | { type: 'trade'; trade: Trade; back: 'roll' | 'end' }
   | { type: 'debt' }
   | { type: 'end' }
@@ -141,6 +151,7 @@ export interface PublicState {
   /** Steps still to move once the debts are paid: the forced fee in Macet comes before the move. */
   owedMove: number;
   players: Player[];
+  /** By the number of the tile. How many there are says which board this is, see `routeOf`. */
   tiles: TileState[];
   /** Land of somebody who went bankrupt to the bank, still to be auctioned after the auction that is running. */
   sale?: number[];
@@ -155,7 +166,7 @@ export interface MatchState extends PublicState {
 type SimpleMove =
   | { type: 'roll' | 'payJam' | 'usePass' | 'endTurn' }
   | { type: 'fly' | 'build' | 'sell' | 'mortgage' | 'redeem' | 'freeBuild'; tile: number }
-  | { type: 'buy' | 'decline' | 'pass' | 'bookFlight' | 'skipFlight' }
+  | { type: 'buy' | 'decline' | 'pass' | 'bookFlight' | 'skipFlight' | 'taxFixed' | 'taxShare' }
   | { type: 'acceptTrade' | 'rejectTrade' | 'cancelTrade' | 'settleDebt' };
 /** What a player can ask for. */
 export type Move = SimpleMove | { type: 'bid'; amount: number } | { type: 'offerTrade'; to: Seat; give: Goods; get: Goods };
@@ -182,7 +193,7 @@ export type GameEvent =
   /** Card money from the bank. */
   | { type: 'received'; seat: Seat; amount: number }
   /** To another player, or into the pot when `to` is null. */
-  | { type: 'paid'; seat: Seat; to: Seat | null; amount: number; reason: PayReason }
+  | ({ type: 'paid' } & Debt)
   | { type: 'potCollected'; seat: Seat; amount: number }
   | { type: 'jammed'; seat: Seat }
   | { type: 'jamRollFailed'; seat: Seat; left: number }
@@ -193,7 +204,7 @@ export type GameEvent =
   | { type: 'built' | 'sold'; seat: Seat; tile: number; level: number; amount: number }
   | { type: 'mortgaged' | 'redeemed'; seat: Seat; tile: number; amount: number }
   | { type: 'tradeOffered' | 'tradeAccepted' | 'tradeRejected' | 'tradeCancelled'; trade: Trade }
-  | { type: 'debtStarted'; seat: Seat; to: Seat | null; amount: number; reason: PayReason }
+  | ({ type: 'debtStarted' } & Debt)
   | { type: 'bankrupt'; seat: Seat; to: Seat | null; cash: number; tiles: number[] }
   | { type: 'matchEnded'; reason: 'lastStanding' | 'roundCap'; ranking: Standing[] };
 

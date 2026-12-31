@@ -1,5 +1,5 @@
 import { expect } from 'vitest';
-import { createMatch, DECKS, reduce, tileIndex, TILES } from '../src/index.ts';
+import { createMatch, DECKS, reduce, routeOf, tileAhead, tileIndex } from '../src/index.ts';
 import type { GameEvent, MatchState, ModeId, Move, Rolls, Seat } from '../src/index.ts';
 
 /** Repeatable random numbers (mulberry32). */
@@ -64,7 +64,8 @@ export function refuse(state: MatchState, seat: Seat, move: Move): void {
 /** The player whose turn it is rolls 1 and 2 (or the given dice) and ends up on this tile. */
 export function landOn(state: MatchState, id: string, first = 1, second = 2) {
   const start = structuredClone(state);
-  start.players[start.turn]!.position = (tileIndex(id) - first - second + TILES.length) % TILES.length;
+  if (!routeOf(state).includes(tileIndex(id))) throw new Error(`${id} is not on this board`);
+  start.players[start.turn]!.position = tileAhead(routeOf(start), tileIndex(id), -first - second);
   return play(start, start.turn, { type: 'roll' }, dice(first, second));
 }
 

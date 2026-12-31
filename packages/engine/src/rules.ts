@@ -1,5 +1,5 @@
-import { HOTEL, REGION_TILES, RULES, rulesOf, TILES, TRANSPORTS } from './board.ts';
-import type { Action, CityTile, Goods, MatchState, ModeId, Move, Option, PublicState, Seat, Standing, Tile } from './types.ts';
+import { HOTEL, REGION_TILES, RULES, rulesOf, TILES, TRANSPORTS, UTILITIES } from './board.ts';
+import type { Action, CityTile, Goods, MatchState, ModeId, Move, Option, PublicState, Seat, Standing, TaxTile, Tile } from './types.ts';
 
 const OFFERS_PER_TURN = 3;
 
@@ -72,13 +72,17 @@ function ownsRegion(state: PublicState, seat: Seat, region: string): boolean {
   return REGION_TILES[region]!.every((index) => state.tiles[index]!.owner === seat);
 }
 
-export function rentFor(state: PublicState, index: number): number {
+/** What a roll shows most often. Only for estimates: a utility charges by the real one. */
+const USUAL_ROLL = 7;
+
+export function rentFor(state: PublicState, index: number, dice = USUAL_ROLL): number {
   const tile = TILES[index]!;
   const { owner, level, mortgaged } = state.tiles[index]!;
   if (owner === null || mortgaged) return 0;
   if (tile.type === 'transport') {
     return RULES.transportRent[TRANSPORTS.filter((other) => state.tiles[other]!.owner === owner).length - 1]!;
   }
+  if (tile.type === 'utility') return dice * RULES.utilityRent[UTILITIES.filter((other) => state.tiles[other]!.owner === owner).length - 1]!;
   if (tile.type !== 'city') return 0;
   const rent = rentAt(tile, level);
   if (!ownsRegion(state, owner, tile.region)) return rent;
@@ -102,6 +106,15 @@ export function worthOf(state: PublicState, seat: Seat): Worth {
     if (tile.type === 'city') worth.buildings += tile.build * level;
   });
   return worth;
+}
+
+/** What this answer at the income tax costs. The share counts land at its printed price, also while it is mortgaged. */
+export function taxFor(state: PublicState, seat: Seat, answer: 'taxFixed' | 'taxShare', tile = TILES[state.players[seat]!.position] as TaxTile): number {
+  if (answer === 'taxFixed') return tile.amount;
+  const { cash, buildings } = worthOf(state, seat);
+  const land = state.tiles.reduce((sum, { owner }, index) => sum + (owner === seat ? (TILES[index] as Extract<Tile, { price: number }>).price : 0), 0);
+  // Divided, because a tenth cannot be written exactly: 0.1 times 30 is slightly more than 3.
+  return Math.floor((cash + land + buildings) / Math.round(1 / tile.share!));
 }
 
 export function netWorth(state: PublicState, seat: Seat): number {
@@ -161,36 +174,36 @@ function isBare(state: PublicState, index: number): boolean {
 }
 
 type TileMove = 'fly' | 'build' | 'sell' | 'mortgage' | 'redeem' | 'freeBuild';
-const forTiles = (type: TileMove, allowed: (index: number) => boolean): Option[] =>
-  tilesWhere(allowed).map((tile) => ({ type, tile }));
+const forTiles = (state: PublicState, type: TileMove, allowed: (index: number) => boolean): Option[] =>
+  tilesWhere(state, allowed).map((tile) => ({ type, tile }));
 
 /** A plain loop: this runs several times for every action of every match. */
-function tilesWhere(test: (index: number) => boolean): number[] {
+function tilesWhere({ tiles }: PublicState, test: (index: number) => boolean): number[] {
   const found: number[] = [];
-  for (let index = 0; index < TILES.length; index++) if (test(index)) found.push(index);
+  for (let index = 0; index < tiles.length; index++) if (test(index)) found.push(index);
   return found;
 }
 
 /** Ways to raise cash: selling buildings and mortgaging. */
 function sales(state: PublicState, seat: Seat): Option[] {
   return [
-    ...forTiles('sell', (index) => whyNot(state, seat, 'sell', index) === null),
-    ...forTiles('mortgage', (index) => whyNot(state, seat, 'mortgage', index) === null),
+    ...forTiles(state, 'sell', (index) => whyNot(state, seat, 'sell', index) === null),
+    ...forTiles(state, 'mortgage', (index) => whyNot(state, seat, 'mortgage', index) === null),
   ];
 }
 
 /** Everything this player could put into a trade. Cities with buildings stay out. */
 function tradable(state: PublicState, seat: Seat): Goods {
   const { cash, passes } = state.players[seat]!;
-  return { cash, tiles: tilesWhere((index) => state.tiles[index]!.owner === seat && isBare(state, index)), passes: passes.length };
+  return { cash, tiles: tilesWhere(state, (index) => state.tiles[index]!.owner === seat && isBare(state, index)), passes: passes.length };
 }
 
 /** What a player may do besides rolling or ending the turn. */
 function management(state: PublicState, seat: Seat): Option[] {
   const options = [
-    ...forTiles('build', (index) => whyNot(state, seat, 'build', index) === null),
+    ...forTiles(state, 'build', (index) => whyNot(state, seat, 'build', index) === null),
     ...sales(state, seat),
-    ...forTiles('redeem', (index) => whyNot(state, seat, 'redeem', index) === null),
+    ...forTiles(state, 'redeem', (index) => whyNot(state, seat, 'redeem', index) === null),
   ];
   if (state.offers < OFFERS_PER_TURN) {
     const partners = solventSeats(state).flatMap((other) => (other === seat ? [] : [{ seat: other, ...tradable(state, other) }]));
@@ -214,7 +227,7 @@ export function legalActions(state: PublicState, seat: Seat): Option[] {
         { type: 'roll' },
         ...(player.jam > 0 && player.cash >= RULES.jamFee ? [{ type: 'payJam' } as const] : []),
         ...(player.jam > 0 && player.passes.length > 0 ? [{ type: 'usePass' } as const] : []),
-        ...(player.flight ? forTiles('fly', (index) => index !== player.position) : []),
+        ...(player.flight ? forTiles(state, 'fly', (index) => index !== player.position) : []),
         ...management(state, seat),
       ];
     case 'buy': {
@@ -228,6 +241,8 @@ export function legalActions(state: PublicState, seat: Seat): Option[] {
       return [{ type: 'bookFlight' }, { type: 'skipFlight' }];
     case 'freeBuild':
       return freeBuilds(state, seat);
+    case 'tax':
+      return [{ type: 'taxFixed' }, { type: 'taxShare' }];
     case 'trade':
       return [{ type: 'acceptTrade' }, { type: 'rejectTrade' }];
     case 'debt':
@@ -240,7 +255,7 @@ export function legalActions(state: PublicState, seat: Seat): Option[] {
 }
 
 export const freeBuilds = (state: PublicState, seat: Seat): Option[] =>
-  forTiles('freeBuild', (index) => whyNot(state, seat, 'build', index, Infinity) === null);
+  forTiles(state, 'freeBuild', (index) => whyNot(state, seat, 'build', index, Infinity) === null);
 
 /** Players the match cannot continue without. */
 export function waitingFor(state: PublicState): Seat[] {
@@ -252,7 +267,7 @@ export function waitingFor(state: PublicState): Seat[] {
   return [state.turn];
 }
 
-const SAFE = new Set<Option['type']>(['roll', 'decline', 'pass', 'skipFlight', 'freeBuild', 'rejectTrade', 'settleDebt', 'endTurn']);
+const SAFE = new Set<Option['type']>(['roll', 'decline', 'pass', 'skipFlight', 'freeBuild', 'rejectTrade', 'settleDebt', 'endTurn', 'taxShare']);
 
 /** What the server does for a player whose time ran out: roll, decline or end the turn, whichever applies. */
 export function defaultMove(state: PublicState, seat: Seat): Move | null {

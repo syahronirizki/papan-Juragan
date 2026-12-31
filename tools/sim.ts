@@ -2,7 +2,7 @@
 // Usage: npm run sim [matches per row]
 import { availableParallelism } from 'node:os';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
-import { createMatch, MODES, netWorth, playOut, solventSeats } from '@juragan/engine';
+import { createMatch, MODES, netWorth, playOut, routeFor, solventSeats, TILES } from '@juragan/engine';
 import type { BotStyle, ModeId, Rolls } from '@juragan/engine';
 
 const SECONDS_PER_TURN = 16; // the PRD's estimate
@@ -53,7 +53,7 @@ function row(mode: ModeId, players: number, matches: number): string {
     `avg ${average(sum.rounds, 1)} rounds, ${average(sum.turns)} turns, ~${average((sum.turns * SECONDS_PER_TURN) / 60)} min`,
     `bankruptcy ${percent(sum.bankruptcy)}%`,
     `ended early ${percent(sum.early)}%`,
-    `sold ${average(sum.sold)}/26`,
+    `sold ${average(sum.sold)}/${routeFor(mode).filter((tile) => 'price' in TILES[tile]!).length}`,
     `levels ${average(sum.levels)}`,
     `lead changes ${average(sum.leads, 1)}`,
     `seat wins ${wins.map(percent).join('/')}`,

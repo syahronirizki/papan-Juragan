@@ -1,5 +1,5 @@
 {
- "$comment": "Source of truth for the board. Money is in juta rupiah: 60 is shown as 'Rp60 jt'. Tiles run clockwise from Gajian. rent[0] is bare land, rent[1..4] are building levels, and 'hotel' is a fifth one that only Klasik has. houseStock and hotelStock say how many the bank has, 0 is without a limit. A mode whose rounds are null goes on until one is left; after endlessRounds it ends anyway, so that bots do not play for ever. A mode whose rounds are null goes on until one is left; after endlessRounds it ends anyway, so that bots do not play for ever. A mode may set some of the rules differently: that is what 'rules' inside a mode is for.",
+ "$comment": "Source of truth for the board. Money is in juta rupiah: 60 is shown as 'Rp60 jt'. Tiles run clockwise from Gajian. rent[0] is bare land, rent[1..4] are building levels, and 'hotel' is a fifth one that only Klasik has. houseStock and hotelStock say how many the bank has, 0 is without a limit. A mode whose rounds are null goes on until one is left; after endlessRounds it ends anyway, so that bots do not play for ever. A mode may set some of the rules differently: that is what 'rules' inside a mode is for. A tile's index is its number, and never changes. Boards have the tiles 0 to 35 in this order, unless the mode has a 'route', which lists its tiles in the order one walks over them. utilityRent is multiplied by the dice, for one utility and for both. A tax with a 'share' lets the player choose between the amount and that part of everything they own.",
  "rules": {
   "startCash": 1200,
   "startDeeds": 2,
@@ -7,6 +7,7 @@
   "seatBonus": 20,
   "salary": 150,
   "transportRent": [30, 70, 130, 220],
+  "utilityRent": [4, 10],
   "buildNeedsInRegion": 2,
   "regionAsOne": false,
   "maxLevel": 4,
@@ -28,7 +29,6 @@
   "fullBankruptcy": false,
   "rollForStart": false,
   "endlessRounds": 1000,
-  "endlessRounds": 1000,
   "sellBuildingRate": 0.5,
   "auctionStart": 10,
   "auctionStep": 10
@@ -45,6 +45,12 @@
   },
   "klasik": {
    "rounds": null,
+   "route": [
+    0, 1, 2, 3, 36, 4, 5, 39, 7, 8,
+    9, 10, 37, 11, 13, 12, 15, 14, 16, 17,
+    18, 19, 21, 20, 22, 23, 24, 25, 38, 26,
+    27, 28, 29, 40, 32, 30, 31, 34, 33, 35
+   ],
    "rules": {
     "startCash": 1500,
     "startDeeds": 0,
@@ -112,6 +118,11 @@
   { "index": 32, "id": "bogor", "type": "city", "region": "jakarta", "name": "Bogor", "price": 340, "build": 170, "rent": [35, 170, 425, 780, 1090], "hotel": 1310 },
   { "index": 33, "id": "pajak-barang-mewah", "type": "tax", "name": "Pajak Barang Mewah", "amount": 120 },
   { "index": 34, "id": "tangerang", "type": "city", "region": "jakarta", "name": "Tangerang", "price": 360, "build": 180, "rent": [40, 180, 450, 830, 1150], "hotel": 1380 },
-  { "index": 35, "id": "jakarta", "type": "city", "region": "jakarta", "name": "Jakarta", "price": 400, "build": 200, "rent": [45, 200, 500, 920, 1280], "hotel": 1535 }
+  { "index": 35, "id": "jakarta", "type": "city", "region": "jakarta", "name": "Jakarta", "price": 400, "build": 200, "rent": [45, 200, 500, 920, 1280], "hotel": 1535 },
+  { "index": 36, "id": "pajak-penghasilan", "type": "tax", "name": "Pajak Penghasilan", "amount": 200, "share": 0.1 },
+  { "index": 37, "id": "pltb-sidrap", "type": "utility", "name": "PLTB Sidrap", "price": 150 },
+  { "index": 38, "id": "waduk-jatiluhur", "type": "utility", "name": "Waduk Jatiluhur", "price": 150 },
+  { "index": 39, "id": "rezeki-39", "type": "card", "deck": "rezeki", "name": "Rezeki" },
+  { "index": 40, "id": "kabar-40", "type": "card", "deck": "kabar", "name": "Kabar" }
  ]
 }

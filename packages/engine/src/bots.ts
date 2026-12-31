@@ -1,6 +1,6 @@
-import { REGION_TILES, RULES, TILES, TRANSPORTS } from './board.ts';
+import { REGION_TILES, routeOf, RULES, tileAhead, TILES, TRANSPORTS, UTILITIES } from './board.ts';
 import { reduce } from './reduce.ts';
-import { isLegal, legalActions, publicView, redeemCost, redeemPrice, rentFor, transferFee, waitingFor } from './rules.ts';
+import { isLegal, legalActions, publicView, redeemCost, redeemPrice, rentFor, taxFor, transferFee, waitingFor } from './rules.ts';
 import type { GameEvent, MatchState, Move, Option, PublicState, Rolls, Seat, TileState, Trade } from './types.ts';
 
 /** `sharp` is the strong one, for whoever asks for it. It sees no more than the others. */
@@ -25,6 +25,8 @@ const TRADING = { odds: 12, pair: 0.35, full: 0.6 };
 const TRADING_KLASIK: typeof TRADING = { odds: 3, pair: 0.15, full: 1 };
 const tradingOf = ({ mode }: PublicState): typeof TRADING => (mode === 'klasik' ? TRADING_KLASIK : TRADING);
 const PER_TRANSPORT = 0.15;
+/** With both of them each charges two and a half times as much. */
+const BOTH_UTILITIES = 0.3;
 
 type Trading = Extract<Option, { type: 'offerTrade' }>;
 
@@ -65,6 +67,9 @@ export function chooseMove(view: PublicState, seat: Seat, style: BotStyle, rolls
 
     case 'freeBuild':
       return { type: 'freeBuild', tile: tilesFor('freeBuild').at(-1)! };
+
+    case 'tax':
+      return { type: taxFor(view, seat, 'taxShare') < taxFor(view, seat, 'taxFixed') ? 'taxShare' : 'taxFixed' };
 
     case 'trade':
       return { type: accepts(view, seat, step.trade, style) ? 'acceptTrade' : 'rejectTrade' };
@@ -115,12 +120,14 @@ function reserveFor(view: PublicState, seat: Seat, style: BotStyle): number {
 /** The rent or tax that the next roll does not exceed in ENOUGH of its 36 ways. */
 function nextRollCost(view: PublicState, seat: Seat): number {
   const costs: number[] = [];
+  const route = routeOf(view);
   for (let first = 1; first <= 6; first++) {
     for (let second = 1; second <= 6; second++) {
-      const index = (view.players[seat]!.position + first + second) % TILES.length;
+      const index = tileAhead(route, view.players[seat]!.position, first + second);
       const tile = TILES[index]!;
       const { owner } = view.tiles[index]!;
-      costs.push(tile.type === 'tax' ? tile.amount : owner !== null && owner !== seat ? rentFor(view, index) : 0);
+      const tax = tile.type === 'tax' ? (tile.share ? Math.min(tile.amount, taxFor(view, seat, 'taxShare', tile)) : tile.amount) : 0;
+      costs.push(owner !== null && owner !== seat ? rentFor(view, index, first + second) : tax);
     }
   }
   return costs.sort((a, b) => a - b)[ENOUGH - 1]!;
@@ -146,6 +153,8 @@ function landWorth(tiles: TileState[], seat: Seat, { pair, full }: typeof TRADIN
   }
   const transports = TRANSPORTS.filter((index) => tiles[index]!.owner === seat);
   for (const index of transports) worth += faceWorth(tiles, index) + priceOf(index) * PER_TRANSPORT * (transports.length - 1);
+  const utilities = UTILITIES.filter((index) => tiles[index]?.owner === seat);
+  for (const index of utilities) worth += faceWorth(tiles, index) + priceOf(index) * BOTH_UTILITIES * (utilities.length - 1);
   return worth;
 }
 
