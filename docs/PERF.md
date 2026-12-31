@@ -65,9 +65,9 @@ Compressed sizes on 2026-12-23. The limits are 1.5 MB before the menu works and 
 | Step | What | Size |
 |---|---|---|
 | Before the menu works | Page, script, styles, fonts | about 0.1 MB |
-| Before the board shows | three.js, effects, loaders, 31 models and textures, two of them since patch 1.0.6 (0.06 MB) and five since 1.0.9, the houses and the hotel (0.06 MB). The lettering has five more tiles since 1.0.10 (0.07 MB) | about 2 MB |
-| Before the first roll | The same and the physics engine (1.65 MB, in the background) | 3.56 MB in total |
-| On entering the Plaza | Six models and the physics engine once more, for the page itself | about 1.8 MB, 0.17 MB of it models |
+| Before the board shows | three.js, effects, loaders, 31 models and textures. Since patch 1.0.11 the lettering takes 0.41 MB instead of 1.0 MB | about 1.2 MB |
+| Before the first roll | The same and the recorded throws of the dice (0.08 MB, in the background). Before patch 1.0.11 this was the physics engine, 1.65 MB | about 1.3 MB in total |
+| On entering the Plaza | Six models and the physics engine | about 1.6 MB, 0.17 MB of it models |
 
 ## The Plaza over a slow line
 
@@ -93,20 +93,41 @@ A line of 10 Mbps with 40 ms of delay, simulated by Chromium, against the live s
 
 Measured again on 2026-12-26 with patch 1.0.6 on the live site: the menu after 0.6 s, the board after 3.1 s, 5.09 MB in 65 files, and 0.6 kB on the second visit. Without the sounds, 1.4 MB, that is about 3.7 MB before the first roll.
 
+Since patch 1.0.11 the lettering is packed better and the dice come as a recording. On this computer on 2026-12-31, with the same simulated line: the menu after 0.5 s, the board after 2.9 s, 3.17 MB in 75 files, and 0.5 kB on the second visit. Without the sounds that is about 1.8 MB before the first roll.
+
 The ten largest files, as downloaded:
 
 | File | Size |
 |---|---|
-| Physics engine for the dice (`dice.worker.js`) | 1,577 kB |
-| Lettering of the tiles (`atlas.ktx2`) | 999 kB |
 | Music at night (`malam.webm`) | 351 kB |
 | Music by day (`siang.webm`) | 348 kB |
 | Music in the menu (`menu.webm`) | 183 kB |
-| three.js (`camera.js`) | 148 kB |
+| three.js (`camera.js`) | 198 kB with the compression of the local server, less on the live site |
 | Music for the results (`hasil.webm`) | 144 kB |
-| Jar on the table (`jar.glb`) | 88 kB |
-| Interface (`index.js`) | 83 kB |
-| Board (`stage.js`) | 75 kB |
+| Interface (`main.js`) | 108 kB with the compression of the local server, less on the live site |
+| Lettering of the tiles (`atlas.ktx2`), four pieces | 104 kB each |
+
+Whoever goes to the Plaza also downloads the physics engine, about 1.4 MB.
+
+The page fetches its scripts first, and the browser then takes them from its cache. Counted at the server on 2026-12-31: Chromium and Firefox download nothing twice, and neither does WebKit with a normal profile. A private window of WebKit keeps no cache in the test on Windows. There the scripts, styles and fonts come twice, about 0.4 MB. Whether a private tab of real Safari does the same is not known.
+
+## Loading over a line that breaks
+
+Until patch 1.0.10 the page asked for most files only once or three times, and for all of them at the same moment. On 2026-12-31, on a Wi-Fi that lost 13% of its packets, eight visits to the live site with an empty cache showed the board within a minute not once. `node tools/poorline.ts` imitates such a line: everything comes over one connection with a limited rate and 150 ms of delay, and now and then that connection breaks. Three visits for each line, with an empty cache:
+
+| Line | 1.0.10 | 1.0.11 |
+|---|---|---|
+| 100 kB a second, a break about every 5 s | grey shapes twice, no board once | whole board after 21, 22 and 28 s |
+| 100 kB a second, every 10 s | grey shapes three times | whole after 17, 17 and 18 s |
+| 200 kB a second, every 5 s | grey shapes three times | whole after 10, 12 and 12 s |
+| 400 kB a second, every 3 s | grey shapes three times | whole after 6 to 7 s, all three |
+| 1,250 kB a second, no breaks | whole after 2.9 to 3.1 s | whole after 2.5 s |
+
+The last line was measured in turns, two runs of three visits for each version, without the first visit of every run, when the browser itself had just been started. With 40 ms of delay instead of 150 it was 2.4 s with 1.0.10 and 1.6 to 1.7 s with a version that differs from the final one only in the check of the sizes.
+
+The page itself and its first script, 1.5 kB, cannot be asked for again by anybody but the player. That takes about a third of a second with this delay, and a break in just that moment leaves the browser's own message or the page's link to load it again. It happened in none of these twelve visits, but in two of twelve in an earlier run.
+
+Eight files are under way at most, and only four after something broke off for the first time. Four from the start would have made the last line slower than before, 3.5 s, because on a distant line most of the time goes into waiting for answers.
 
 ## Nothing is left behind
 
@@ -141,6 +162,15 @@ And again on 2026-12-31 for patch 1.0.10, on this computer and before the releas
 | 30 minutes of Klasik, four players at normal speed: memory of the page | 10.89 MB | 11.43 MB, 5.0% more | under 10% |
 | The same: geometries, textures, shader programs | at most 49, 27, 32 in the first ten minutes | 49, 27, 32 | no more |
 | Ten matches of Cepat in one tab: memory after the 2nd and the 10th | 10.93 MB | 11.25 MB, 2.9% more | under 10% |
+| The same: geometries, textures, shader programs | 40, 27, 32 | 40, 27, 32 | no more |
+
+And on 2026-12-31 for patch 1.0.11, on this computer and before the release, because the dice play recorded throws. The long test played Klasik, 2 matches of it. The numbers are in `docs/perf/soak-1.0.11.json` and `docs/perf/matches-1.0.11.json`.
+
+| | Start | End | Limit |
+|---|---|---|---|
+| 30 minutes of Klasik, four players at normal speed: memory of the page | 10.89 MB | 11.65 MB, 7.0% more | under 10% |
+| The same: geometries, textures, shader programs | at most 49, 27, 32 in the first ten minutes | 49, 27, 32 | no more |
+| Ten matches of Cepat in one tab: memory after the 2nd and the 10th | 10.93 MB | 11.43 MB, 4.6% more | under 10% |
 | The same: geometries, textures, shader programs | 40, 27, 32 | 40, 27, 32 | no more |
 
 Ten matches in turns, Klasik and another mode, so that the board changes every time, are in `e2e/klasik.spec.ts`: 9.48 MB after the fourth match and 9.78 MB after the tenth, 3.2% more, with 39 geometries, 25 textures and 20 shader programs both times.
