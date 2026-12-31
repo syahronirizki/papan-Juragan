@@ -57,7 +57,7 @@ Compressed sizes on 2026-12-23. The limits are 1.5 MB before the menu works and 
 | Step | What | Size |
 |---|---|---|
 | Before the menu works | Page, script, styles, fonts | about 0.1 MB |
-| Before the board shows | three.js, effects, loaders, 26 models and textures, two of them since patch 1.0.6 (0.06 MB) | about 1.9 MB |
+| Before the board shows | three.js, effects, loaders, 31 models and textures, two of them since patch 1.0.6 (0.06 MB) and five since 1.0.9, the houses and the hotel (0.06 MB) | about 1.9 MB |
 | Before the first roll | The same and the physics engine (1.65 MB, in the background) | 3.56 MB in total |
 | On entering the Plaza | Six models and the physics engine once more, for the page itself | about 1.8 MB, 0.17 MB of it models |
 
@@ -116,6 +116,15 @@ The ten largest files, as downloaded:
 In the last five minutes memory stayed between 10.84 and 10.95 MB. Two snapshots of a match, five minutes apart, taken before the changes for speed, show what the growth is: 230 of 270 kB are code that the browser compiled to run faster. Nothing that belongs to the game had piled up.
 
 The first run after the changes failed: the ten matches ended with 33 geometries instead of 31. Nothing was left behind. A building goes to the graphics card when somebody builds the first one of its kind, and nobody had built every kind in the first two matches. Since then the test draws everything on the table once before it counts, which also adds the shader programs for that one picture. With one die left behind on purpose after every match it fails.
+
+Measured again on 2026-12-31 for patch 1.0.9, on this computer and before the release, because the patch adds five models and a list of payments that grows during a match. The long test played Klasik (`SOAK_MODE=klasik`), 2 matches of it. The numbers are in `docs/perf/soak-1.0.9.json` and `docs/perf/matches-1.0.9.json`.
+
+| | Start | End | Limit |
+|---|---|---|---|
+| 30 minutes of Klasik, four players at normal speed: memory of the page | 10.76 MB | 11.56 MB, 7.4% more | under 10% |
+| The same: geometries, textures, shader programs | at most 49, 27, 32 in the first ten minutes | 49, 27, 32 | no more |
+| Ten matches of Cepat in one tab: memory after the 2nd and the 10th | 10.83 MB | 11.25 MB, 3.9% more | under 10% |
+| The same: geometries, textures, shader programs | 40, 27, 32 | 40, 27, 32 | no more |
 
 ## Changes for speed
 

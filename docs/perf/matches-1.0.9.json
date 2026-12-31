@@ -1,0 +1,12 @@
+[
+  {"minute":1.8,"match":1,"round":0,"heapMB":10.59,"buffersMB":52.66,"geometries":40,"textures":27,"programs":32,"nodes":189,"listeners":86},
+  {"minute":3.9,"match":2,"round":0,"heapMB":10.83,"buffersMB":52.66,"geometries":40,"textures":27,"programs":32,"nodes":189,"listeners":86},
+  {"minute":6.1,"match":3,"round":0,"heapMB":10.94,"buffersMB":52.66,"geometries":40,"textures":27,"programs":32,"nodes":189,"listeners":86},
+  {"minute":8,"match":4,"round":0,"heapMB":11.07,"buffersMB":52.66,"geometries":40,"textures":27,"programs":32,"nodes":189,"listeners":86},
+  {"minute":9.6,"match":5,"round":0,"heapMB":11.1,"buffersMB":52.66,"geometries":40,"textures":27,"programs":32,"nodes":189,"listeners":86},
+  {"minute":11.4,"match":6,"round":0,"heapMB":11.13,"buffersMB":52.66,"geometries":40,"textures":27,"programs":32,"nodes":189,"listeners":86},
+  {"minute":13,"match":7,"round":0,"heapMB":11.15,"buffersMB":52.66,"geometries":40,"textures":27,"programs":32,"nodes":189,"listeners":86},
+  {"minute":14.7,"match":8,"round":0,"heapMB":11.2,"buffersMB":52.66,"geometries":40,"textures":27,"programs":32,"nodes":189,"listeners":86},
+  {"minute":16.6,"match":9,"round":0,"heapMB":11.24,"buffersMB":52.66,"geometries":40,"textures":27,"programs":32,"nodes":189,"listeners":86},
+  {"minute":18.2,"match":10,"round":0,"heapMB":11.25,"buffersMB":52.66,"geometries":40,"textures":27,"programs":32,"nodes":189,"listeners":86}
+]

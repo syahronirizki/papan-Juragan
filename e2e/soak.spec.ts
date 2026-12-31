@@ -1,5 +1,6 @@
 // The leak tests of phase 09. They take half an hour, so they only run when asked for:
 //   SOAK=30 npx playwright test e2e/soak.spec.ts        (minutes; writes docs/perf)
+// SOAK_MODE=klasik plays another mode than Tuntas, for houses, hotels and a long list of payments.
 // Against the live site add E2E_BASE_URL, because `npm run dev` starts anew with every edit.
 import { chooseMove, waitingFor, type PublicState } from '@juragan/engine';
 import type { CDPSession, Page } from '@playwright/test';
@@ -107,7 +108,7 @@ const again = async (page: Page) => {
 
 test(`AC-2.10 AC-11.5 ${MINUTES} minutes with four players at normal speed leave nothing behind`, async ({ page }) => {
   const session = await page.context().newCDPSession(page);
-  await begin(page, 'tuntas', 3);
+  await begin(page, process.env.SOAK_MODE ?? 'tuntas', 3);
   await start(page);
   await drawAll(page);
   const began = Date.now();
