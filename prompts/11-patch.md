@@ -28,7 +28,7 @@ No criterion of `spec/acceptance.md` may get worse. No new packages without aski
 | 1.0.8 | A stronger bot for whoever wants one, building several in one go, and a button that does not change under the finger | live since 2026-12-26 |
 | 1.0.9 | The full classic rules in Klasik: houses and hotels that can run out, auctions after a bankruptcy, no limit of rounds, dice for who starts, a list of payments, and reasons when something is not possible | live since 2026-12-31 |
 | 1.0.10 | The classic board with 40 tiles for Klasik, with two utilities and the choice at the income tax | live since 2026-12-31 |
-| 1.0.11 | The game loads on a poor line: nothing is asked for only once, and a first visit downloads about 3 MB instead of 5 | planned, waits for approval |
+| 1.0.11 | The game loads on a poor line: nothing is asked for only once, and a first visit downloads about 3 MB instead of 5 | approved, code is written, checks and documents are not finished |
 
 ### 1.0.1
 
@@ -391,6 +391,15 @@ Looked at and left out:
 What came out is under "Patch 1.0.10" in `docs/STATUS.md`. The times there were measured with the finished rules and replace the ones above.
 
 ### 1.0.11
+
+**Where it stands (2026-12-31).** The code is written and committed, not pushed and not released.
+
+- Passed: typecheck, all 775 unit and asset tests, the 42 browser tests in `loading`, `scene` and `sound`, `tools/names.ts`. With `tools/poorline.ts` all twelve visits on the four breaking lines ended with a whole board, after 6 to 28 seconds. At 1,250 kB a second without breaks the board is there after 2.5 s, with 1.0.10 after 2.9 to 3.1 s (first visit of each run, with a cold browser, left out). First visit 3.17 MB, menu after 0.5 s and board after 2.9 s at 10 Mbps.
+- Not run yet: the other browser tests, the restart test, whole matches in Firefox, WebKit and Edge, both leak tests, `proofs`, the match statistics.
+- Not written yet: PRD 5.3, 5.7 and the risk about Rapier, `docs/STATUS.md`, `docs/PERF.md`.
+- Different from the plan, for Roni to judge: eight files at a time until something breaks off, and only then four, because four from the start made a good but distant line slower than 1.0.10 (3.5 s instead of 2.9 s). And the first script is 1.5 kB, not below 1 kB.
+- Found on the way: a browser can take a file that broke off for a whole one. So the page now knows the size of every file and checks it.
+
 
 The game loads on a poor line. Roni named no wishes for this patch, so it comes from what went wrong on his own Wi-Fi on 2026-12-31, and from measuring that.
 
