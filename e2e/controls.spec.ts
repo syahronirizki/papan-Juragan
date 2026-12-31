@@ -1,5 +1,5 @@
 // Keyboard, mouse and touch. The test is the server, so every press can be followed to what the page asks for.
-import { publicView, TILES, type PublicState } from '@juragan/engine';
+import { publicView, routeOf, tileAhead, TILES, type PublicState } from '@juragan/engine';
 import type { Snapshot } from '@juragan/protocol';
 import type { CDPSession, Page } from '@playwright/test';
 import { enter, heard, meIn, moment, say, snapshotOf } from './fake';
@@ -38,7 +38,7 @@ test('AC-4.1 the keyboard does everything in a match', async ({ page }) => {
   expect(await still(page)).toEqual(start);
 
   const { position } = END.players[meIn(END)]!;
-  const name = (steps: number) => TILES[(position + steps + TILES.length) % TILES.length]!.name;
+  const name = (steps: number) => TILES[tileAhead(routeOf(END), position, steps)]!.name;
   await page.keyboard.press('ArrowLeft');
   await expect(deed(page)).toHaveText(name(1));
   await page.keyboard.press('ArrowLeft');
@@ -375,14 +375,15 @@ test('the arrows on a deed lead around the whole board by thumb, in both directi
   const previous = page.getByRole('button', { name: 'Petak sebelumnya' });
   const [left, right] = [(await next.boundingBox())!, (await previous.boundingBox())!];
   expect(left.x).toBeLessThan(right.x); // on the board, too, the next tile lies on the left
-  for (let i = 1; i <= TILES.length; i++) {
+  const route = routeOf(END);
+  for (let i = 1; i <= route.length; i++) {
     await next.tap();
-    await expect(deed(page)).toHaveText(TILES[(start + i) % TILES.length]!.name);
+    await expect(deed(page)).toHaveText(TILES[tileAhead(route, start, i)]!.name);
     expect(await next.boundingBox()).toEqual(left);
   }
-  for (let i = 1; i <= TILES.length; i++) {
+  for (let i = 1; i <= route.length; i++) {
     await previous.tap();
-    await expect(deed(page)).toHaveText(TILES[(start - i + TILES.length) % TILES.length]!.name);
+    await expect(deed(page)).toHaveText(TILES[tileAhead(route, start, -i)]!.name);
     expect(await previous.boundingBox()).toEqual(right);
   }
   expect(await moves(page)).toEqual([]);
@@ -398,7 +399,7 @@ test('AC-4.1 an arrow on a deed that was pressed by keyboard can be pressed agai
     await page.keyboard.press('Tab'); // away and back, as somebody does who reads in between
     await page.keyboard.press('Shift+Tab');
     await next.press('Space');
-    await expect(deed(page)).toHaveText(TILES[(start + i) % TILES.length]!.name);
+    await expect(deed(page)).toHaveText(TILES[tileAhead(routeOf(END), start, i)]!.name);
     await expect(next).toBeFocused();
   }
 });

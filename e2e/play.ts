@@ -1,9 +1,9 @@
 // Plays the game through the page, the way a person does: with the mouse, with the keyboard only, or with a finger.
-import { legalActions, type Move, type PublicState } from '@juragan/engine';
+import { legalActions, routeOf, type Move, type PublicState } from '@juragan/engine';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { Color, type InstancedMesh, type Object3D } from 'three';
 import { PLAYER_COLORS } from '../apps/web/src/colors.ts';
-import { tileAt } from '../apps/web/src/scene/layout.ts';
+import { layOut, ring, tileAt } from '../apps/web/src/scene/layout.ts';
 import './debug.ts';
 
 export type Hands = 'mouse' | 'keyboard' | 'touch';
@@ -52,7 +52,7 @@ async function pick(page: Page, name: string, value: string | number, hands: Han
 // ---------------------------------------------------------------- One move
 
 const ON_A_TILE = ['fly', 'freeBuild', 'build', 'sell', 'mortgage', 'redeem'];
-const KEYS: Partial<Record<Move['type'], string>> = { decline: 'l', pass: 'l', skipFlight: 'l', rejectTrade: 'l', cancelTrade: 'l' };
+const KEYS: Partial<Record<Move['type'], string>> = { decline: 'l', pass: 'l', skipFlight: 'l', taxShare: 'l', rejectTrade: 'l', cancelTrade: 'l' };
 
 export async function press(page: Page, move: Move, hands: Hands = 'mouse'): Promise<void> {
   const dialog = page.locator('dialog');
@@ -184,12 +184,13 @@ export async function board(page: Page) {
         return { x: m[12]!, z: m[14]!, size: Math.hypot(m[4]!, m[5]!, m[6]!), tint: [tint.getX(i), tint.getY(i), tint.getZ(i)] };
       });
     });
-    return { tokens, copies, corrections: match!.corrections };
+    return { tokens, copies, corrections: match!.corrections, tiles: window.__juragan.shown.value?.tiles ?? [] };
   });
+  layOut(routeOf(seen)); // the same board as on the table; without a match the one of 36 tiles
   const near = (a: number[], b: number[]) => a.every((value, i) => Math.abs(value - b[i]!) < 0.01);
-  const owners: (number | null)[] = Array(36).fill(null);
+  const owners: (number | null)[] = seen.tiles.map(() => null);
   for (const { x, z, size, tint } of seen.copies.flag!) if (size > 0.99) owners[tileAt(x, z)!] = COLORS.findIndex((color) => near(color, tint));
-  const levels: number[] = Array(36).fill(0);
+  const levels: number[] = seen.tiles.map(() => 0);
   for (const row of [['warung', 'ruko', 'pasar', 'mal'], ['rumah1', 'rumah2', 'rumah3', 'rumah4', 'hotel']])
     row.forEach((name, i) => {
       for (const { x, z, size } of seen.copies[name]!) if (size > 0.99) levels[tileAt(x, z)!] = i + 1;
@@ -199,7 +200,7 @@ export async function board(page: Page) {
     tokens: seen.tokens.map((at) => at && tileAt(at[0]!, at[1]!)),
     owners,
     levels,
-    mortgaged: seen.copies.plate!.flatMap(({ tint }, tile) => (near(grey, tint) ? [tile] : [])),
+    mortgaged: seen.copies.plate!.flatMap(({ tint }, i) => (near(grey, tint) ? [ring[i]!] : [])).sort((a, b) => a - b),
     corrections: seen.corrections,
   };
 }

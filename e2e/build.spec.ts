@@ -1,5 +1,5 @@
 // The dialog for building, selling and mortgaging, when somebody does several in a row. The test is the server.
-import { legalActions, publicView, reduce, REGION_TILES, TILES, type MatchState, type Move, type PublicState } from '@juragan/engine';
+import { legalActions, publicView, reduce, REGION_TILES, routeOf, stepsTo, type MatchState, type Move, type PublicState } from '@juragan/engine';
 import type { Page } from '@playwright/test';
 import { seeded } from '../packages/engine/test/helpers';
 import { enter, heard, meIn, moment, say, snapshotOf } from './fake';
@@ -140,7 +140,7 @@ test('building from a deed closes the deed, so that the match is there again aft
   state = withCash(state, me, 2000);
   const tile = legalActions(state, me).flatMap((option) => (option.type === 'build' ? [option.tile] : []))[0]!;
   await begin(page, state);
-  const steps = (tile - state.players[me]!.position + TILES.length) % TILES.length;
+  const steps = stepsTo(routeOf(state), state.players[me]!.position, tile);
   for (let i = 0; i < steps; i++) await page.keyboard.press('ArrowLeft');
   await page.getByTestId('deed').getByRole('button', { name: 'Bangun' }).click();
   await confirm(page).click();

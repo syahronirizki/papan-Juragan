@@ -1,5 +1,5 @@
 // What can be read without opening anything: on the cards of the players, in the panel while others play, and by pointing at a tile.
-import { netWorth, publicView, REGION_TILES, REGIONS, rentFor, TILES, tileIndex, type PublicState } from '@juragan/engine';
+import { netWorth, publicView, REGION_TILES, REGIONS, rentFor, routeOf, TILES, tileIndex, type PublicState } from '@juragan/engine';
 import type { Page } from '@playwright/test';
 import './debug';
 import { enter, meIn, moment, show, snapshotOf } from './fake';
@@ -90,7 +90,7 @@ test('pointing at a tile with the mouse tells what it is, without a click', asyn
   await expect(tip).toContainText('Jayapura');
   await expect(tip).toContainText(/Harga.*Pemilikbelum ada/);
   // It never leaves the window, wherever the tile is.
-  for (const tile of TILES.keys()) {
+  for (const tile of routeOf(having({}))) {
     const { x, y } = await onScreen(page, tile);
     if (await page.evaluate(([x, y]) => document.elementFromPoint(x!, y!)?.tagName !== 'CANVAS', [x, y])) continue;
     await hover(page, tile);

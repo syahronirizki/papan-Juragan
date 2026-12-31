@@ -1,5 +1,5 @@
 // Whose land it is, on the board itself: the colour of the owner on half of the tile, and a sign for whoever cannot tell the colours apart.
-import { publicView, TILES } from '@juragan/engine';
+import { publicView, routeOf, TILES } from '@juragan/engine';
 import type { Page } from '@playwright/test';
 import { PLAYER_COLORS } from '../apps/web/src/colors.ts';
 import './debug';
@@ -72,7 +72,7 @@ test('four owners can be told apart by the colour of half the tile, and without 
 for (const [name, width, height, quality] of [['phone', 390, 844, 'rendah'], ['phone lying down', 844, 390, 'rendah'], ['tablet', 820, 1180, 'rendah'], ['computer', 1366, 768, 'tinggi']] as const)
 test(`with the whole board in view on a ${name}, every owner can be seen, whatever is built there`, async ({ page }) => {
   await page.setViewportSize({ width, height });
-  const land = TILES.flatMap((tile, index) => ('price' in tile ? [index] : []));
+  const land = routeOf(start).filter((index) => 'price' in TILES[index]!);
   const owners = Object.fromEntries(land.map((tile, i) => [tile, i % 4]));
   // The face of a tile, inside its rim.
   const face = Array.from({ length: 625 }, (_, i) => ({ x: ((i % 25) / 24 - 0.5) * 0.66, y: (Math.floor(i / 25) / 24 - 0.5) * 0.66 }));

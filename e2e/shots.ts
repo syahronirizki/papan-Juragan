@@ -1,5 +1,5 @@
 // Every screen, panel and dialog there is, each in a moment that shows a lot of it.
-import { legalActions, publicView, record as keep, tileIndex, type GameEvent, type PublicState } from '@juragan/engine';
+import { legalActions, publicView, record as keep, routeOf, stepsTo, tileIndex, type GameEvent, type PublicState } from '@juragan/engine';
 import type { Snapshot } from '@juragan/protocol';
 import type { Page } from '@playwright/test';
 import { enter, ending, moment, own as put, record, say, SEATS, serve, show, snapshotOf, table } from './fake.ts';
@@ -31,7 +31,7 @@ const trading: PublicState = {
 
 /** The tile of one's own with the most to do, and how many steps it is from the own token. */
 const own = end.tiles.map((_, tile) => legalActions(end, me).filter((option) => 'tile' in option && option.tile === tile).length);
-const steps = (own.indexOf(Math.max(...own)) - end.players[me]!.position + own.length) % own.length;
+const steps = stepsTo(routeOf(end), end.players[me]!.position, own.indexOf(Math.max(...own)));
 
 const clock = (kind: 'turn' | 'auction' = 'turn', left = 31_000) => ({ clock: { kind, at: left }, now: 0 });
 const people = SEATS.map((seat, i) => ({ ...seat, bot: i === 1 }));
@@ -63,6 +63,18 @@ const fees = table((s, me) => {
   put(s, (me + 1) % 4, 0, 'labuan-bajo', 'medan', 'manado', 'balikpapan');
   for (const id of ['kupang', 'medan', 'manado']) s.tiles[tileIndex(id)]!.mortgaged = true;
 }, 4);
+/** Everybody has something, and the token stands on this tile. */
+const at = (id: string, change: Parameters<typeof table>[0] = () => undefined) =>
+  table((s, me) => {
+    put(s, me, 3, 'ambon', 'sorong', 'jayapura');
+    put(s, me, 0, 'padang', 'pltb-sidrap');
+    s.tiles[tileIndex('padang')]!.mortgaged = true;
+    put(s, (me + 1) % 4, 2, 'bogor', 'tangerang', 'jakarta');
+    s.players[me]!.position = tileIndex(id);
+    change(s, me);
+  }, 4);
+const income = at('pajak-penghasilan', (s) => (s.step = { type: 'tax', tile: tileIndex('pajak-penghasilan') }));
+const power = at('waduk-jatiluhur', (s) => (s.step = { type: 'buy', tile: tileIndex('waduk-jatiluhur') }));
 const thrown: PublicState = {
   ...table(() => undefined, 4),
   opening: [[4, 5], [6, 3], [2, 1], [3, 6]].map((dice, seat) => ({ seat, dice: dice as [number, number] })).reduce<NonNullable<PublicState['opening']>>(([round], one) => [[...round!, one]], [[]]).concat([[{ seat: 0, dice: [5, 5] }, { seat: 1, dice: [2, 5] }, { seat: 3, dice: [1, 3] }]]),
@@ -70,7 +82,7 @@ const thrown: PublicState = {
 /** Opens the deed of this tile with the keyboard. */
 const deed = (match: PublicState, id: string) => async (page: Page) => {
   const from = match.players.find((player) => player.id === 's0')!.position;
-  for (let i = 0; i < (tileIndex(id) - from + match.tiles.length) % match.tiles.length; i++) await page.keyboard.press('ArrowLeft');
+  for (let i = 0; i < stepsTo(routeOf(match), from, tileIndex(id)); i++) await page.keyboard.press('ArrowLeft');
 };
 const long = record(2, 'klasik', 4);
 const paid = long.batches.slice(0, 200);
@@ -177,6 +189,9 @@ export const SHOTS: Record<string, Shot> = {
       await page.locator('.pick', { hasText: 'Medan' }).locator('input').check();
     },
   },
+  tax: { snapshot: klasik(income) },
+  power: { snapshot: klasik(power) },
+  utility: { snapshot: klasik(power), then: deed(power, 'pltb-sidrap') },
   opening: { snapshot: klasik(thrown) },
   payments: {
     snapshot: { ...klasik(paid.at(-1)!.match), payments },

@@ -1,5 +1,5 @@
 // AC-11.2: every action a player can take and every kind of tile, through the page. The test is the server.
-import { CARDS, legalActions, publicView, reduce, TILES, type Move, type PublicState } from '@juragan/engine';
+import { CARDS, legalActions, publicView, reduce, TILES, UTILITIES, type ModeId, type Move, type PublicState } from '@juragan/engine';
 import type { ServerMessage } from '@juragan/protocol';
 import type { Page } from '@playwright/test';
 import { seeded } from '../packages/engine/test/helpers';
@@ -39,6 +39,8 @@ const MOVES: Record<Move['type'], (state: PublicState, me: number) => Move[]> = 
   sell: plain('sell'),
   mortgage: plain('mortgage'),
   redeem: plain('redeem'),
+  taxFixed: plain('taxFixed'),
+  taxShare: plain('taxShare'),
   offerTrade: trade,
   acceptTrade: plain('acceptTrade'),
   rejectTrade: plain('rejectTrade'),
@@ -52,10 +54,11 @@ const asked = async (page: Page) => (await heard(page)).flatMap((message) => (me
 
 for (const [type, possible] of Object.entries(MOVES))
   test(`AC-11.2 the action ${type}`, async ({ page }) => {
-    const state = moment((state, me) => possible(state, me).length > 0, 'normal');
+    const mode = type.startsWith('tax') ? 'klasik' : 'normal'; // the only one with a choice at a tax
+    const state = moment((state, me) => possible(state, me).length > 0, mode);
     const me = meIn(state);
     const move = possible(state, me).at(-1)!; // not what is chosen already
-    await enter(page, snapshotOf(publicView(state)));
+    await enter(page, snapshotOf(publicView(state), { mode }));
     await hurry(page, 10);
     await settled(page);
     await press(page, move);
@@ -75,7 +78,7 @@ type Batch = ReturnType<typeof record>['batches'][number];
 const amount = ({ events }: Batch, type: string) => (events.find((event) => event.type === type) as { amount: number }).amount;
 
 /** Each kind of tile, whether stopping there showed all there is to it, and what the page says then. */
-const LANDINGS: Record<string, { on: number[]; fits?(batch: Batch): boolean; says(page: Page, batch: Batch): Promise<void> }> = {
+const LANDINGS: Record<string, { on: number[]; mode?: ModeId; fits?(batch: Batch): boolean; says(page: Page, batch: Batch): Promise<void> }> = {
   'a city': {
     on: TILES.flatMap(({ type, index }) => (type === 'city' ? [index] : [])),
     fits: ({ match }) => match.step.type === 'buy',
@@ -85,6 +88,31 @@ const LANDINGS: Record<string, { on: number[]; fits?(batch: Batch): boolean; say
     on: TILES.flatMap(({ type, index }) => (type === 'transport' ? [index] : [])),
     fits: ({ match }) => match.step.type === 'buy',
     says: (page) => expect(page.getByTestId('controls')).toContainText('Sewa dari tiap transportasi'),
+  },
+  'a utility nobody owns': {
+    mode: 'klasik',
+    on: UTILITIES,
+    fits: ({ match }) => match.step.type === 'buy',
+    says: (page) => expect(page.getByTestId('controls')).toContainText('Sewa 4 kali jumlah dadu.'),
+  },
+  'the utility of somebody else': {
+    mode: 'klasik',
+    on: UTILITIES,
+    fits: ({ events }) => events.some(({ type }) => type === 'paid'),
+    says: async (page, batch) => {
+      const rent = batch.events.find((event) => event.type === 'paid')!;
+      const text = `Kamu membayar sewa ${cost(rent.amount)} ke `;
+      await expect(page.getByTestId('log')).toContainText(text);
+      await expect(page.getByTestId('log')).toContainText(`, ${rent.amount / rent.dice!} × ${rent.dice}.`);
+    },
+  },
+  'the income tax': {
+    mode: 'klasik',
+    on: TILES.flatMap((tile) => (tile.type === 'tax' && tile.share ? [tile.index] : [])),
+    says: async (page) => {
+      await expect(page.locator('[data-move=taxFixed]')).toHaveText(/^Bayar Rp200\sjt/);
+      await expect(page.locator('[data-move=taxShare]')).toHaveText(/^Bayar 10%/);
+    },
   },
   Kabar: { on: TILES.flatMap(({ name, index }) => (name === 'Kabar' ? [index] : [])), says: drawn },
   Rezeki: { on: TILES.flatMap(({ name, index }) => (name === 'Rezeki' ? [index] : [])), says: drawn },
@@ -108,11 +136,11 @@ async function drawn(page: Page, { events }: Batch): Promise<void> {
   await expect(page.getByTestId('card')).toHaveText(CARDS[(card as { card: string }).card]!.text.id);
 }
 
-for (const [name, { on, fits = () => true, says }] of Object.entries(LANDINGS))
+for (const [name, { on, mode = 'cepat', fits = () => true, says }] of Object.entries(LANDINGS))
   test(`AC-11.2 stopping on ${name}`, async ({ page }) => {
     let found: { before: PublicState; batch: Batch } | undefined;
     for (let seed = 1; !found; seed++) {
-      const { batches } = record(seed);
+      const { batches } = record(seed, mode);
       const i = batches.findIndex((batch, i) => {
         const me = i > 0 ? meIn(batch.match) : -1;
         const stops = batch.events.some((event) => event.type === 'tokenMoved' && event.by === 'dice' && event.seat === me && on.includes(event.to));
@@ -122,7 +150,7 @@ for (const [name, { on, fits = () => true, says }] of Object.entries(LANDINGS))
     }
     const { before, batch } = found;
     const { events, match } = batch;
-    await enter(page, snapshotOf(before));
+    await enter(page, snapshotOf(before, { mode }));
     await hurry(page, 10);
     await settled(page);
     await press(page, { type: 'roll' });

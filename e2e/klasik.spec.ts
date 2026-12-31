@@ -1,22 +1,28 @@
 // Klasik, the mode with the classic rules: chosen in the lobby, explained in its own words, and played to the end.
-import { buildingSale, earned, publicView, record as keep, TILES, tileIndex, type GameEvent, type MatchState, type PublicState } from '@juragan/engine';
+import { buildingSale, earned, playOut, publicView, record as keep, routeOf, stepsTo, taxFor, tileIndex, type GameEvent, type MatchState, type PublicState } from '@juragan/engine';
 import type { ServerMessage } from '@juragan/protocol';
 import type { Page } from '@playwright/test';
+import old from '../apps/server/test/klasik-1.0.9.json' with { type: 'json' };
+import { seeded } from '../packages/engine/test/helpers';
 import './debug';
-import { enter, ME, meIn, moment, own, record, say, SEATS, serve, show, snapshotOf, table } from './fake';
+import { enter, ending, heard, ME, meIn, moment, own, record, say, SEATS, serve, show, snapshotOf, table } from './fake';
 import { expect, test } from './fixtures';
-import { board, create, expected, open, settled } from './play';
+import { board, covered, create, expected, open, settled, still } from './play';
 
 test.use({ viewport: { width: 1000, height: 560 } });
 
 const at = tileIndex;
+/** Opens the deed of this tile, from the token on, the way the play goes. */
+async function browseTo(page: Page, state: PublicState, id: string): Promise<void> {
+  const steps = stepsTo(routeOf(state), state.players[meIn(state)]!.position, at(id));
+  for (let i = 0; i < (steps || routeOf(state).length); i++) await page.keyboard.press('ArrowLeft');
+}
 /** What the deed of this tile says. */
 async function deedOf(page: Page, state: PublicState, id: string): Promise<string> {
   if (await page.getByTestId('deed').isVisible()) await page.keyboard.press('Escape');
   await expect(page.getByTestId('deed')).toHaveCount(0);
   await show(page, snapshotOf(state, { mode: state.mode }));
-  const steps = (at(id) - state.players[meIn(state)]!.position + TILES.length) % TILES.length;
-  for (let i = 0; i < (steps || TILES.length); i++) await page.keyboard.press('ArrowLeft');
+  await browseTo(page, state, id);
   const text = await page.getByTestId('deed').innerText();
   return text.replaceAll('\u00a0', ' ');
 }
@@ -64,8 +70,7 @@ test('the deeds of the corners say what holds in Klasik', async ({ page }) => {
   const state = publicView(moment(({ step }, me) => step.type === 'roll' && me === 0, 'klasik'));
   await enter(page, snapshotOf(state, { mode: 'klasik' }));
   const says = async (id: string) => {
-    const steps = (tileIndex(id) - state.players[meIn(state)]!.position + TILES.length) % TILES.length;
-    for (let i = 0; i < (steps || TILES.length); i++) await page.keyboard.press('ArrowLeft');
+    await browseTo(page, state, id);
     const text = await page.getByTestId('deed').innerText();
     await page.keyboard.press('Escape');
     return text;
@@ -92,6 +97,116 @@ test('a deed has a rent for one to four houses and for a hotel, and says how man
   expect(normal).toContain('Warung');
   expect(normal).not.toContain('Hotel');
   expect(normal).not.toContain('Di bank');
+});
+
+test('the deed of a utility names both rents, and marks the one that counts', async ({ page }) => {
+  const cases: [string, (s: MatchState, me: number) => void, here: string[]][] = [
+    ['nobody owns it', () => undefined, []],
+    ['somebody has one', (s, me) => own(s, (me + 1) % 3, 0, 'pltb-sidrap'), ['1 dari 2']],
+    ['two people have one each', (s, me) => (own(s, me, 0, 'pltb-sidrap'), own(s, (me + 1) % 3, 0, 'waduk-jatiluhur')), ['1 dari 2']],
+    ['one person has both', (s, me) => own(s, me, 0, 'pltb-sidrap', 'waduk-jatiluhur'), ['2 dari 2']],
+    ['it is mortgaged', (s, me) => (own(s, me, 0, 'pltb-sidrap'), (s.tiles[at('pltb-sidrap')]!.mortgaged = true)), []],
+  ];
+  const states = cases.map(([, change], i) => ({ ...table(change), revision: 100 + i }));
+  await enter(page, snapshotOf(states[0]!, { mode: 'klasik' }));
+  for (const [i, [name, , here]] of cases.entries()) {
+    const text = await deedOf(page, states[i]!, 'pltb-sidrap');
+    expect(text, name).toMatch(/PLTB Sidrap[^]*Rp150 jt[^]*1 dari 2\s+4 × dadu\s+2 dari 2\s+10 × dadu/);
+    expect(text, name).not.toContain('Bangun');
+    expect(await page.getByTestId('deed').locator('dt.here').allInnerTexts(), name).toEqual(here);
+  }
+  expect(await deedOf(page, { ...states[0]!, revision: 200 }, 'pajak-penghasilan')).toContain('Bayar Rp200 jt, atau 10% dari semua milikmu');
+  expect(await deedOf(page, { ...states[0]!, revision: 201 }, 'pajak-barang-mewah')).toContain('Bayar Rp120 jt saat');
+});
+
+test('the income tax is chosen before anybody knows what the tenth comes to, and the list of payments tells it afterwards', async ({ page }) => {
+  const state = table((s, me) => {
+    own(s, me, 0, 'kupang', 'padang');
+    s.tiles[at('padang')]!.mortgaged = true;
+    s.players[me]!.position = at('pajak-penghasilan');
+    s.step = { type: 'tax', tile: at('pajak-penghasilan') };
+  });
+  const me = meIn(state);
+  const share = taxFor(state, me, 'taxShare');
+  await enter(page, snapshotOf(state, { mode: 'klasik' }));
+  await settled(page);
+  const controls = page.getByTestId('controls');
+  await expect(controls).toContainText('Pajak Penghasilan');
+  await expect(controls).toContainText('juga yang digadaikan');
+  await expect(controls).toContainText('Kalau waktunya habis, kamu membayar 10%.');
+  expect(await controls.innerText()).not.toContain(String(share));
+  await heard(page);
+  await page.keyboard.press('l');
+  expect(await heard(page)).toMatchObject([{ t: 'action', move: { type: 'taxShare' } }]);
+  const match: PublicState = { ...state, revision: state.revision + 1, step: { type: 'end' }, players: state.players.map((player, seat) => (seat === me ? { ...player, cash: player.cash - share } : player)) };
+  await say(page, { t: 'events', events: [{ type: 'paid', seat: me, to: null, amount: share, reason: 'tax' }], match, clock: null, now: 0 });
+  await settled(page, match.revision);
+  await page.keyboard.press('r');
+  await page.getByTestId('history').getByRole('radio', { name: 'Pembayaran' }).check({ force: true });
+  await expect(page.getByTestId('history')).toContainText(new RegExp(`Kamu membayar pajak Rp${share}\\sjt`));
+  // Whoever only watches does not get the buttons.
+  await page.keyboard.press('Escape');
+  await show(page, snapshotOf({ ...state, revision: match.revision + 1, turn: (me + 1) % 3 }, { mode: 'klasik' }));
+  await expect(page.locator('[data-move=taxFixed]')).toHaveCount(0);
+});
+
+for (const [width, height] of [[360, 640], [800, 360], [768, 1024], [1366, 768]] as const)
+  test(`every token stands where it should on the board of 40 tiles, and no panel covers it at ${width}×${height}`, async ({ newPlayer }) => {
+    test.setTimeout(90_000);
+    const page = await newPlayer({ viewport: { width, height }, hasTouch: width < 1100, isMobile: width < 1100 });
+    const state = table((s) => (s.step = { type: 'end' }));
+    const me = meIn(state);
+    await enter(page, snapshotOf(state, { mode: 'klasik' }));
+    await settled(page);
+    // The way there is tested elsewhere.
+    await page.evaluate(() => {
+      const { rig } = window.__juragan.stage;
+      const go = rig.go.bind(rig);
+      rig.go = (view) => go(view, 0);
+    });
+    const route = routeOf(state);
+    expect(route).toHaveLength(40);
+    for (const [i, position] of route.entries()) {
+      const match = { ...state, revision: state.revision + 1 + i, players: state.players.map((player, seat) => (seat === me ? { ...player, position } : player)) };
+      await show(page, snapshotOf(match, { mode: 'klasik' }));
+      await settled(page, match.revision);
+      await still(page);
+      expect((await board(page)).tokens[me]).toBe(position);
+      expect(await covered(page, me), `on tile ${position}`).toEqual([]);
+    }
+  });
+
+test('the board goes with the match, and ten matches in turns leave nothing behind', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  const matches = (['klasik', 'cepat'] as const).map((mode) => ({ mode, ...record(4, mode), results: ending(4, mode) }));
+  await enter(page, snapshotOf(null, { phase: 'lobby' }), { query: 'debug&quality=tinggi' });
+  const session = browserName === 'chromium' ? await page.context().newCDPSession(page) : null;
+  const counts = [];
+  let revision = 0;
+  for (let round = 0; round < 5; round++) {
+    for (const { mode, batches, results } of matches) {
+      const played = batches.slice(-60, -40).map(({ events, match }) => ({ events, match: { ...match, revision: ++revision } }));
+      const [first, ...rest] = played;
+      await show(page, snapshotOf(first!.match, { mode }));
+      for (const { events, match } of rest) await say(page, { t: 'events', events, match, clock: null, now: 0 });
+      await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); // straight to the end of it
+      const { state } = await settled(page, revision);
+      const seen = await board(page);
+      expect(seen).toEqual(expected(state, seen.corrections));
+      expect(seen.owners).toHaveLength(mode === 'klasik' ? 41 : 36);
+      await show(page, { ...results, match: { ...results.match!, revision: ++revision } });
+      await show(page, snapshotOf(null, { phase: 'lobby' }));
+      await expect(page.getByTestId('lobby')).toBeVisible();
+    }
+    await session?.send('HeapProfiler.collectGarbage');
+    await session?.send('HeapProfiler.collectGarbage');
+    const heap = (await session?.send('Runtime.getHeapUsage'))?.usedSize ?? 0;
+    counts.push({ heap, ...(await page.evaluate(() => (({ geometries, textures, programs }) => ({ geometries, textures, programs }))(window.__juragan.metrics()))) });
+  }
+  const [, second, , , last] = counts;
+  test.info().annotations.push({ type: 'memory', description: JSON.stringify(counts) });
+  for (const what of ['geometries', 'textures', 'programs'] as const) expect(last![what], what).toBeLessThanOrEqual(second![what]);
+  if (session) expect(last!.heap / second!.heap).toBeLessThan(1.05);
 });
 
 test('a deed says why something is not possible', async ({ page }) => {
@@ -225,18 +340,13 @@ test('the list of payments is whole after a reload, and one can look at one\'s o
   expect(longer.length).toBeGreaterThan(list.length);
 });
 
-test('a whole match of Klasik plays to its end, and the board shows what the server says', async ({ page }) => {
-  test.setTimeout(240_000);
-  // One that has everything in it that is special about Klasik, and ends with one left.
-  const { start, batches } = Array.from({ length: 40 }, (_, i) => record(i + 1, 'klasik', 3)).find(({ kinds, batches }) => {
-    const { step } = batches.at(-1)!.match;
-    return ['flightCancelled', 'built', 'tradeAccepted', 'bankrupt', 'jamRollFailed'].every((kind) => kinds.has(kind as never)) && step.type === 'over' && step.reason === 'lastStanding';
-  })!;
+/** Plays all of this on the page, and says after which moves the board had to be put right. */
+async function follow(page: Page, start: PublicState, batches: ReturnType<typeof record>['batches']): Promise<string[]> {
   await serve(page);
   await open(page, 'Roni', { speed: 40, path: '/r/ABCDE' });
   await page.getByRole('button', { name: 'Masuk', exact: true }).click();
   const welcome: ServerMessage = { t: 'welcome', seat: ME, token: '0'.repeat(32), snapshot: snapshotOf(start, { mode: 'klasik' }) };
-  const wrong = await page.evaluate(
+  return page.evaluate(
     async ({ welcome, batches }) => {
       const { say } = window as unknown as { say(message: ServerMessage): void };
       const { shown, table } = window.__juragan;
@@ -252,8 +362,34 @@ test('a whole match of Klasik plays to its end, and the board shows what the ser
     },
     { welcome, batches },
   );
-  expect(wrong).toEqual([]);
+}
+
+test('a match that was begun with 1.0.9 keeps its 36 tiles, and is played to its end', async ({ page }) => {
+  test.setTimeout(240_000);
+  const { players } = old.match;
+  const start = { ...old.match, players: players.map((player, i) => ({ ...player, id: `s${i}` })) } as unknown as MatchState;
+  const batches: ReturnType<typeof record>['batches'] = [];
+  playOut(start, ['bold', 'careful', 'bold'], seeded(5), (state, events) => batches.push({ events, match: publicView(state) }));
+  expect(await follow(page, publicView(start), batches)).toEqual([]);
   const { match } = batches.at(-1)!;
+  expect(match.tiles).toHaveLength(36);
+  expect(match.step.type).toBe('over');
+  expect(await board(page)).toEqual(expected(match));
+  test.info().annotations.push({ type: 'played', description: `rounds ${start.round} to ${match.round}, ${batches.length} moves` });
+});
+
+test('a whole match of Klasik plays to its end, and the board shows what the server says', async ({ page }) => {
+  test.setTimeout(240_000);
+  // One that has everything in it that is special about Klasik, and ends with one left.
+  const { start, batches } = Array.from({ length: 40 }, (_, i) => record(i + 1, 'klasik', 3)).find(({ kinds, batches }) => {
+    const { step } = batches.at(-1)!.match;
+    const paid = batches.flatMap(({ events }) => events.flatMap((event) => (event.type === 'paid' ? [event] : [])));
+    const taxes = new Set(paid.flatMap(({ reason, amount }) => (reason === 'tax' && amount !== 120 ? [amount === 200 ? 'fixed' : 'share'] : [])));
+    return ['flightCancelled', 'built', 'tradeAccepted', 'bankrupt', 'jamRollFailed'].every((kind) => kinds.has(kind as never)) && paid.some(({ dice }) => dice) && taxes.size === 2 && step.type === 'over' && step.reason === 'lastStanding';
+  })!;
+  expect(await follow(page, start, batches)).toEqual([]);
+  const { match } = batches.at(-1)!;
+  expect(match.tiles).toHaveLength(41); // 40 on the table, and one that only the other board has
   expect(await board(page)).toEqual(expected(match));
   test.info().annotations.push({ type: 'played', description: `${match.round} rounds, ${batches.length} moves` });
 });

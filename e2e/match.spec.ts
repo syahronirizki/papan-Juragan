@@ -4,7 +4,7 @@ import type { ServerMessage } from '@juragan/protocol';
 import type { BrowserContextOptions, Page } from '@playwright/test';
 import type { InstancedMesh, Material } from 'three';
 import './debug';
-import { ME, meIn, record, say, serve, snapshotOf } from './fake';
+import { ME, meIn, moment, record, say, serve, snapshotOf } from './fake';
 import { expect, test } from './fixtures';
 import { board, create, expected, offered, onScreen, open, pair, press, settled, still, type Hands } from './play';
 
@@ -232,9 +232,8 @@ test('on a phone the button to press is on the screen, and nothing sticks out', 
 });
 
 test('a tile that is clicked is marked, and its deed opens', async ({ page }) => {
-  await open(page, 'Ani');
-  await create(page, 1);
-  await page.getByRole('button', { name: 'Mulai main' }).click();
+  // In one's own turn, at the start: when somebody else begins, a panel lies over that tile for a moment.
+  await enter(page, moment(({ players, step }, me) => step.type === 'roll' && players[me]!.position === 0));
   await settled(page);
   const click = async (tile: number) => {
     await still(page); // the camera makes room for every panel that opens
@@ -272,21 +271,27 @@ test('without the physics engine the dice still show the number of the server', 
   problems.length = 0; // the file that was kept away on purpose
 });
 
-test('a match survives a lost graphics card', async ({ page }) => {
+test('a match survives a lost graphics card', async ({ page, problems }) => {
   await open(page, 'Ani');
   await create(page, 1);
   await page.getByRole('button', { name: 'Mulai main' }).click();
   await settled(page);
+  const before = await page.evaluateHandle(() => window.__juragan.table.world);
   await page.evaluate(async () => {
     const { renderer } = window.__juragan.stage;
     renderer.forceContextLoss();
     await new Promise((resolve) => setTimeout(resolve, 300));
     renderer.forceContextRestore();
   });
-  await page.waitForFunction(() => window.__juragan.table.match?.motion && document.querySelector('canvas.ready'), null, { timeout: 45_000 });
+  await page.waitForFunction((before) => {
+    const { world, match } = window.__juragan.table;
+    return world && world !== before && match?.motion && document.querySelector('canvas.ready');
+  }, before, { timeout: 45_000 });
   const { state } = await settled(page);
   const now = await board(page);
   expect({ ...now, tokens: now.tokens.length }).toEqual({ ...expected(state), tokens: 2 });
+  // WebKit writes this for everything that is thrown away after the card was lost.
+  problems.splice(0, problems.length, ...problems.filter((problem) => !problem.includes('object does not belong to this context')));
 });
 
 test('a typed bid stays when somebody else bids', async ({ page }) => {
