@@ -65,7 +65,7 @@ test('AC-8.5 the board is whole although every file breaks off four times on its
   for (const [url, time] of models) expect(time, url).toBe(5);
 });
 
-test('AC-2.12 on a good line nothing is asked for twice, at most eight files are under way, and nobody downloads the physics engine before going to the Plaza', async ({ page }) => {
+test('AC-2.12 on a good line nothing is asked for twice, at most eight files are under way, and nobody downloads the physics engine before going to the Plaza', async ({ page, browserName }) => {
   const asked: string[] = [];
   const fetched: string[] = [];
   page.context().on('request', (request) => {
@@ -76,10 +76,12 @@ test('AC-2.12 on a good line nothing is asked for twice, at most eight files are
   await page.goto('/?quality=rendah');
   await ready(page);
   await page.waitForFunction(() => performance.getEntriesByType('resource').some(({ name }) => name.includes('hasil')), null, { timeout: 60_000 }); // the last piece of music
-  const files = await page.evaluate(() =>
+  const files = await page.evaluate((webkit) =>
     (performance.getEntriesByType('resource') as PerformanceResourceTiming[])
-      .filter(({ name, transferSize }) => name.includes('/assets/') && transferSize > 0)
+      // Tests run in private windows. There WebKit has no cache, so it downloads what the page has fetched once more by itself.
+      .filter(({ name, transferSize, initiatorType }) => name.includes('/assets/') && transferSize > 0 && (!webkit || initiatorType === 'fetch'))
       .map(({ name, startTime, responseEnd }) => ({ name: name.split('/').at(-1)!, from: startTime, to: responseEnd })),
+    browserName === 'webkit',
   );
   expect(files.length).toBeGreaterThan(40);
   const crowds = files.map((file) => files.filter(({ from, to }) => from <= file.from && file.from < to).map(({ name }) => name));
