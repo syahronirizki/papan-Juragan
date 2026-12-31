@@ -67,22 +67,30 @@ Numbers come from `spec/board.json`. Money is in juta rupiah, shown as `Rp60 jt`
 
 **End.** Last solvent player wins, or the highest net worth when the round cap is reached. Net worth is cash, plus tile price (half if mortgaged), plus building cost. Ties go to the player with more cash, then to the later seat.
 
-**Klasik.** The fourth mode, since patch 1.0.6, with the classic rules. Everything not named here is as above.
+**Klasik.** The fourth mode, since patch 1.0.6, with the classic rules, and since 1.0.9 with nearly all of them. `docs/CLASSIC.md` lists them one by one with the test for each, and says which two are missing. Everything not named here is as above.
 
 | | Cepat, Normal, Tuntas | Klasik |
 |---|---|---|
 | Land at the start | two cities each | none |
 | Cash at the start | 1,200, and 20 more for each later seat | 1,500 for everybody |
+| Who starts | drawn | everybody rolls, the highest starts, equal ones roll again |
 | Passing Gajian | 150 | 200 |
 | Building | from two cities of a region on | only with the whole region, and nothing of it mortgaged |
+| Buildings | Warung, Ruko, Pasar, Mal | one to four houses, then a hotel. It costs as much as a house and sends its four houses back to the bank |
+| How many there are | no limit | 32 houses and 12 hotels. When they are gone, one waits until some come back |
+| Selling the largest one | one level down | the hotel becomes four houses. If the bank has fewer, the whole region goes down evenly to what there is |
 | Rent with the whole region | bare land double, built land a quarter more | bare land double, built land as the deed says |
 | Mortgaging or trading a city | when it has no building itself | only when its whole region has none |
 | Landing on Macet by dice | stuck | only passing by |
+| Mortgaged land that changes hands | costs nothing | costs whoever gets it a tenth of the mortgage, to the bank. Until the end of their next turn they redeem it without that tenth |
 | Tries to roll out of Macet | 2 | 3 |
 | Bandara | book a flight | the flight is cancelled, straight to Macet |
 | Taxes and fees | into the pot of Pasar Malam | to the bank, and Pasar Malam is a rest |
 | Card that sends a player to Bandara | in the deck | left out |
-| End | after 12 to 60 rounds, depending on the mode | the last one left. After 60 rounds the richest wins |
+| Not able to pay even by selling and mortgaging everything | the server sells and mortgages it all after 60 seconds | out at once |
+| Bankrupt to a player | cash and tiles go to them, mortgaged; Jalan Tikus cards go back to the deck | cash, tiles and cards go to them. What was not mortgaged stays so |
+| Bankrupt to the bank | the tiles wait for somebody to land on them | the mortgages are cancelled, and all tiles are auctioned at once, one after the other |
+| End | after 12 to 60 rounds, depending on the mode | the last one left. Only a match that never ends, which happens to one in a thousand among bots, is decided after 1,000 rounds |
 
 **Clocks.** 45 seconds per decision, then the server takes the safe option: roll, decline, or end turn. A disconnected player has 60 seconds before a bot takes the seat, and gets the seat back on returning.
 
@@ -206,7 +214,7 @@ Use exact versions. In the build test, three + postprocessing + preact came to 2
 
 - WebSocket Hibernation API: `ctx.acceptWebSocket`, `serializeAttachment` for seat and token hash (limit 16 KB), `setWebSocketAutoResponse` for ping/pong.
 - No `setTimeout` or `setInterval`. They block hibernation and are lost on eviction. A Durable Object has **one** alarm, so keep a list of deadlines in state and set the alarm to the earliest.
-- One SQLite snapshot row per room, overwritten after each accepted action, before broadcasting. Rooms delete themselves after 2 idle hours.
+- One SQLite snapshot row per room, overwritten after each accepted action, before broadcasting. It also holds every payment of the match, the newest 2,000 at most, for whoever comes back. Rooms delete themselves after 2 idle hours.
 - Randomness from `crypto.getRandomValues` with rejection sampling.
 - Every action carries a client message ID and the revision it was based on. Duplicates are ignored. Stale ones get an error and a fresh snapshot.
 

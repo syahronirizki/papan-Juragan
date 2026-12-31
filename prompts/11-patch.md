@@ -26,7 +26,7 @@ No criterion of `spec/acceptance.md` may get worse. No new packages without aski
 | 1.0.6 | Classic rules as a fourth mode, owners that can be seen from afar, more details on every screen, a camera that follows everybody, the total of the dice in a puff of smoke, and two new characters | live since 2026-12-26 |
 | 1.0.7 | Trading that shows what a tile is good for, less waiting for the others again, and a way to the results once only bots are left | live since 2026-12-26 |
 | 1.0.8 | A stronger bot for whoever wants one, building several in one go, and a button that does not change under the finger | live since 2026-12-26 |
-| 1.0.9 | The full classic rules in Klasik: houses and hotels that can run out, auctions after a bankruptcy, no limit of rounds, dice for who starts, a list of payments, and reasons when something is not possible | proposed on 2026-12-31 |
+| 1.0.9 | The full classic rules in Klasik: houses and hotels that can run out, auctions after a bankruptcy, no limit of rounds, dice for who starts, a list of payments, and reasons when something is not possible | approved and built on 2026-12-31, not released yet |
 
 ### 1.0.1
 
@@ -338,6 +338,8 @@ Looked at and left out:
 - The maker's own booklet could not be read, only two descriptions of it. Where they say nothing, this plan says so.
 
 **Done when** `docs/CLASSIC.md` names a proof for 123 criteria and all 18 scenarios; each of the seven points has a test that fails today; whole matches in Cepat, Normal and Tuntas are the same as before, move by move; 10,000 matches in Klasik with both kinds of bot end without an illegal move, a stall, negative cash or more than 32 houses and 12 hotels; the times above are measured again with the finished rules, and the strong bot still wins clearly more than its share; the early finish works when the bots never finish; one can count the houses in a picture on a phone and a computer, and the budgets for drawing hold; everything new fits every size in both languages; a match started with 1.0.8 is played to its end by the new server; and `node tools/cheat.ts` finds nothing. Roni judges whether Klasik is fun with these rules and whether it takes too long.
+
+What came out is under "Patch 1.0.9" in `docs/STATUS.md`. The times there were measured with the finished rules and replace the ones above.
 
 ## Later, or not at all
 
