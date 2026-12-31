@@ -26,7 +26,7 @@ No criterion of `spec/acceptance.md` may get worse. No new packages without aski
 | 1.0.6 | Classic rules as a fourth mode, owners that can be seen from afar, more details on every screen, a camera that follows everybody, the total of the dice in a puff of smoke, and two new characters | live since 2026-12-26 |
 | 1.0.7 | Trading that shows what a tile is good for, less waiting for the others again, and a way to the results once only bots are left | live since 2026-12-26 |
 | 1.0.8 | A stronger bot for whoever wants one, building several in one go, and a button that does not change under the finger | live since 2026-12-26 |
-| 1.0.9 | The full classic rules in Klasik: houses and hotels that can run out, auctions after a bankruptcy, no limit of rounds, dice for who starts, a list of payments, and reasons when something is not possible | approved and built on 2026-12-31, not released yet |
+| 1.0.9 | The full classic rules in Klasik: houses and hotels that can run out, auctions after a bankruptcy, no limit of rounds, dice for who starts, a list of payments, and reasons when something is not possible | live since 2026-12-31 |
 
 ### 1.0.1
 
