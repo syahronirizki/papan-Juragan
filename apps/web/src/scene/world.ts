@@ -26,7 +26,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import board from '../../../../spec/board.json';
 import { PLAYER_COLORS, tileColor } from '../colors.ts';
 import { partOf, type Asset } from './assets.ts';
-import { BUILDING_BACK, DISH, ICONS, ISLANDS, OBSTACLES, PLATE_TOP, REGIONS, spotOf, TABLE_Y, TILES, type Region } from './layout.ts';
+import { BUILDING_BACK, DISH, edge, ICONS, ISLANDS, layOut, lettered, OBSTACLES, PLATE_TOP, REGIONS, ring, spotOf, TABLE_Y, TILES, type Region } from './layout.ts';
 import { lightAt } from './light.ts';
 import { Materials, type MaterialKind } from './materials.ts';
 import type { Level } from './quality.ts';
@@ -43,7 +43,13 @@ const SIGNS: Record<string, (typeof ICONS)[number]> = {
   gajian: 'gajian',
   macet: 'macet',
   bandara: 'bandara',
+  pltb: 'listrik',
+  waduk: 'air',
 };
+const LETTERED = lettered(board.tiles);
+/** The tray and the sea in their file are made for the board of 36 tiles. */
+const TRAY = 10.3;
+const SEA = 7.85;
 /**
  * What stands on a tile, by level: shops, or in Klasik one to four houses and a hotel. `feet` is how high the foot of a
  * flag is in each. The pole goes through the roof, so that the cloth is just above it.
@@ -73,6 +79,9 @@ export class World {
   readonly #board = new Group();
   /** What stands beside the board. */
   readonly #beside = new Group();
+  readonly #tray: Mesh;
+  readonly #sea: Mesh;
+  readonly #stalls: Mesh;
   readonly materials: Materials;
   readonly #stage: Stage;
   readonly #files: ReadonlyMap<string, Asset>;
@@ -116,8 +125,8 @@ export class World {
     for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 20, uv.getY(i) * 20);
     table.position.y = TABLE_Y;
     this.#add(table, 'wood', { cast: false, to: this.group });
-    this.#put('board.glb', 'tray', 'paint', [0, TABLE_Y, 0]);
-    this.#put('board.glb', 'sea', 'water', [0, TABLE_Y, 0], { cast: false });
+    this.#tray = this.#put('board.glb', 'tray', 'paint', [0, TABLE_Y, 0]);
+    this.#sea = this.#put('board.glb', 'sea', 'water', [0, TABLE_Y, 0], { cast: false });
     this.#put('islands.glb', 'islands', 'paint', [ISLANDS.x, ISLANDS.y, ISLANDS.z]);
     this.#put('dish.glb', 'rim', 'gloss', [DISH.x, DISH.y, DISH.z]);
     this.#put('dish.glb', 'floor', 'paint', [DISH.x, DISH.y, DISH.z], { cast: false });
@@ -131,14 +140,17 @@ export class World {
     this.#flags = this.many('flag.glb', 'paint', TILES);
 
     // ---- Around the board
-    const [cup, jar] = OBSTACLES;
-    this.#put('coffee.glb', 'saucer', 'gloss', [cup.x, TABLE_Y, cup.z], { to: this.#beside });
-    this.#put('coffee.glb', 'glass', 'glass', [cup.x, TABLE_Y, cup.z], { cast: false, to: this.#beside });
-    this.#put('jar.glb', 'body', 'gloss', [jar.x, TABLE_Y, jar.z], { to: this.#beside });
-    this.#put('jar.glb', 'glass', 'glass', [jar.x, TABLE_Y, jar.z], { cast: false, to: this.#beside });
-    this.#lanterns = this.#market();
+    OBSTACLES.forEach((_, i) => {
+      const [file, body] = [['coffee.glb', 'saucer'], ['jar.glb', 'body']][i] as [string, string];
+      const thing = new Group();
+      this.#put(file, body, 'gloss', [0, TABLE_Y, 0], { to: thing });
+      this.#put(file, 'glass', 'glass', [0, TABLE_Y, 0], { cast: false, to: thing });
+      this.#beside.add(thing);
+    });
+    [this.#stalls, this.#lanterns] = this.#market();
 
     this.#blobs = this.#makeBlobs();
+    this.#arrange();
     this.group.add(this.#board, this.#beside);
     stage.scene.add(this.group);
     this.setQuality(stage.level);
@@ -150,7 +162,29 @@ export class World {
   clear(away: boolean): void {
     this.#board.visible = !away;
     // Meanwhile nobody sees what the cup and the jar throw on the wood, and each of them costs a draw call.
-    for (const thing of this.#beside.children) if (thing.userData.kind !== 'glass') thing.castShadow = !away;
+    for (const { children: [body] } of this.#beside.children) body!.castShadow = !away;
+  }
+
+  /** Puts this board on the table, with nobody owning anything. The islands and the dish in the middle stay. */
+  layOut(route: readonly number[]): void {
+    if (route.length === ring.length) return;
+    layOut(route);
+    this.#owners.fill(null);
+    this.#levels.fill(0);
+    this.#mortgaged.fill(0);
+    for (const mesh of [this.#flags, ...this.#rows.shops, ...this.#rows.houses]) this.#show(mesh, 0);
+    for (let tile = 0; tile < TILES; tile++) this.setBlob(tile, 0, 0, 0, 0);
+    this.#arrange();
+    if (this.#stage.atTable) this.#stage.showTable(0.8); // now that it is larger or smaller
+  }
+
+  /** Everything whose place depends on how many tiles there are. */
+  #arrange(): void {
+    this.#tray.scale.set((edge * 2 + 1.3) / TRAY, 1, (edge * 2 + 1.3) / TRAY);
+    this.#sea.scale.set((edge * 2 - 1.15) / SEA, 1, (edge * 2 - 1.15) / SEA);
+    OBSTACLES.forEach(({ x, z }, i) => this.#beside.children[i]!.position.set(x, 0, z));
+    this.#layPlates();
+    this.#placeMarket();
   }
 
   /** How far the match is, from 0 to 1. */
@@ -247,14 +281,14 @@ export class World {
   setMortgaged(tile: number, mortgaged: boolean): void {
     this.#mortgaged[tile] = mortgaged ? 1 : 0;
     const tint = this.#plates.geometry.getAttribute('tint') as InstancedBufferAttribute;
-    this.#paint(tint, tile, mortgaged ? '#8A8F9C' : tileColor(tile));
+    this.#paint(tint, ring.indexOf(tile), mortgaged ? '#8A8F9C' : tileColor(tile));
     tint.needsUpdate = true;
   }
 
   /** The part of a plate in the owner's colour, from nothing to its full size. */
   #setField(tile: number, size: number): void {
     const owned = this.#plates.geometry.getAttribute('owned') as InstancedBufferAttribute;
-    owned.setXYZ(tile, this.#owners[tile] ?? -1, size, this.#levels[tile] ? 1 : 0);
+    owned.setXYZ(ring.indexOf(tile), this.#owners[tile] ?? -1, size, this.#levels[tile] ? 1 : 0);
     owned.needsUpdate = true;
   }
 
@@ -282,7 +316,7 @@ export class World {
 
   /** Turns a plate over, away from the reader. At 0 and after a full turn it lies flat. */
   flip(tile: number, angle: number): void {
-    this.#plates.setMatrixAt(tile, this.onTile(tile, 0, Math.abs(Math.sin(angle)) * 0.5, 0).multiply(this.#tilt.makeRotationX(angle)));
+    this.#plates.setMatrixAt(ring.indexOf(tile), this.onTile(tile, 0, Math.abs(Math.sin(angle)) * 0.5, 0).multiply(this.#tilt.makeRotationX(angle)));
     this.#plates.instanceMatrix.needsUpdate = true;
   }
 
@@ -299,7 +333,7 @@ export class World {
     return at.scale((level ? this.#at.set(3.9, 3.1, 3.1) : this.#at.setScalar(1)).multiplyScalar(Math.max(size, 0.001)));
   }
 
-  /** A soft shadow for level Rendah. Slots 0 to 35 belong to the tiles' buildings, the rest to whatever moves. */
+  /** A soft shadow for level Rendah. The first slots, up to TILES, belong to the tiles' buildings, the rest to whatever moves. */
   setBlob(slot: number, x: number, y: number, z: number, radius: number): void {
     this.#blobs.setMatrixAt(slot, this.#matrix.makeScale(radius * 2, 1, radius * 2).setPosition(x, y, z));
     this.#blobs.instanceMatrix.needsUpdate = true;
@@ -382,10 +416,11 @@ export class World {
     to.add(mesh);
   }
 
-  #put(file: string, part: string, kind: MaterialKind, [x, y, z]: [number, number, number], options?: Placing): void {
+  #put(file: string, part: string, kind: MaterialKind, [x, y, z]: [number, number, number], options?: Placing): Mesh {
     const mesh = new Mesh(partOf(this.#files.get(file)!, part));
     mesh.position.set(x, y, z);
     this.#add(mesh, kind, options);
+    return mesh;
   }
 
   /** Many copies of one model in one draw call, none of them shown yet. */
@@ -416,20 +451,25 @@ export class World {
 
   #makePlates(): InstancedMesh {
     const plates = this.many('plate.glb', 'enamel', TILES, { cast: false });
-    const mark = new InstancedBufferAttribute(new Float32Array(TILES * 3), 3);
-    plates.geometry.setAttribute('mark', mark);
-    plates.geometry.setAttribute('owned', new InstancedBufferAttribute(new Float32Array(TILES * 3).fill(-1), 3));
-    const tint = plates.geometry.getAttribute('tint') as InstancedBufferAttribute;
-    board.tiles.forEach((tile, index) => {
+    for (const name of ['mark', 'owned']) plates.geometry.setAttribute(name, new InstancedBufferAttribute(new Float32Array(TILES * 3), 3));
+    return plates;
+  }
+
+  /** The first plate is the first on the way around the board, and so on. */
+  #layPlates(): void {
+    const [mark, owned, tint] = ['mark', 'owned', 'tint'].map((name) => this.#plates.geometry.getAttribute(name) as InstancedBufferAttribute) as [InstancedBufferAttribute, InstancedBufferAttribute, InstancedBufferAttribute];
+    ring.forEach((index, slot) => {
+      const tile = board.tiles[index]!;
       const word = tile.type === 'tax' ? 'pajak' : tile.id.split('-')[0]!;
       const sign = SIGNS[word];
       const region = 'region' in tile && tile.region ? REGIONS.indexOf(tile.region as Region) : -1;
-      mark.setXYZ(index, index, region, sign ? ICONS.indexOf(sign) : -1);
-      this.#paint(tint, index, tileColor(index));
-      plates.setMatrixAt(index, this.onTile(index, 0, 0, 0));
+      mark.setXYZ(slot, LETTERED.findIndex(({ name }) => name === tile.name), region, sign ? ICONS.indexOf(sign) : -1);
+      owned.setXYZ(slot, -1, -1, -1);
+      this.#paint(tint, slot, tileColor(index));
+      this.#plates.setMatrixAt(slot, this.onTile(index, 0, 0, 0));
     });
-    this.#show(plates, TILES);
-    return plates;
+    mark.needsUpdate = owned.needsUpdate = true;
+    this.#show(this.#plates, ring.length);
   }
 
   #palms(): void {
@@ -444,29 +484,31 @@ export class World {
   }
 
   /** The night market in the corner: stalls, strings of lanterns, and the only lamps in the scene. */
-  #market(): InstancedMesh {
-    const tile = board.tiles.findIndex(({ id }) => id === 'pasar-malam');
+  #market(): [Mesh, InstancedMesh] {
     const stalls = new Mesh(partOf(this.#files.get('market.glb')!));
-    stalls.applyMatrix4(this.onTile(tile, 0, PLATE_TOP, 0));
     this.#add(stalls, 'paint');
+    for (let i = 0; i < 2; i++) {
+      const lamp = new PointLight('#FF9B45', 0, 3.4, 1.6);
+      this.#lamps.push(lamp);
+      this.group.add(lamp);
+    }
+    return [stalls, this.many('lantern.glb', 'paint', 20, { cast: false })];
+  }
+
+  #placeMarket(): void {
+    const tile = board.tiles.findIndex(({ id }) => id === 'pasar-malam');
+    this.onTile(tile, 0, PLATE_TOP, 0).decompose(this.#stalls.position, this.#stalls.quaternion, this.#stalls.scale);
     const corners = [[-0.4, -0.4], [0.4, -0.4], [0.4, 0.4], [-0.4, 0.4]] as const;
     const each = 5;
-    const lanterns = this.many('lantern.glb', 'paint', corners.length * each, { cast: false });
     corners.forEach(([x, z], side) => {
       const [nextX, nextZ] = corners[(side + 1) % corners.length]!;
       for (let i = 0; i < each; i++) {
         const along = i / each;
-        lanterns.setMatrixAt(side * each + i, this.onTile(tile, x + (nextX - x) * along, 0.6 - Math.sin(along * Math.PI) * 0.12, z + (nextZ - z) * along));
+        this.#lanterns.setMatrixAt(side * each + i, this.onTile(tile, x + (nextX - x) * along, 0.6 - Math.sin(along * Math.PI) * 0.12, z + (nextZ - z) * along));
       }
     });
-    this.#show(lanterns, corners.length * each);
-    for (const [x, z] of [[-0.3, -0.3], [0.3, 0.3]] as const) {
-      const lamp = new PointLight('#FF9B45', 0, 3.4, 1.6);
-      lamp.position.setFromMatrixPosition(this.onTile(tile, x, 0.75, z));
-      this.#lamps.push(lamp);
-      this.group.add(lamp);
-    }
-    return lanterns;
+    this.#show(this.#lanterns, corners.length * each);
+    this.#lamps.forEach((lamp, i) => lamp.position.setFromMatrixPosition(this.onTile(tile, i ? 0.3 : -0.3, 0.75, i ? 0.3 : -0.3)));
   }
 
   #makeBlobs(): InstancedMesh {

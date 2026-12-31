@@ -1,9 +1,10 @@
+import { routeFor, tileAhead } from '@juragan/engine';
 import { MathUtils, PerspectiveCamera } from 'three';
 import { gzipSync } from 'node:zlib';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AssetCache, download, Progress, unzip, withRetries } from '../src/scene/assets.ts';
 import { CameraRig, diceView, fovFor, tableView, tileView } from '../src/scene/camera.ts';
-import { EDGE, OBSTACLES, pointOn, spotOf, TILES } from '../src/scene/layout.ts';
+import { edge, layOut, OBSTACLES, pointOn, ring, spotOf } from '../src/scene/layout.ts';
 import { lightAt } from '../src/scene/light.ts';
 import { FrameWatch, Judge, LEVELS, pickLevel, slower, type LevelName } from '../src/scene/quality.ts';
 
@@ -16,17 +17,31 @@ const run = (target: CameraRig, seconds: number, hz: number) => {
   for (let i = 0; i < Math.round(seconds * hz); i++) target.update(1 / hz);
 };
 
-describe('layout', () => {
-  it('puts 36 tiles around the edge, one unit apart, in playing order', () => {
-    for (let i = 0; i < TILES; i++) {
-      const [a, b] = [spotOf(i), spotOf((i + 1) % TILES)];
-      expect(Math.max(Math.abs(a.x), Math.abs(a.z))).toBe(EDGE);
+const BOARDS = [routeFor('normal'), routeFor('klasik')].map((route) => [route.length, route] as const);
+afterAll(() => layOut(routeFor('normal')));
+
+describe.each(BOARDS)('layout of %i tiles', (count, route) => {
+  beforeAll(() => layOut(route));
+
+  it('puts them around the edge, one unit apart, in playing order', () => {
+    expect(ring).toHaveLength(count);
+    expect(edge).toBe(count / 8);
+    for (const tile of ring) {
+      const [a, b] = [spotOf(tile), spotOf(tileAhead(ring, tile, 1))];
+      expect(Math.max(Math.abs(a.x), Math.abs(a.z))).toBe(edge);
       expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeCloseTo(1);
     }
+    for (const tile of [0, 9, 18, 27]) expect(Math.abs(spotOf(tile).x) + Math.abs(spotOf(tile).z)).toBe(edge * 2); // the corners
+  });
+
+  it('leaves the cup and the jar as much room as ever', () => {
+    for (const { x, z, radius } of OBSTACLES) expect(Math.min(Math.abs(x), Math.abs(z)) - radius - edge).toBeCloseTo(radius === 0.82 ? 0.98 : 1.24);
   });
 });
 
-describe('camera', () => {
+describe.each(BOARDS)('camera, on a board of %i tiles', (_, route) => {
+  beforeAll(() => layOut(route));
+
   it('moves the same way at 30, 60 and 144 frames per second (AC-2.3)', () => {
     const at = [30, 60, 144].map((hz) => {
       const { camera, rig: r } = rig();
@@ -101,20 +116,20 @@ describe('camera', () => {
 
   it('keeps a walking token in the picture, wherever it starts and however far it goes (AC-5.1)', () => {
     const lost: string[] = [];
-    for (let from = 0; from < TILES; from++)
-      for (let steps = 2; steps < TILES; steps++) {
+    for (const from of ring)
+      for (let steps = 2; steps < ring.length; steps++) {
         // As far as a card can send it.
         const camera = new PerspectiveCamera(74, 390 / 800, 0.1, 100); // an upright phone, where there is least room beside the token
         const r = new CameraRig(camera, () => false);
         const token = { x: 0, y: 0.1, z: 0 };
         const goTo = (hops: number) => {
-          const [a, b] = [0, 1].map((more) => pointOn((from + Math.min(Math.floor(hops) + more, steps)) % TILES, 0, 0.4));
+          const [a, b] = [0, 1].map((more) => pointOn(tileAhead(ring, from, Math.min(Math.floor(hops) + more, steps)), 0, 0.4));
           token.x = MathUtils.lerp(a!.x, b!.x, hops % 1);
           token.z = MathUtils.lerp(a!.z, b!.z, hops % 1);
         };
         const focus = { x: 0, y: 0.1, z: 0 };
         r.go(diceView(spotOf(from).turn), 0);
-        r.follow(focus, spotOf((from + steps) % TILES).turn);
+        r.follow(focus, spotOf(tileAhead(ring, from, steps)).turn);
         const hop = Math.min(Math.max(2.4 / steps, 0.09), 0.18);
         let [away, longest] = [0, 0];
         for (let time = -0.2; time < steps * hop + 0.5; time += 1 / 60) {
@@ -139,7 +154,8 @@ describe('camera', () => {
       for (const before of [0, 0.05]) {
         it.rig.orbit(before, 0);
         const start = it.rig.azimuth;
-        it.rig.follow(spotFor((from + 18) % TILES), spotOf((from + 18) % TILES).turn);
+        const across = tileAhead(ring, from, ring.length / 2);
+        it.rig.follow(spotFor(across), spotOf(across).turn);
         run(it.rig, 3, 60);
         expect(it.rig.azimuth - start).toBeLessThan(-3); // clockwise seen from above, like the play
         it.rig.go(tileView(from), 0);
@@ -202,7 +218,7 @@ describe('camera', () => {
     let seed = 7;
     const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
     for (let i = 0; i < 4000; i++) {
-      if (i % 40 === 0) r.go(tileView(Math.floor(random() * TILES)), 0);
+      if (i % 40 === 0) r.go(tileView(ring[Math.floor(random() * ring.length)]!), 0);
       r.orbit((random() - 0.5) * 2, (random() - 0.5) * 2);
       r.zoom(0.6 + random() * 0.8);
       r.update(1 / 60);

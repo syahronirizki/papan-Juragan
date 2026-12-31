@@ -4,7 +4,7 @@ import { REGIONS, TILES } from '@juragan/engine';
 /** By seat. */
 export const PLAYER_COLORS = ['#1D4E9E', '#C4311F', '#F6B73C', '#2F7D4F'] as const;
 
-const SIGN_COLORS: Record<string, string> = { transport: '#1D4E9E', card: '#2F7D4F', tax: '#C4311F', corner: '#1B2350' };
+const SIGN_COLORS: Record<string, string> = { transport: '#1D4E9E', card: '#2F7D4F', utility: '#7B4B2A', tax: '#C4311F', corner: '#1B2350' };
 
 /** The rim of a tile: its region, or what kind of tile it is. */
 export const tileColor = (index: number): string => {

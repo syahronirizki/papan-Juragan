@@ -2,7 +2,7 @@
 import { chromium } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import board from '../../spec/board.json' with { type: 'json' };
-import { ATLAS, ICONS, PATTERNS, REGIONS } from '../../apps/web/src/scene/layout.ts';
+import { ATLAS, ICONS, lettered, PATTERNS, REGIONS } from '../../apps/web/src/scene/layout.ts';
 
 const font = async (path: string) => (await readFile(new URL(`../../node_modules/${path}`, import.meta.url))).toString('base64');
 
@@ -12,7 +12,7 @@ export async function drawTextures(): Promise<{ atlas: Uint8Array; wood: Uint8Ar
     const page = await browser.newPage();
     page.on('pageerror', (error) => console.error(error));
     const result = await page.evaluate(paint, {
-      tiles: board.tiles.map(({ name, price }) => ({ name, price })),
+      tiles: lettered(board.tiles).map(({ name, price }) => ({ name, price })),
       patterns: REGIONS.map((region) => PATTERNS[region]),
       icons: [...ICONS],
       layout: ATLAS,
@@ -199,6 +199,29 @@ async function paint({ tiles, patterns, icons, layout, bagel, jakarta }: Input):
       cut(() => (disc(0, -0.38, 0.2), box(-0.5, -0.66, 0.12, 0.12, 0.02), box(0.38, -0.66, 0.12, 0.12, 0.02)));
       cut(() => shape(-0.98, -0.2, 0, 0.42, 0.98, -0.2, 0.98, 0.3, -0.98, 0.3));
       shape(-0.9, -0.06, 0, 0.5, 0.9, -0.06, 0.9, 0.78, -0.9, 0.78);
+    },
+    listrik() {
+      // A windmill for power.
+      shape(-0.07, 0.95, -0.035, -0.18, 0.035, -0.18, 0.07, 0.95);
+      for (let i = 0; i < 3; i++) {
+        c.save();
+        c.translate(0, -0.22);
+        c.rotate((i * Math.PI * 2) / 3);
+        shape(-0.05, 0, -0.14, -0.2, 0, -0.74, 0.06, 0);
+        c.restore();
+      }
+      cut(() => disc(0, -0.22, 0.13));
+      disc(0, -0.22, 0.08);
+    },
+    air() {
+      // A dam: a drop above a wall with three gates.
+      c.beginPath();
+      c.moveTo(0, -0.98);
+      c.bezierCurveTo(0.5, -0.38, 0.38, 0.02, 0, 0.02);
+      c.bezierCurveTo(-0.38, 0.02, -0.5, -0.38, 0, -0.98);
+      c.fill();
+      shape(-0.92, 0.2, 0.92, 0.2, 0.7, 0.92, -0.7, 0.92);
+      cut(() => [-0.42, 0, 0.42].forEach((x) => box(x - 0.12, 0.42, 0.24, 0.5, 0.1)));
     },
     macet() {
       shape(-0.14, -0.85, 0.14, -0.85, 0.52, 0.6, -0.52, 0.6);

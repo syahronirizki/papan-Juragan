@@ -4,6 +4,7 @@ import { COIN_SPOTS, ENTRANCES, type Piece } from '@juragan/protocol';
 import { AnimationClip, BoxGeometry, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, PerspectiveCamera, Vector3 } from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { Asset } from '../src/scene/assets.ts';
+import { TILES } from '../src/scene/layout.ts';
 import { Plaza, type Step } from '../src/scene/plaza.ts';
 import type { Stage } from '../src/scene/stage.ts';
 import { CRATES, PLAZA_UNITS } from '../src/scene/square.ts';
@@ -130,7 +131,7 @@ describe('what the server tells', () => {
     plaza.news({ ...NOTHING, tokens: [{ seat: 's1', at: null }] });
     pass(0.1);
     expect(token(1).visible).toBe(false);
-    expect(blobs.get(36 + 1)).toBe(0);
+    expect(blobs.get(TILES + 1)).toBe(0);
   });
 
   it('puts our own token back', () => {
@@ -200,10 +201,10 @@ it('leaves no shadow behind when a seat goes away', () => {
   const { plaza, pass, blobs } = visit();
   plaza.news({ ...NOTHING, tokens: [{ seat: 's3', at: { x: 5, y: 0, z: 0, turn: 0 } }] });
   pass(0.5);
-  expect(blobs.get(36 + 3)).toBeGreaterThan(0);
+  expect(blobs.get(TILES + 3)).toBeGreaterThan(0);
   plaza.cast(GUESTS.slice(0, 3));
   pass(0.1);
-  expect(blobs.get(36 + 3)).toBe(0);
+  expect(blobs.get(TILES + 3)).toBe(0);
 });
 
 it('AC-8.8 gives everything back', () => {

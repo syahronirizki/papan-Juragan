@@ -1,8 +1,9 @@
 // The players' pieces: where they stand, how they get around the board, and what they do meanwhile.
+import { tileAhead } from '@juragan/engine';
 import { AnimationClip, AnimationMixer, CylinderGeometry, Group, LoopOnce, MathUtils, Mesh, type AnimationAction, type Vector3 } from 'three';
 import { PLAYER_COLORS } from '../colors.ts';
 import type { Asset } from './assets.ts';
-import { facingOf, pointOn, PLATE_TOP, TILES } from './layout.ts';
+import { facingOf, pointOn, PLATE_TOP, ring, TILES } from './layout.ts';
 import { dyed } from './materials.ts';
 import { arc, smooth, type Motion } from './motion.ts';
 import type { World } from './world.ts';
@@ -99,11 +100,11 @@ export class Tokens {
     const path = new Float32Array((count + 1) * 2);
     path.set([token.root.position.x, token.root.position.z]);
     for (let i = 1; i < count; i++) {
-      const { x, z } = pointOn((token.tile + way * i + TILES) % TILES, 0, LANE);
+      const { x, z } = pointOn(tileAhead(ring, token.tile, way * i), 0, LANE);
       path.set([x, z], i * 2);
     }
     const from = token.root.scale.x;
-    token.tile = (token.tile + steps + TILES) % TILES;
+    token.tile = tileAhead(ring, token.tile, steps);
     this.#arrange();
     path.set([token.goal.x, token.goal.z], count * 2);
 

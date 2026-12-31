@@ -1,5 +1,5 @@
 // A match on the board. It plays what happened, and afterwards makes sure that the board shows what the server says.
-import { HOTEL, RULES, rulesOf, type GameEvent, type PublicState } from '@juragan/engine';
+import { BASIC_ROUTE, HOTEL, routeOf, RULES, rulesOf, type GameEvent, type PublicState } from '@juragan/engine';
 import { BoxGeometry, Color, CylinderGeometry, Group, InstancedBufferAttribute, InstancedMesh, MathUtils, Matrix4, Mesh, MeshBasicMaterial, Quaternion, Raycaster, RingGeometry, Vector2, Vector3 } from 'three';
 import { LAMP, PLAYER_COLORS, tileColor } from '../colors.ts';
 import { soundOf, type Effect } from '../sound.ts';
@@ -8,7 +8,7 @@ import { Bubbles } from './bubbles.ts';
 import { diceView, tileView } from './camera.ts';
 import { daytime, NIGHT } from './daytime.ts';
 import { knocksOf, poseOf, secondsOf, tumble, turnFor, type Throw } from './dice.ts';
-import { pointOn, PLATE_TOP, spotOf, tileAt, TILES } from './layout.ts';
+import { pointOn, PLATE_TOP, ring, spotOf, tileAt, TILES } from './layout.ts';
 import { dyed } from './materials.ts';
 import { arc, Motion, pop, smooth } from './motion.ts';
 import { FLOOR } from './throw.ts';
@@ -241,6 +241,7 @@ export class MatchView {
   /** Shows this state, whatever was going on. The state always wins. `played` tells that it should be there already. */
   settle(state: PublicState | null, cast: Cast, played: boolean): void {
     const world = this.#world;
+    world.layOut(state ? routeOf(state) : BASIC_ROUTE);
     /** Within one match it never gets lighter again. */
     let since = state && this.#state && state.revision >= this.#state.revision ? this.#time : 0;
     if (state && (!this.#tokens || cast.pieces.join() !== this.#cast.pieces.join())) {
@@ -259,7 +260,7 @@ export class MatchView {
     this.#state = state;
     let wrong = 0;
     if (state) world.setHouses(rulesOf(state.mode).maxLevel === HOTEL);
-    for (let tile = 0; tile < TILES; tile++) {
+    for (const tile of ring) {
       const { owner, level, mortgaged } = state?.tiles[tile] ?? { owner: null, level: 0, mortgaged: false };
       if (world.ownerOf(tile) !== owner) wrong++;
       if (world.levelOf(tile) !== level) wrong++;

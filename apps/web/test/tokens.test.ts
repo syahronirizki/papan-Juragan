@@ -1,7 +1,8 @@
+import { routeFor, tileAhead } from '@juragan/engine';
 import { AnimationClip, Group, Mesh, NumberKeyframeTrack, Vector3 } from 'three';
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Asset } from '../src/scene/assets.ts';
-import { facingOf, pointOn, PLATE_TOP, spotOf, tileAt, TILES } from '../src/scene/layout.ts';
+import { facingOf, layOut, pointOn, PLATE_TOP, ring, spotOf, tileAt } from '../src/scene/layout.ts';
 import { Motion } from '../src/scene/motion.ts';
 import { Tokens } from '../src/scene/tokens.ts';
 
@@ -45,11 +46,15 @@ function table(count = 4, animated = true) {
   return { tokens, motion, play, frame, facing, weights };
 }
 
-describe('places on the board', () => {
+const BOARDS = [routeFor('normal'), routeFor('klasik')].map((route) => [route.length, route] as const);
+afterAll(() => layOut(routeFor('normal')));
+
+describe.each(BOARDS)('places on a board of %i tiles', (_, route) => {
+  beforeAll(() => layOut(route));
   it('finds the tile under a point, and nothing beside the board', () => {
-    for (let i = 0; i < TILES; i++) {
-      const { x, z } = pointOn(i, 0.2, 0.25);
-      expect(tileAt(x, z)).toBe(i);
+    for (const tile of ring) {
+      const { x, z } = pointOn(tile, 0.2, 0.25);
+      expect(tileAt(x, z)).toBe(tile);
     }
     expect(tileAt(0, 0)).toBeNull();
     expect(tileAt(6, 0)).toBeNull();
@@ -100,12 +105,15 @@ describe('motion', () => {
   });
 });
 
-describe('tokens', () => {
+describe.each(BOARDS)('tokens on a board of %i tiles', (_, route) => {
+  beforeAll(() => layOut(route));
+
   it('walk along the ring and stand on the right tile, however often a frame comes (AC-5.4)', async () => {
     const times: number[] = [];
     for (const hz of [30, 60, 144]) {
       const { tokens, play } = table(1);
-      tokens.place([33]);
+      const way = Array.from({ length: 8 }, (_, i) => tileAhead(ring, 0, i - 3));
+      tokens.place([way[0]!]);
       const visited = new Set<number>();
       times.push(
         await play(tokens.walk(0, 7, never), hz, () => {
@@ -114,8 +122,8 @@ describe('tokens', () => {
           if (tile !== null) visited.add(tile);
         }),
       );
-      expect(tileAt(tokens.at(0).x, tokens.at(0).z)).toBe(4);
-      expect([...visited]).toEqual([33, 34, 35, 0, 1, 2, 3, 4]);
+      expect(tileAt(tokens.at(0).x, tokens.at(0).z)).toBe(way[7]);
+      expect([...visited]).toEqual(way);
     }
     for (const time of times) expect(time).toBeCloseTo(7 * 0.18, 1);
   });
@@ -123,13 +131,15 @@ describe('tokens', () => {
   it('hop faster on long ways', async () => {
     const { tokens, play } = table(1);
     tokens.place([0]);
-    const time = await play(tokens.walk(0, 35, never));
+    const time = await play(tokens.walk(0, ring.length - 1, never));
     expect(time).toBeLessThan(3.6);
-    expect(tileAt(tokens.at(0).x, tokens.at(0).z)).toBe(35);
+    expect(tileAt(tokens.at(0).x, tokens.at(0).z)).toBe(tileAhead(ring, 0, -1));
   });
 
   it('look where they are going: along the edge, around corners, and backwards too (AC-5.6)', async () => {
-    for (const [from, steps] of [[5, 9], [16, 5], [26, 3], [34, 4], [2, -3]] as const) {
+    // Over each corner, and back over one.
+    for (const [corner, start, steps] of [[9, -4, 9], [18, -2, 5], [27, -1, 3], [0, -2, 4], [0, 2, -3]] as const) {
+      const from = tileAhead(ring, corner, start);
       const { tokens, play, frame, facing } = table(1);
       tokens.place([from]);
       const before = tokens.at(0).clone();
@@ -150,16 +160,16 @@ describe('tokens', () => {
       expect(checked).toBeGreaterThan(5);
       // Afterwards they look towards the next tile again.
       for (let i = 0; i < 40; i++) frame(1 / 60);
-      const end = (from + steps + TILES) % TILES;
+      const end = tileAhead(ring, from, steps);
       expect(Math.cos(facing(0) - facingOf(end))).toBeCloseTo(1, 5);
     }
   });
 
   it('face the next tile, also on the corners', () => {
-    for (let i = 0; i < TILES; i++) {
-      const [a, b] = [spotOf(i), spotOf((i + 1) % TILES)];
-      expect(Math.sin(facingOf(i))).toBeCloseTo(b.x - a.x);
-      expect(Math.cos(facingOf(i))).toBeCloseTo(b.z - a.z);
+    for (const tile of ring) {
+      const [a, b] = [spotOf(tile), spotOf(tileAhead(ring, tile, 1))];
+      expect(Math.sin(facingOf(tile))).toBeCloseTo(b.x - a.x);
+      expect(Math.cos(facingOf(tile))).toBeCloseTo(b.z - a.z);
     }
   });
 
@@ -174,7 +184,7 @@ describe('tokens', () => {
     apart([0, 1, 2, 3]);
     for (const seat of [0, 1, 2, 3]) expect(tileAt(tokens.at(seat).x, tokens.at(seat).z)).toBe(3);
     await play(tokens.walk(0, 1, never));
-    const alone = pointOn(4, 0, 0.22);
+    const alone = pointOn(tileAhead(ring, 3, 1), 0, 0.22);
     expect(tokens.at(0).distanceTo(new Vector3(alone.x, PLATE_TOP, alone.z))).toBeLessThan(0.01);
   });
 
@@ -200,7 +210,7 @@ describe('tokens', () => {
     const { tokens, frame, weights } = table(2);
     tokens.place([0, 0]);
     const abort = new AbortController();
-    const work = tokens.walk(0, 8, abort.signal);
+    const work = tokens.walk(0, 9, abort.signal);
     for (let i = 0; i < 30; i++) frame(1 / 60);
     abort.abort();
     tokens.place([8, 0]);

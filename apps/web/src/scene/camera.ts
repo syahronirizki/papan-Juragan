@@ -1,6 +1,6 @@
 // The camera as a view: what it looks at, from how far, how high and from which side.
 import { MathUtils, type PerspectiveCamera } from 'three';
-import { DISH, EDGE, OBSTACLES, spotOf } from './layout.ts';
+import { DISH, edge, OBSTACLES, spotOf } from './layout.ts';
 
 export interface Point {
   x: number;
@@ -12,7 +12,7 @@ export interface View extends Point {
   distance: number;
   /** 0 is straight above, a quarter turn is level with the table. */
   polar: number;
-  /** 0 looks from the near side, where tile 0 to 9 are. */
+  /** 0 looks from the near side, where the first tiles are. */
   azimuth: number;
 }
 
@@ -38,7 +38,7 @@ export function tableView(aspect: number): View {
   const polar = MathUtils.clamp(0.42 + aspect * 0.2, 0.5, 0.78);
   const up = Math.tan(MathUtils.degToRad(fovFor(aspect)) / 2);
   const side = up * aspect;
-  const reach = EDGE + 0.75;
+  const reach = edge + 0.75;
   let distance = 0;
   for (const z of [-reach, reach]) {
     const towards = z * Math.sin(polar);

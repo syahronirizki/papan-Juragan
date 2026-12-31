@@ -1,9 +1,24 @@
 // Where everything is. Plain numbers, shared by the scene, the tests and the tool that draws the textures.
 
-export const TILES = 36;
-const SIDE = 9;
+/** As many as there are on all boards together, so that each has a place of its own in a list, by its number. */
+export const TILES = 41;
+/**
+ * The tiles on the table, in the order one walks over them. There is one table, so there is one board at a time:
+ * the 36 of most modes, until `World.layOut` puts another one there.
+ */
+export let ring: readonly number[] = Array.from({ length: 36 }, (_, index) => index);
 /** Distance from the middle of the board to the middle of an edge tile. */
-export const EDGE = 4.5;
+export let edge = ring.length / 8;
+
+export function layOut(route: readonly number[]): void {
+  const wider = route.length / 8 - edge;
+  ring = route;
+  edge += wider;
+  for (const thing of OBSTACLES) {
+    thing.x += Math.sign(thing.x) * wider;
+    thing.z += Math.sign(thing.z) * wider;
+  }
+}
 export const PLATE_TOP = 0.07;
 export const TABLE_Y = -0.16;
 /** Buildings stand towards the middle of the board, so the name in front of them stays free. */
@@ -21,17 +36,19 @@ export interface Spot {
 
 /** Tile 0 is the near right corner; play goes clockwise seen from above. */
 export function spotOf(index: number): Spot {
-  const side = Math.floor(index / SIDE);
-  const step = index % SIDE;
+  const slot = ring.indexOf(index);
+  const tiles = ring.length / 4;
+  const side = Math.floor(slot / tiles);
+  const step = slot % tiles;
   switch (side) {
     case 0:
-      return { x: EDGE - step, z: EDGE, turn: 0 };
+      return { x: edge - step, z: edge, turn: 0 };
     case 1:
-      return { x: -EDGE, z: EDGE - step, turn: -Math.PI / 2 };
+      return { x: -edge, z: edge - step, turn: -Math.PI / 2 };
     case 2:
-      return { x: -EDGE + step, z: -EDGE, turn: Math.PI };
+      return { x: -edge + step, z: -edge, turn: Math.PI };
     default:
-      return { x: EDGE, z: -EDGE + step, turn: Math.PI / 2 };
+      return { x: edge, z: -edge + step, turn: Math.PI / 2 };
   }
 }
 
@@ -44,7 +61,7 @@ export function pointOn(index: number, across: number, near: number): { x: numbe
 
 /** The tile at a point on the table, or null beside the ring. */
 export function tileAt(x: number, z: number): number | null {
-  for (let index = 0; index < TILES; index++) {
+  for (const index of ring) {
     const spot = spotOf(index);
     if (Math.abs(x - spot.x) <= 0.5 && Math.abs(z - spot.z) <= 0.5) return index;
   }
@@ -53,15 +70,15 @@ export function tileAt(x: number, z: number): number | null {
 
 /** The way to the next tile, as a rotation around y for a model that looks along +z. */
 export function facingOf(index: number): number {
-  const [from, to] = [spotOf(index), spotOf((index + 1) % TILES)];
+  const [from, to] = [spotOf(index), spotOf(ring[(ring.indexOf(index) + 1) % ring.length]!)];
   return Math.atan2(to.x - from.x, to.z - from.z);
 }
 
-/** Things tall enough to get in the camera's way: x, z, radius, top. */
+/** Things tall enough to get in the camera's way: x, z, radius, top. They stand farther out beside a larger board. */
 export const OBSTACLES = [
   { x: -6.5, z: -6.3, radius: 0.82, top: 0.96 },
   { x: 6.7, z: -6.4, radius: 0.66, top: 1.56 },
-] as const;
+];
 
 // ---------------------------------------------------------------- Texture atlas
 
@@ -77,13 +94,16 @@ export const PATTERNS: Record<Region, string> = {
   bali: 'checks',
   jakarta: 'stripes',
 };
-export const ICONS = ['kabar', 'rezeki', 'pajak', 'bus', 'kapal', 'kereta', 'feri', 'gajian', 'macet', 'bandara'] as const;
+export const ICONS = ['kabar', 'rezeki', 'pajak', 'bus', 'kapal', 'kereta', 'feri', 'gajian', 'macet', 'bandara', 'listrik', 'air'] as const;
+
+/** Tiles with the same name share their lettering. */
+export const lettered = <T extends { name: string }>(tiles: readonly T[]): T[] => tiles.filter(({ name }, i) => tiles.findIndex((other) => other.name === name) === i);
 
 export const ATLAS = {
   size: 1024,
-  /** Names and prices: 3 × 12 cells over the whole texture. */
+  /** Names and prices: 3 × 13 cells over the whole texture. */
   columns: 3,
-  rows: 12,
+  rows: 13,
   /** Patterns: 8 bands of this height, 16 repeats each. Icons fill the lower half. */
   band: 64,
   iconColumns: 6,

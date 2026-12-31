@@ -1,8 +1,9 @@
 // Scenes for looking and measuring: ?scene=gallery shows every asset, ?scene=stress is the reference scene of PRD section 6.
+import { routeFor } from '@juragan/engine';
 import { AnimationMixer, Box3, BufferAttribute, Euler, Group, Mesh, MeshBasicMaterial, PlaneGeometry, Vector3, type Object3D } from 'three';
 import board from '../../../../spec/board.json';
 import type { Asset } from './assets.ts';
-import { DISH, PLATE_TOP, TILES } from './layout.ts';
+import { DISH, PLATE_TOP, ring } from './layout.ts';
 import type { Stage } from './stage.ts';
 import { shallow, World } from './world.ts';
 
@@ -54,11 +55,12 @@ export function gallery(stage: Stage, world: World, files: ReadonlyMap<string, A
   };
 }
 
-/** Four players, 26 tiles owned, 40 building levels, night, and dice in motion. With `houses` as many as Klasik can have: 12 hotels and 32 houses. */
+/** Four players, 26 tiles owned, 40 building levels, night, and dice in motion. With `houses` as much as Klasik can have: its larger board, all land owned, 12 hotels and 32 houses. */
 export function stress(stage: Stage, world: World, files: ReadonlyMap<string, Asset>, houses = false): DebugScene {
+  if (houses) world.layOut(routeFor('klasik'));
   const cities: number[] = [];
   board.tiles.forEach((tile, index) => tile.type === 'city' && cities.push(index));
-  const owned = [...cities, ...board.tiles.flatMap((tile, index) => (tile.type === 'transport' ? [index] : []))].slice(0, 26);
+  const owned = [...cities, ...ring.filter((tile) => ['transport', 'utility'].includes(board.tiles[tile]!.type))].slice(0, houses ? 28 : 26);
   owned.forEach((tile, i) => world.setOwner(tile, i % 4));
   world.setHouses(houses);
   let left = houses ? 92 : 40;
@@ -89,9 +91,9 @@ export function stress(stage: Stage, world: World, files: ReadonlyMap<string, As
     update(delta) {
       time += delta;
       tokens.forEach((token, i) => {
-        token.at = (token.at + delta * 2) % TILES;
+        token.at = (token.at + delta * 2) % ring.length;
         token.scene.matrixAutoUpdate = false;
-        token.scene.matrix.copy(world.onTile(Math.floor(token.at), 0.5 - (token.at % 1), PLATE_TOP, 0.25));
+        token.scene.matrix.copy(world.onTile(ring[Math.floor(token.at)]!, 0.5 - (token.at % 1), PLATE_TOP, 0.25));
         token.mixer.update(delta);
         world.setBlob(World.FREE_BLOBS + i, token.scene.matrix.elements[12]!, PLATE_TOP + 0.004, token.scene.matrix.elements[14]!, 0.24);
       });
