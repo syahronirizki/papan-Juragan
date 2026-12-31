@@ -44,6 +44,14 @@ The stress scene: 4 players, 26 tiles owned, 40 building levels, night, dice in 
 | Sedang | 58 of 120 | 84,833 of 160,000 | 1.5 | 11.2 of 64 MB |
 | Rendah | 33 of 80 | 52,262 of 90,000 | 1 | 7.2 of 32 MB |
 
+As much as Klasik can have on its board of 40 tiles, since patch 1.0.10: all 28 pieces of land owned, 12 hotels and 32 houses. The limits are the same. Measured on 2026-12-31 by the same file, "the most that can stand on the board in Klasik fits the budget of level …".
+
+| Level | Draw calls | Triangles | Texture memory |
+|---|---|---|---|
+| Tinggi | 73 | 73,159 | 23.2 MB |
+| Sedang | 59 | 73,145 | 11.2 MB |
+| Rendah | 34 | 49,420 | 7.2 MB |
+
 The total of the dice and its smoke, since patch 1.0.6, add at most ten draw calls for less than a second. In a match with them in sight it was 66 on a computer at Tinggi, 52 on a phone at Sedang and 26 on a phone lying down at Rendah.
 
 The Plaza may have 60 draw calls. The highest numbers in 24 views all around with four tokens and every shadow drawn, from `e2e/plaza.spec.ts`, "at most 60 draw calls with everybody there and everything in view": 60 draw calls and 46,037 triangles at Tinggi on 2026-12-24.
@@ -57,7 +65,7 @@ Compressed sizes on 2026-12-23. The limits are 1.5 MB before the menu works and 
 | Step | What | Size |
 |---|---|---|
 | Before the menu works | Page, script, styles, fonts | about 0.1 MB |
-| Before the board shows | three.js, effects, loaders, 31 models and textures, two of them since patch 1.0.6 (0.06 MB) and five since 1.0.9, the houses and the hotel (0.06 MB) | about 1.9 MB |
+| Before the board shows | three.js, effects, loaders, 31 models and textures, two of them since patch 1.0.6 (0.06 MB) and five since 1.0.9, the houses and the hotel (0.06 MB). The lettering has five more tiles since 1.0.10 (0.07 MB) | about 2 MB |
 | Before the first roll | The same and the physics engine (1.65 MB, in the background) | 3.56 MB in total |
 | On entering the Plaza | Six models and the physics engine once more, for the page itself | about 1.8 MB, 0.17 MB of it models |
 
@@ -125,6 +133,17 @@ Measured again on 2026-12-31 for patch 1.0.9, on this computer and before the re
 | The same: geometries, textures, shader programs | at most 49, 27, 32 in the first ten minutes | 49, 27, 32 | no more |
 | Ten matches of Cepat in one tab: memory after the 2nd and the 10th | 10.83 MB | 11.25 MB, 3.9% more | under 10% |
 | The same: geometries, textures, shader programs | 40, 27, 32 | 40, 27, 32 | no more |
+
+And again on 2026-12-31 for patch 1.0.10, on this computer and before the release, because Klasik now has a board of its own that comes and goes with the match. The long test played Klasik, 2 matches of it. The numbers are in `docs/perf/soak-1.0.10.json` and `docs/perf/matches-1.0.10.json`.
+
+| | Start | End | Limit |
+|---|---|---|---|
+| 30 minutes of Klasik, four players at normal speed: memory of the page | 10.89 MB | 11.43 MB, 5.0% more | under 10% |
+| The same: geometries, textures, shader programs | at most 49, 27, 32 in the first ten minutes | 49, 27, 32 | no more |
+| Ten matches of Cepat in one tab: memory after the 2nd and the 10th | 10.93 MB | 11.25 MB, 2.9% more | under 10% |
+| The same: geometries, textures, shader programs | 40, 27, 32 | 40, 27, 32 | no more |
+
+Ten matches in turns, Klasik and another mode, so that the board changes every time, are in `e2e/klasik.spec.ts`: 9.48 MB after the fourth match and 9.78 MB after the tenth, 3.2% more, with 39 geometries, 25 textures and 20 shader programs both times.
 
 ## Changes for speed
 
