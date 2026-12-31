@@ -129,6 +129,25 @@ The page itself and its first script, 1.5 kB, cannot be asked for again by anybo
 
 Eight files are under way at most, and only four after something broke off for the first time. Four from the start would have made the last line slower than before, 3.5 s, because on a distant line most of the time goes into waiting for answers.
 
+### The same over the real Wi-Fi
+
+On 2027-01-01, right after the release, old and new page were opened side by side on the live site: eight pairs of visits, each pair started at the same moment with an empty cache, 90 seconds at most.
+
+| Pair | 1.0.10, board after | 1.0.11, board after |
+|---|---|---|
+| 1 | 21.9 s | 21.8 s |
+| 2 | 27.4 s | 22.8 s |
+| 3 | 4.6 s | 3.4 s |
+| 4 | not within 90 s | 21.7 s |
+| 5 | 21.0 s | not within 90 s |
+| 6 | 6.7 s | 7.2 s |
+| 7 | 3.9 s | 3.4 s |
+| 8 | 70.4 s | 46.9 s |
+
+Both got the board seven times of eight. The new page was faster in five of the six pairs where both arrived, mostly by little. Until the board was there it had downloaded about 1.55 MB instead of 2.2 MB.
+
+This line did not break, it crawled. In eight more visits, watched piece by piece, the board came every time, after 3.8 to 53 seconds. Nothing broke off and nothing was asked for again, and the line was never silent for more than 4 seconds. It carried 6 to 180 kB a second. So asking again did not matter here, only the smaller download did. The day before, the same Wi-Fi had shown no board in eight visits with 1.0.10.
+
 ## Nothing is left behind
 
 `SOAK=30 npx playwright test e2e/soak.spec.ts`, in Chromium against the live site on 2026-12-24, after the last change for speed. Memory is read after the browser was made to clean up. The numbers are in `docs/perf`.

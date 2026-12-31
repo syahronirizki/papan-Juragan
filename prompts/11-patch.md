@@ -28,7 +28,7 @@ No criterion of `spec/acceptance.md` may get worse. No new packages without aski
 | 1.0.8 | A stronger bot for whoever wants one, building several in one go, and a button that does not change under the finger | live since 2026-12-26 |
 | 1.0.9 | The full classic rules in Klasik: houses and hotels that can run out, auctions after a bankruptcy, no limit of rounds, dice for who starts, a list of payments, and reasons when something is not possible | live since 2026-12-31 |
 | 1.0.10 | The classic board with 40 tiles for Klasik, with two utilities and the choice at the income tax | live since 2026-12-31 |
-| 1.0.11 | The game loads on a poor line: nothing is asked for only once, and a first visit downloads about 3 MB instead of 5 | built, waits for the release |
+| 1.0.11 | The game loads on a poor line: nothing is asked for only once, and a first visit downloads about 3 MB instead of 5 | live since 2027-01-01 |
 
 ### 1.0.1
 
@@ -392,7 +392,7 @@ What came out is under "Patch 1.0.10" in `docs/STATUS.md`. The times there were 
 
 ### 1.0.11
 
-**Built on 2026-12-31**, proof in `docs/STATUS.md`, "Patch 1.0.11". Not released yet.
+**Built on 2026-12-31**, proof in `docs/STATUS.md`, "Patch 1.0.11". Live since 2027-01-01.
 
 - Different from the plan, for Roni to judge: eight files at a time until something breaks off, and only then four, because four from the start made a good but distant line slower than 1.0.10 (3.5 s instead of 2.9 s). And the first script is 1.5 kB, not below 1 kB.
 - Found on the way: a browser can take a file that broke off for a whole one. So the page now knows the size of every file and checks it.
