@@ -67,10 +67,13 @@ Numbers come from `spec/board.json`. Money is in juta rupiah, shown as `Rp60 jt`
 
 **End.** Last solvent player wins, or the highest net worth when the round cap is reached. Net worth is cash, plus tile price (half if mortgaged), plus building cost. Ties go to the player with more cash, then to the later seat.
 
-**Klasik.** The fourth mode, since patch 1.0.6, with the classic rules, and since 1.0.9 with nearly all of them. `docs/CLASSIC.md` lists them one by one with the test for each, and says which two are missing. Everything not named here is as above.
+**Klasik.** The fourth mode, since patch 1.0.6, with the classic rules, and since 1.0.10 with all 125 of the list that was asked for. `docs/CLASSIC.md` names the test for each. Everything not named here is as above.
 
 | | Cepat, Normal, Tuntas | Klasik |
 |---|---|---|
+| Board | 36 tiles | 40 tiles, in an order of its own: two utilities, one Kabar and one Rezeki more, and Pajak Penghasilan in place of Pajak Parkir. A match that began before patch 1.0.10 keeps its 36 |
+| Utilities | none | PLTB Sidrap and Waduk Jatiluhur, 150 each. The rent is 4 times what the dice showed in this turn, or 10 times when one player owns both. Nothing is built on them; otherwise they are like a transport |
+| Taxes on the board | Pajak Parkir 50, Pajak Barang Mewah 120 | Pajak Penghasilan: 200, or a tenth of everything one owns, which is cash, the printed price of all land, also mortgaged, and what the buildings cost, rounded down. One chooses before the page says what the tenth comes to. When the time runs out it is the tenth. Pajak Barang Mewah 120 |
 | Land at the start | two cities each | none |
 | Cash at the start | 1,200, and 20 more for each later seat | 1,500 for everybody |
 | Who starts | drawn | everybody rolls, the highest starts, equal ones roll again |
@@ -85,7 +88,7 @@ Numbers come from `spec/board.json`. Money is in juta rupiah, shown as `Rp60 jt`
 | Mortgaged land that changes hands | costs nothing | costs whoever gets it a tenth of the mortgage, to the bank. Until the end of their next turn they redeem it without that tenth |
 | Tries to roll out of Macet | 2 | 3 |
 | Bandara | book a flight | the flight is cancelled, straight to Macet |
-| Taxes and fees | into the pot of Pasar Malam | to the bank, and Pasar Malam is a rest |
+| Where taxes and fees go | into the pot of Pasar Malam | to the bank, and Pasar Malam is a rest |
 | Card that sends a player to Bandara | in the deck | left out |
 | Not able to pay even by selling and mortgaging everything | the server sells and mortgages it all after 60 seconds | out at once |
 | Bankrupt to a player | cash and tiles go to them, mortgaged; Jalan Tikus cards go back to the deck | cash, tiles and cards go to them. What was not mortgaged stays so |

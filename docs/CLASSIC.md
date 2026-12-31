@@ -2,7 +2,7 @@
 
 On 2026-12-31 Roni gave a list of 125 criteria and 18 scenarios for the full classic rules, and asked that the scenarios pass before a release. This file says for each one what proves it. The numbers are those of his list (AC-001 to AC-125, TC-001 to TC-018); they have nothing to do with the IDs in `spec/acceptance.md`, such as AC-1.1.
 
-With patch 1.0.9, **123 of the 125 criteria and all 18 scenarios hold in Klasik.** Open are 023 and 041, which need a board of 40 tiles and are meant for 1.0.10. The three other modes have rules of their own, and this list is not about them.
+With patch 1.0.10, **all 125 criteria and all 18 scenarios hold in Klasik.** The last two, 023 and 041, came with the board of 40 tiles. The three other modes have rules of their own, and this list is not about them.
 
 ## How to read this
 
@@ -46,7 +46,7 @@ Two rules are not covered by the descriptions that could be read, and were decid
 |---|---|---|---|
 | 010 | Two dice, and their sum is the way | yes | `engine/turn`, "moves clockwise by the dice and reports it"; `server/room`, "reaches every value and never leaves the range" |
 | 011 | Clockwise | yes | `engine/turn`, "moves clockwise by the dice and reports it" |
-| 012 | Stopping on a tile does what the tile does | yes | `e2e/moves`, "AC-11.2 stopping on", nine kinds of tile |
+| 012 | Stopping on a tile does what the tile does | yes | `e2e/moves`, "AC-11.2 stopping on", one for every kind of tile |
 | 013 | Doubles give another roll | yes | `engine/turn`, "gives another roll after doubles" |
 | 014 | The third doubles in a row lead to Macet | yes | `engine/classic`, "the third double in a row leads there without moving first" |
 | 015 | Nobody rolls in the turn of somebody else | yes | `engine/turn`, "lets only the player whose turn it is act, and only once per roll"; `server/tampering`, "AC-10.3 cannot move for someone else, out of order, or with an old revision" |
@@ -62,7 +62,7 @@ Two rules are not covered by the descriptions that could be read, and were decid
 | 020 | 200 for landing on it | yes | the same test |
 | 021 | Resting at Pasar Malam pays nothing | yes | `engine/classic`, "gives nothing for resting at Pasar Malam" |
 | 022 | Bandara sends to Macet without pay | yes | `engine/klasik`, "cancels every flight: Bandara leads straight to Macet, without another roll" |
-| 023 | The income tax lets one choose between 200 and 10% of everything one owns | **no** | A fixed amount, as in the edition sold today. The choice is meant for 1.0.10 |
+| 023 | The income tax lets one choose between 200 and 10% of everything one owns | yes, new | `engine/board40`, "takes 200, or a tenth of everything one owns", "counts cash, the printed price of land also while it is mortgaged, and what buildings cost, rounded down", "is a tenth for whoever lets the clock run out"; `server/classic`, "asks for the answer at the income tax, and takes a tenth when the time is up"; `e2e/klasik`, "the income tax is chosen before anybody knows what the tenth comes to, and the list of payments tells it afterwards" |
 | 024 | Other taxes cost what the tile says | yes | `engine/klasik`, "pays taxes, fees and what a bankrupt player leaves to the bank, so Pasar Malam is a rest" |
 
 ## 4. Buying
@@ -90,7 +90,7 @@ Two rules are not covered by the descriptions that could be read, and were decid
 | 038 | By the number of houses | yes | `e2e/klasik`, "a deed has a rent for one to four houses and for a hotel, and says how many are left in the bank" |
 | 039 | The rent of a hotel | yes, new | `engine/classic`, "of a hotel is what the deed says, a fifth above four houses" |
 | 040 | Transports by how many one has | yes | `engine/money`, "grows with the number of transports" |
-| 041 | Two utilities, 4 or 10 times the dice | **no** | The board has 36 tiles and no utility. Meant for 1.0.10 |
+| 041 | Two utilities, 4 or 10 times the dice | yes, new | `engine/board40`, "charge 4 times the dice when their owner has one, and 10 times with both", "charge nothing while mortgaged, and still count for the other one", "count the dice of this turn, also when a card or the fee of Macet comes between"; `e2e/klasik`, "the deed of a utility names both rents, and marks the one that counts"; `e2e/moves`, "AC-11.2 stopping on", `the utility of somebody else` |
 | 042 | One pays what the other gets | yes | `engine/money`, "goes from the visitor to the owner"; `engine/ledger`, "has no hole: what everybody had at the start and what is on the list make up their cash, in every mode" |
 | 043 | No rent after its time | yes | `engine/money`, "goes from the visitor to the owner": paid at once, in the same move, so nothing is left to claim |
 

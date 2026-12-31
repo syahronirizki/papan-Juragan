@@ -27,7 +27,7 @@ No criterion of `spec/acceptance.md` may get worse. No new packages without aski
 | 1.0.7 | Trading that shows what a tile is good for, less waiting for the others again, and a way to the results once only bots are left | live since 2026-12-26 |
 | 1.0.8 | A stronger bot for whoever wants one, building several in one go, and a button that does not change under the finger | live since 2026-12-26 |
 | 1.0.9 | The full classic rules in Klasik: houses and hotels that can run out, auctions after a bankruptcy, no limit of rounds, dice for who starts, a list of payments, and reasons when something is not possible | live since 2026-12-31 |
-| 1.0.10 | The classic board with 40 tiles for Klasik, with two utilities and the choice at the income tax | planned, waits for approval |
+| 1.0.10 | The classic board with 40 tiles for Klasik, with two utilities and the choice at the income tax | approved and built on 2026-12-31, not released yet |
 
 ### 1.0.1
 
@@ -386,6 +386,8 @@ Looked at and left out:
 - **A card that leads to the nearest utility.** The list does not ask for one.
 
 **Done when** all 125 criteria and 18 scenarios have a proof in `docs/CLASSIC.md`; tests that fail today show the rent of one and of both utilities, also after a card, and both answers at the income tax, with mortgaged land and with a clock that runs out; whole matches in Cepat, Normal and Tuntas are the same as before, move by move; 10,000 matches in Klasik with both kinds of bot end without an illegal move, a stall or negative cash; the times above are measured again with the finished rules; a match of Klasik begun with 1.0.9 is played to its end by the new server and the new page, and the page of 1.0.9 asks to be reloaded in a new one; on the board of 40 tiles every token stops on the right tile, no panel covers it, all names can be read, and the budgets for drawing hold at every level; after Klasik a match in another mode has its 36 tiles again, and ten matches in turns leave nothing behind in memory; everything new fits every size in both languages; whole matches pass in Firefox, WebKit and Edge; and `node tools/cheat.ts` finds nothing. The two tests that are still open on the live site from 1.0.9 are repeated as soon as the line is steady. Roni judges whether the larger board is easy to read on his phone, and whether Klasik is fun with it.
+
+What came out is under "Patch 1.0.10" in `docs/STATUS.md`. The times there were measured with the finished rules and replace the ones above.
 
 ## Later, or not at all
 
