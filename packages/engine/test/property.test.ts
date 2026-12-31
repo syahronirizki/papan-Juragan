@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createMatch, legalActions, reduce, TILES, waitingFor } from '../src/index.ts';
+import { createMatch, hotelsLeft, housesLeft, legalActions, reduce, rulesOf, TILES, waitingFor } from '../src/index.ts';
 import type { Action, GameEvent, Goods, MatchState, ModeId, Move, Option, Rolls } from '../src/index.ts';
 import { seeded } from './helpers.ts';
 
@@ -35,11 +35,12 @@ function must(condition: boolean, what: string): void {
 function check(state: MatchState): void {
   for (const { cash } of state.players) must(Number.isInteger(cash) && cash >= 0, `cash is ${cash}`);
   state.tiles.forEach(({ owner, level, mortgaged }, index) => {
-    must(level >= 0 && level <= (TILES[index]!.type === 'city' ? 4 : 0), `level ${level} on tile ${index}`);
+    must(level >= 0 && level <= (TILES[index]!.type === 'city' ? rulesOf(state.mode).maxLevel : 0), `level ${level} on tile ${index}`);
     must(!mortgaged || level === 0, `mortgaged with buildings on tile ${index}`);
     must(owner !== null || (level === 0 && !mortgaged), `unowned but not empty: tile ${index}`);
     must(owner === null || state.players[owner]!.out === null, `tile ${index} belongs to a bankrupt player`);
   });
+  must(housesLeft(state) >= 0 && hotelsLeft(state) >= 0, 'more buildings than the bank has');
   const cards = [...state.decks.kabar, ...state.decks.rezeki, ...state.players.flatMap((player) => player.passes)];
   const all = state.mode === 'klasik' ? 23 : 24;
   must(cards.length === all && new Set(cards).size === all, 'a card is missing or doubled');

@@ -18,6 +18,8 @@ export interface CityTile extends TileBase {
   build: number;
   /** Index 0 is bare land, 1 to 4 are building levels. */
   rent: number[];
+  /** The rent of a fifth level, for modes that have one. */
+  hotel: number;
 }
 export interface TransportTile extends TileBase {
   type: 'transport';
@@ -72,6 +74,8 @@ export interface TileState {
   owner: Seat | null;
   level: number;
   mortgaged: boolean;
+  /** Mortgaged, and the owner has just paid the fee for getting it so: until the end of their next turn, redeeming costs no interest. */
+  feePaid?: true;
 }
 
 export interface Goods {
@@ -86,7 +90,7 @@ export interface Trade {
   get: Goods;
 }
 
-export type PayReason = 'rent' | 'tax' | 'card' | 'jam' | 'flight';
+export type PayReason = 'rent' | 'tax' | 'card' | 'jam' | 'flight' | 'interest';
 export interface Debt {
   seat: Seat;
   /** null pays into the pot. */
@@ -113,11 +117,15 @@ export type Step =
   | { type: 'end' }
   | { type: 'over'; reason: 'lastStanding' | 'roundCap'; ranking: Standing[] };
 
+/** Rolls for who starts. Whoever is level at the top rolls again, so there may be several rounds. */
+export type Opening = { seat: Seat; dice: [number, number] }[][];
+
 /** Everything players may see. */
 export interface PublicState {
   mode: ModeId;
   round: number;
-  cap: number;
+  /** The last round. null when the match goes on until one is left. */
+  cap: number | null;
   turn: Seat;
   revision: number;
   pot: number;
@@ -134,6 +142,10 @@ export interface PublicState {
   owedMove: number;
   players: Player[];
   tiles: TileState[];
+  /** Land of somebody who went bankrupt to the bank, still to be auctioned after the auction that is running. */
+  sale?: number[];
+  /** Until the first move, in modes where the dice decide who starts. */
+  opening?: Opening;
 }
 export interface MatchState extends PublicState {
   /** Card IDs, next card first. Secret. */

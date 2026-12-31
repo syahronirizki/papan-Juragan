@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createMatch, DECKS, legalActions, MODES, playOut, publicView, rentFor, REGION_TILES, tileIndex } from '../src/index.ts';
+import { createMatch, DECKS, legalActions, playOut, publicView, rentFor, REGION_TILES, tileIndex } from '../src/index.ts';
 import type { BotStyle, MatchState, ModeId, Option } from '../src/index.ts';
 import { blank, dice, landOn, nextCard, own, play, refuse, seeded, tile, types } from './helpers.ts';
 
@@ -17,11 +17,8 @@ describe('Klasik', () => {
   it('starts without land, with 1,500 for everybody', () => {
     const state = createMatch({ mode: 'klasik', players: ['a', 'b', 'c', 'd'] }, seeded(7));
     expect(state.players.map(({ cash }) => cash)).toEqual([1500, 1500, 1500, 1500]);
+    expect(state.players.map(({ position }) => position)).toEqual([0, 0, 0, 0]);
     expect(state.tiles.every(({ owner }) => owner === null)).toBe(true);
-  });
-
-  it('goes on for up to 60 rounds, however many play', () => {
-    expect(MODES.klasik.rounds).toEqual({ 2: 60, 3: 60, 4: 60 });
   });
 
   it('pays 200 at Gajian', () => {
@@ -30,7 +27,10 @@ describe('Klasik', () => {
     own(state, 0, 'kupang');
     const { state: next, events } = play(state, 0, { type: 'roll' }, dice(1, 2));
     expect(next.players[0]!.cash).toBe(1400);
-    expect(events).toContainEqual({ type: 'salaryPaid', seat: 0, amount: 200 });
+    expect(events.filter(({ type }) => type === 'salaryPaid')).toEqual([{ type: 'salaryPaid', seat: 0, amount: 200 }]);
+    const landed = play(state, 0, { type: 'roll' }, dice(1, 1));
+    expect(landed.state.players[0]).toMatchObject({ position: 0, cash: 1400 });
+    expect(landed.events.filter(({ type }) => type === 'salaryPaid')).toHaveLength(1);
   });
 
   it('allows building only with the whole region, and with nothing of it mortgaged', () => {
@@ -102,7 +102,7 @@ describe('Klasik', () => {
 
   it('pays taxes, fees and what a bankrupt player leaves to the bank, so Pasar Malam is a rest', () => {
     const taxed = landOn(blank(2, 'klasik'), 'pajak-parkir');
-    expect(taxed.state.players[0]!.cash).toBeLessThan(1200);
+    expect(taxed.state.players[0]!.cash).toBe(1150); // what the tile says, 50
     expect(taxed.state.pot).toBe(0);
     const poor = blank(3, 'klasik');
     poor.players[0]!.cash = 5;
@@ -155,12 +155,12 @@ function fingerprint(mode: ModeId): string {
   return (hash >>> 0).toString(16);
 }
 
-// Taken from 1.0.5 before Klasik was added, and for Klasik from 1.0.7 before the sharp bot. Whoever changes these modes or the bots on purpose takes new ones.
+// Taken from 1.0.5 before Klasik was added, and for Klasik from 1.0.9, with the full classic rules. Whoever changes these modes or the bots on purpose takes new ones.
 it.each([
   ['cepat', '7325ffc8'],
   ['normal', '40128b18'],
   ['tuntas', 'f81bd0bc'],
-  ['klasik', '9fc136db'],
+  ['klasik', 'd1a43c6e'],
 ] as [ModeId, string][])('%s is played exactly as before', (mode, before) => {
   expect(fingerprint(mode)).toBe(before);
 }, 60_000);

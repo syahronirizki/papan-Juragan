@@ -1,17 +1,20 @@
 import { CARDS, DECKS, JAM, MODES, RULES, rulesOf, TILES, tileIndex } from './board.ts';
 import {
+  afterSale,
+  bankruptcyOutlook,
   buildingSale,
   freeBuilds,
   isLegal,
   legalActions,
   mortgageValue,
   nextBid,
-  redeemCost,
+  redeemPrice,
   rentFor,
   solventSeats,
   standings,
+  transferFee,
 } from './rules.ts';
-import type { Action, DeckId, GameEvent, MatchState, ModeId, PayReason, Player, Result, Rolls, Seat, Step, Tile, Trade } from './types.ts';
+import type { Action, CityTile, DeckId, GameEvent, MatchState, ModeId, Opening, PayReason, Player, Result, Rolls, Seat, Step, Tile, Trade } from './types.ts';
 
 const SIZE = TILES.length;
 type AuctionStep = Extract<Step, { type: 'auction' }>;
@@ -23,9 +26,9 @@ interface Game {
 }
 
 export function createMatch({ mode, players }: { mode: ModeId; players: string[] }, rolls: Rolls): MatchState {
-  const cap = MODES[mode].rounds[players.length];
-  if (cap === undefined) throw new Error(`A match needs 2 to 4 players, not ${players.length}`);
+  if (players.length < 2 || players.length > 4) throw new Error(`A match needs 2 to 4 players, not ${players.length}`);
   const rules = rulesOf(mode);
+  const start = rules.rollForStart ? rollForStart(players, rolls) : null;
   const deeds = shuffled(
     TILES.filter((tile) => tile.type === 'city' && tile.price <= rules.startDeedMaxPrice).map((tile) => tile.index),
     rolls,
@@ -34,7 +37,7 @@ export function createMatch({ mode, players }: { mode: ModeId; players: string[]
   return {
     mode,
     round: 1,
-    cap,
+    cap: MODES[mode].rounds?.[players.length] ?? null,
     turn: 0,
     revision: 0,
     pot: 0,
@@ -44,7 +47,7 @@ export function createMatch({ mode, players }: { mode: ModeId; players: string[]
     step: { type: 'roll' },
     debts: [],
     owedMove: 0,
-    players: shuffled(players, rolls).map((id, seat) => ({
+    players: (start?.order ?? shuffled(players, rolls)).map((id, seat) => ({
       id,
       cash: rules.startCash + rules.seatBonus * seat,
       position: 0,
@@ -59,6 +62,25 @@ export function createMatch({ mode, players }: { mode: ModeId; players: string[]
       mortgaged: false,
     })),
     decks: { kabar: shuffled(DECKS.kabar.filter(usable), rolls), rezeki: shuffled(DECKS.rezeki.filter(usable), rolls) },
+    ...(start && { opening: start.opening }),
+  };
+}
+
+/** The highest roll starts, and the others follow in the order they sit in. Whoever is level at the top rolls again. */
+function rollForStart(players: string[], rolls: Rolls): { order: string[]; opening: Opening } {
+  const opening: Opening = [];
+  let left = players.map((_, seat) => seat);
+  while (left.length > 1) {
+    const round = left.map((seat) => ({ seat, dice: [rolls(6) + 1, rolls(6) + 1] as [number, number] }));
+    const best = Math.max(...round.map(({ dice }) => dice[0] + dice[1]));
+    left = round.flatMap(({ seat, dice }) => (dice[0] + dice[1] === best ? [seat] : []));
+    opening.push(round);
+  }
+  const first = left[0]!;
+  const n = players.length;
+  return {
+    order: players.map((_, seat) => players[(first + seat) % n]!),
+    opening: opening.map((round) => round.map(({ seat, dice }) => ({ seat: (seat - first + n) % n, dice }))),
   };
 }
 
@@ -85,6 +107,7 @@ export function reduce(state: MatchState, action: Action, rolls: Rolls): Result 
   }
   const g: Game = { s: copy(state), events: [] };
   g.s.revision++;
+  delete g.s.opening;
   apply(g, action, rolls);
   return { ok: true, state: g.s, events: g.events };
 }
@@ -126,11 +149,8 @@ function apply(g: Game, action: Action, rolls: Rolls): void {
       g.events.push({ type: 'bought', seat, tile: tile.index, amount: tile.price });
       return advance(g);
     }
-    case 'decline': {
-      const active = solventSeats(s).filter((other) => s.players[other]!.cash >= RULES.auctionStart);
-      g.events.push({ type: 'auctionStarted', tile: player.position, seats: active });
-      return auction(g, player.position, 0, null, active);
-    }
+    case 'decline':
+      return startAuction(g, player.position);
     case 'bid': {
       const { tile, active } = s.step as AuctionStep;
       g.events.push({ type: 'bidPlaced', seat, tile, amount: action.amount });
@@ -161,9 +181,10 @@ function apply(g: Game, action: Action, rolls: Rolls): void {
       if (s.step.type === 'debt') advance(g);
       return;
     case 'redeem': {
-      const amount = redeemCost((TILES[action.tile] as Extract<Tile, { price: number }>).price);
+      const amount = redeemPrice(s, action.tile);
       player.cash -= amount;
       s.tiles[action.tile]!.mortgaged = false;
+      delete s.tiles[action.tile]!.feePaid;
       g.events.push({ type: 'redeemed', seat, tile: action.tile, amount });
       return;
     }
@@ -199,7 +220,9 @@ function advance(g: Game): void {
       pay(g, debt.seat, debt.to, debt.amount, debt.reason);
     } else {
       s.step = { type: 'debt' };
-      if (legalActions(s, debt.seat).length > 1) {
+      // In Klasik nobody has to mortgage everything first when even that would not be enough.
+      const hopeless = rulesOf(s.mode).fullBankruptcy && bankruptcyOutlook(s, debt.seat) < debt.amount;
+      if (!hopeless && legalActions(s, debt.seat).length > 1) {
         if (!announced) g.events.push({ type: 'debtStarted', ...debt });
         return;
       }
@@ -207,6 +230,12 @@ function advance(g: Game): void {
       if (solventSeats(s).length === 1) return finish(g, 'lastStanding');
     }
     announced = false;
+  }
+  if (s.sale) {
+    const [tile, ...rest] = s.sale;
+    s.sale = rest;
+    if (rest.length === 0) delete s.sale;
+    return startAuction(g, tile!);
   }
   if (s.players[s.turn]!.out !== null) return nextTurn(g);
   if (s.owedMove > 0) {
@@ -221,8 +250,9 @@ function advance(g: Game): void {
 function nextTurn(g: Game): void {
   const { s } = g;
   const seats = solventSeats(s);
+  for (const tile of s.tiles) if (tile.owner === s.turn) delete tile.feePaid;
   const next = seats.find((seat) => seat > s.turn);
-  if (next === undefined && s.round === s.cap) return finish(g, 'roundCap');
+  if (next === undefined && s.round === (s.cap ?? RULES.endlessRounds)) return finish(g, 'roundCap');
   if (next === undefined) s.round++;
   Object.assign(s, { turn: next ?? seats[0]!, doubles: 0, again: false, offers: 0, owedMove: 0, step: { type: 'roll' } });
   g.events.push({ type: 'turnStarted', seat: s.turn, round: s.round });
@@ -427,14 +457,20 @@ function build(g: Game, seat: Seat, tile: number, amount: number): void {
   g.events.push({ type: 'built', seat, tile, level, amount });
 }
 
+function sellDown(g: Game, seat: Seat, index: number, level: number): void {
+  const state = g.s.tiles[index]!;
+  const amount = (state.level - level) * buildingSale((TILES[index] as CityTile).build);
+  state.level = level;
+  g.s.players[seat]!.cash += amount;
+  g.events.push({ type: 'sold', seat, tile: index, level, amount });
+}
+
 function raise(g: Game, seat: Seat, how: 'sell' | 'mortgage', index: number): void {
   const tile = TILES[index] as Extract<Tile, { price: number }>;
   const state = g.s.tiles[index]!;
   const player = g.s.players[seat]!;
   if (how === 'sell' && tile.type === 'city') {
-    const amount = buildingSale(tile.build);
-    player.cash += amount;
-    g.events.push({ type: 'sold', seat, tile: index, level: --state.level, amount });
+    for (const after of afterSale(g.s, index)) if (after.level < g.s.tiles[after.tile]!.level) sellDown(g, seat, after.tile, after.level);
   } else {
     const amount = mortgageValue(tile.price);
     player.cash += amount;
@@ -464,20 +500,38 @@ function cheapest(s: MatchState, seat: Seat, type: 'sell' | 'mortgage') {
 function bankrupt(g: Game, seat: Seat, to: Seat | null): void {
   const { s } = g;
   const player = s.players[seat]!;
+  const full = rulesOf(s.mode).fullBankruptcy;
   const tiles = TILES.map(({ index }) => index).filter((index) => s.tiles[index]!.owner === seat);
+  if (full) for (const index of tiles) if (s.tiles[index]!.level > 0) sellDown(g, seat, index, 0);
+  const fee = to === null ? 0 : transferFee(s, tiles);
   g.events.push({ type: 'bankrupt', seat, to, cash: player.cash, tiles });
   if (to === null) toBank(s, player.cash);
   else s.players[to]!.cash += player.cash;
   for (const index of tiles) {
     s.tiles[index] = { owner: to, level: 0, mortgaged: to !== null && s.tiles[index]!.mortgaged };
   }
-  player.passes.forEach((id) => returnPass(s, id));
+  markPaid(s, tiles);
+  if (full && to !== null) s.players[to]!.passes.push(...player.passes);
+  else player.passes.forEach((id) => returnPass(s, id));
   const out = s.players.filter((other) => other.out !== null).length + 1;
   Object.assign(player, { cash: 0, jam: 0, passes: [], flight: false, out } satisfies Partial<Player>);
-  s.debts = s.debts.filter((debt) => debt.seat !== seat);
+  s.debts = s.debts.filter((debt) => debt.seat !== seat && debt.to !== seat);
+  if (fee > 0) s.debts = [{ seat: to!, to: null, amount: fee, reason: 'interest' }, ...s.debts];
+  if (full && to === null && tiles.length > 0) s.sale = [...(s.sale ?? []), ...tiles];
+}
+
+/** Whoever gets a mortgaged tile pays for it once, and may then redeem it without paying again for a while. */
+function markPaid(s: MatchState, tiles: number[]): void {
+  if (rulesOf(s.mode).mortgageFee) for (const index of tiles) if (s.tiles[index]!.mortgaged) s.tiles[index]!.feePaid = true;
 }
 
 // ---------------------------------------------------------------- Auctions and trades
+
+function startAuction(g: Game, tile: number): void {
+  const seats = solventSeats(g.s).filter((seat) => g.s.players[seat]!.cash >= RULES.auctionStart);
+  g.events.push({ type: 'auctionStarted', tile, seats });
+  auction(g, tile, 0, null, seats);
+}
 
 /** Keeps the auction open, or closes it when only the highest bidder (or nobody) is left. */
 function auction(g: Game, tile: number, bid: number, bidder: Seat | null, seats: Seat[]): void {
@@ -498,6 +552,8 @@ function auction(g: Game, tile: number, bid: number, bidder: Seat | null, seats:
 function closeTrade(g: Game, type: 'tradeAccepted' | 'tradeRejected' | 'tradeCancelled'): void {
   const { s } = g;
   const { trade, back } = s.step as Extract<Step, { type: 'trade' }>;
+  s.step = { type: back };
+  g.events.push({ type, trade });
   if (type === 'tradeAccepted') {
     const [from, to] = [s.players[trade.from]!, s.players[trade.to]!];
     from.cash += trade.get.cash - trade.give.cash;
@@ -507,7 +563,10 @@ function closeTrade(g: Game, type: 'tradeAccepted' | 'tradeRejected' | 'tradeCan
     const [given, gotten] = [from.passes.splice(0, trade.give.passes), to.passes.splice(0, trade.get.passes)];
     from.passes.push(...gotten);
     to.passes.push(...given);
+    for (const [seat, tiles] of [[trade.from, trade.get.tiles], [trade.to, trade.give.tiles]] as const) {
+      const fee = transferFee(s, tiles);
+      if (fee > 0) pay(g, seat, null, fee, 'interest');
+      markPaid(s, tiles);
+    }
   }
-  s.step = { type: back };
-  g.events.push({ type, trade });
 }

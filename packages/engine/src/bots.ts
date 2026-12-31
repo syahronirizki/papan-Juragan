@@ -1,6 +1,6 @@
 import { REGION_TILES, RULES, TILES, TRANSPORTS } from './board.ts';
 import { reduce } from './reduce.ts';
-import { isLegal, legalActions, publicView, redeemCost, rentFor, waitingFor } from './rules.ts';
+import { isLegal, legalActions, publicView, redeemCost, redeemPrice, rentFor, transferFee, waitingFor } from './rules.ts';
 import type { GameEvent, MatchState, Move, Option, PublicState, Rolls, Seat, TileState, Trade } from './types.ts';
 
 /** `sharp` is the strong one, for whoever asks for it. It sees no more than the others. */
@@ -84,7 +84,7 @@ export function chooseMove(view: PublicState, seat: Seat, style: BotStyle, rolls
     }
 
     case 'end': {
-      const redeemable = tilesFor('redeem').find((index) => cash - redeemCost(priceOf(index)) >= reserve * 2);
+      const redeemable = tilesFor('redeem').find((index) => cash - redeemPrice(view, index) >= reserve * 2);
       if (redeemable !== undefined) return { type: 'redeem', tile: redeemable };
       const buildable = tilesFor('build').findLast((index) => {
         const tile = TILES[index]!;
@@ -160,7 +160,8 @@ function gain(view: PublicState, seat: Seat, trade: Trade): number {
   });
   const direction = seat === trade.from ? 1 : -1;
   const passes = (trade.get.passes - trade.give.passes) * RULES.jamFee;
-  return landWorth(after, seat, tradingOf(view)) - landWorth(view.tiles, seat, tradingOf(view)) + direction * (trade.get.cash - trade.give.cash + passes);
+  const fee = transferFee(view, (seat === trade.from ? trade.get : trade.give).tiles);
+  return -fee + landWorth(after, seat, tradingOf(view)) - landWorth(view.tiles, seat, tradingOf(view)) + direction * (trade.get.cash - trade.give.cash + passes);
 }
 
 function accepts(view: PublicState, seat: Seat, trade: Trade, style: BotStyle): boolean {
@@ -214,7 +215,7 @@ function bestTrade(view: PublicState, seat: Seat, { have, partners }: Trading, s
 export function playOut(start: MatchState, styles: BotStyle[], rolls: Rolls, watch?: (state: MatchState, events: GameEvent[]) => void): MatchState {
   let state = start;
   for (let actions = 0; state.step.type !== 'over'; actions++) {
-    if (actions > 5000) throw new Error(`Stalled during ${state.step.type}`);
+    if (actions > 100_000) throw new Error(`Stalled during ${state.step.type}`);
     const seats = waitingFor(state);
     const seat = seats[rolls(seats.length)]!;
     const result = reduce(state, { ...chooseMove(publicView(state), seat, styles[seat]!, rolls), seat }, rolls);

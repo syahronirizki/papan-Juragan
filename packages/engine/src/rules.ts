@@ -1,5 +1,5 @@
-import { REGION_TILES, RULES, rulesOf, TILES, TRANSPORTS } from './board.ts';
-import type { Action, Goods, MatchState, ModeId, Move, Option, PublicState, Seat, Standing } from './types.ts';
+import { HOTEL, REGION_TILES, RULES, rulesOf, TILES, TRANSPORTS } from './board.ts';
+import type { Action, CityTile, Goods, MatchState, ModeId, Move, Option, PublicState, Seat, Standing, Tile } from './types.ts';
 
 const OFFERS_PER_TURN = 3;
 
@@ -18,6 +18,55 @@ export const mortgageValue = (price: number): number => Math.floor(price * RULES
 /** Rounded to cents first: 100 * 0.55 is slightly more than 55 in floating point. */
 export const redeemCost = (price: number): number => Math.ceil(Math.round(price * RULES.unmortgageRate * 100) / 100);
 export const buildingSale = (build: number): number => Math.floor(build * RULES.sellBuildingRate);
+const interest = (price: number): number => redeemCost(price) - mortgageValue(price);
+
+/** What redeeming this tile costs its owner now. */
+export function redeemPrice(state: PublicState, index: number): number {
+  const { price } = TILES[index] as Extract<Tile, { price: number }>;
+  return state.tiles[index]!.feePaid ? mortgageValue(price) : redeemCost(price);
+}
+
+/** What the bank asks from whoever gets these tiles, because of those that are mortgaged. */
+export function transferFee(state: PublicState, tiles: readonly number[]): number {
+  if (!rulesOf(state.mode).mortgageFee) return 0;
+  return tiles.reduce((sum, index) => sum + (state.tiles[index]?.mortgaged ? interest((TILES[index] as Extract<Tile, { price: number }>).price) : 0), 0);
+}
+
+/** The most this player could pay after selling and mortgaging everything. */
+export function bankruptcyOutlook(state: PublicState, seat: Seat): number {
+  return state.tiles.reduce((sum, { owner, level, mortgaged }, index) => {
+    const tile = TILES[index]!;
+    if (owner !== seat || !('price' in tile)) return sum;
+    return sum + (mortgaged ? 0 : mortgageValue(tile.price)) + (tile.type === 'city' ? level * buildingSale(tile.build) : 0);
+  }, state.players[seat]!.cash);
+}
+
+// ---------------------------------------------------------------- Houses and hotels
+
+export const rentAt = (tile: CityTile, level: number): number => (level === HOTEL ? tile.hotel : tile.rent[level]!);
+
+const inUse = (state: PublicState, count: (level: number) => number): number => state.tiles.reduce((sum, { level }) => sum + count(level), 0);
+
+/** How many the bank still has. Without a limit in modes other than Klasik. */
+export function housesLeft(state: PublicState): number {
+  return (rulesOf(state.mode).houseStock || Infinity) - inUse(state, (level) => (level < HOTEL ? level : 0));
+}
+export function hotelsLeft(state: PublicState): number {
+  return (rulesOf(state.mode).hotelStock || Infinity) - inUse(state, (level) => (level === HOTEL ? 1 : 0));
+}
+
+/**
+ * What stands there after selling one level. Selling a hotel puts four houses in its place. When the bank has fewer,
+ * the whole region goes down evenly to what there is, and the cheapest cities get the fewest.
+ */
+export function afterSale(state: PublicState, index: number): { tile: number; level: number }[] {
+  const { level } = state.tiles[index]!;
+  if (level < HOTEL || housesLeft(state) >= HOTEL - 1) return [{ tile: index, level: level - 1 }];
+  const region = REGION_TILES[(TILES[index] as CityTile).region]!;
+  // A match from before 1.0.9 may have more houses than there are.
+  const houses = Math.max(0, housesLeft(state) + region.reduce((sum, tile) => sum + (state.tiles[tile]!.level < HOTEL ? state.tiles[tile]!.level : 0), 0));
+  return region.map((tile, i) => ({ tile, level: Math.floor((houses + i) / region.length) }));
+}
 
 function ownsRegion(state: PublicState, seat: Seat, region: string): boolean {
   return REGION_TILES[region]!.every((index) => state.tiles[index]!.owner === seat);
@@ -31,7 +80,7 @@ export function rentFor(state: PublicState, index: number): number {
     return RULES.transportRent[TRANSPORTS.filter((other) => state.tiles[other]!.owner === owner).length - 1]!;
   }
   if (tile.type !== 'city') return 0;
-  const rent = tile.rent[level]!;
+  const rent = rentAt(tile, level);
   if (!ownsRegion(state, owner, tile.region)) return rent;
   return Math.floor(rent * (level > 0 ? rulesOf(state.mode).fullRegionBuiltBonus : RULES.fullRegionBareMultiplier));
 }
@@ -75,13 +124,30 @@ function levelsInRegion(state: PublicState, seat: Seat, region: string): number[
   return REGION_TILES[region]!.flatMap((index) => (state.tiles[index]!.owner === seat ? [state.tiles[index]!.level] : []));
 }
 
-function canBuild(state: PublicState, seat: Seat, index: number, cash: number): boolean {
+/** What stands in the way. `other`: it is not theirs, or nothing of the kind exists here. */
+export type Obstacle =
+  | 'other' | 'full' | 'region' | 'mortgaged' | 'regionMortgaged' | 'even' | 'houses' | 'hotels' | 'cash' | 'bare' | 'buildings' | 'regionBuildings';
+
+/** Why this player cannot do this with a tile, or null when they can. This is what decides it, so it is always the real reason. */
+export function whyNot(state: PublicState, seat: Seat, what: 'build' | 'sell' | 'mortgage' | 'redeem', index: number, cash = state.players[seat]!.cash): Obstacle | null {
   const tile = TILES[index]!;
   const { owner, level, mortgaged } = state.tiles[index]!;
-  if (tile.type !== 'city' || owner !== seat || mortgaged || level >= RULES.maxLevel || cash < tile.build) return false;
+  if (owner !== seat || !('price' in tile)) return 'other';
+  if (what === 'redeem') return mortgaged ? (cash < redeemPrice(state, index) ? 'cash' : null) : 'other';
+  if (what === 'mortgage') return mortgaged ? 'mortgaged' : isBare(state, index) ? null : level > 0 ? 'buildings' : 'regionBuildings';
+  if (tile.type !== 'city') return 'other';
+  if (what === 'sell') return level === 0 ? 'bare' : level < Math.max(...levelsInRegion(state, seat, tile.region)) ? 'even' : null;
+
+  const { maxLevel, regionAsOne } = rulesOf(state.mode);
+  if (level >= maxLevel) return 'full';
   const levels = levelsInRegion(state, seat, tile.region);
-  if (levels.length < needsToBuild(state.mode, tile.region) || level !== Math.min(...levels)) return false;
-  return !rulesOf(state.mode).regionAsOne || REGION_TILES[tile.region]!.every((other) => !state.tiles[other]!.mortgaged);
+  if (levels.length < needsToBuild(state.mode, tile.region)) return 'region';
+  if (mortgaged) return 'mortgaged';
+  if (regionAsOne && REGION_TILES[tile.region]!.some((other) => state.tiles[other]!.mortgaged)) return 'regionMortgaged';
+  if (level !== Math.min(...levels)) return 'even';
+  if (level === HOTEL - 1 && hotelsLeft(state) <= 0) return 'hotels';
+  if (level < HOTEL - 1 && housesLeft(state) <= 0) return 'houses';
+  return cash < tile.build ? 'cash' : null;
 }
 
 /** How many cities of this region allow building. */
@@ -92,12 +158,6 @@ function isBare(state: PublicState, index: number): boolean {
   const tile = TILES[index]!;
   if (tile.type !== 'city' || !rulesOf(state.mode).regionAsOne) return state.tiles[index]!.level === 0;
   return REGION_TILES[tile.region]!.every((other) => state.tiles[other]!.level === 0);
-}
-
-function canSell(state: PublicState, seat: Seat, index: number): boolean {
-  const tile = TILES[index]!;
-  const { owner, level } = state.tiles[index]!;
-  return tile.type === 'city' && owner === seat && level > 0 && level === Math.max(...levelsInRegion(state, seat, tile.region));
 }
 
 type TileMove = 'fly' | 'build' | 'sell' | 'mortgage' | 'redeem' | 'freeBuild';
@@ -114,11 +174,8 @@ function tilesWhere(test: (index: number) => boolean): number[] {
 /** Ways to raise cash: selling buildings and mortgaging. */
 function sales(state: PublicState, seat: Seat): Option[] {
   return [
-    ...forTiles('sell', (index) => canSell(state, seat, index)),
-    ...forTiles('mortgage', (index) => {
-      const { owner, mortgaged } = state.tiles[index]!;
-      return owner === seat && !mortgaged && isBare(state, index);
-    }),
+    ...forTiles('sell', (index) => whyNot(state, seat, 'sell', index) === null),
+    ...forTiles('mortgage', (index) => whyNot(state, seat, 'mortgage', index) === null),
   ];
 }
 
@@ -130,15 +187,10 @@ function tradable(state: PublicState, seat: Seat): Goods {
 
 /** What a player may do besides rolling or ending the turn. */
 function management(state: PublicState, seat: Seat): Option[] {
-  const { cash } = state.players[seat]!;
   const options = [
-    ...forTiles('build', (index) => canBuild(state, seat, index, cash)),
+    ...forTiles('build', (index) => whyNot(state, seat, 'build', index) === null),
     ...sales(state, seat),
-    ...forTiles('redeem', (index) => {
-      const tile = TILES[index]!;
-      const { owner, mortgaged } = state.tiles[index]!;
-      return owner === seat && mortgaged && 'price' in tile && cash >= redeemCost(tile.price);
-    }),
+    ...forTiles('redeem', (index) => whyNot(state, seat, 'redeem', index) === null),
   ];
   if (state.offers < OFFERS_PER_TURN) {
     const partners = solventSeats(state).flatMap((other) => (other === seat ? [] : [{ seat: other, ...tradable(state, other) }]));
@@ -188,7 +240,7 @@ export function legalActions(state: PublicState, seat: Seat): Option[] {
 }
 
 export const freeBuilds = (state: PublicState, seat: Seat): Option[] =>
-  forTiles('freeBuild', (index) => canBuild(state, seat, index, Infinity));
+  forTiles('freeBuild', (index) => whyNot(state, seat, 'build', index, Infinity) === null);
 
 /** Players the match cannot continue without. */
 export function waitingFor(state: PublicState): Seat[] {
@@ -210,16 +262,18 @@ export function defaultMove(state: PublicState, seat: Seat): Move | null {
 }
 
 export function isLegal(state: PublicState, { seat, ...move }: Action): boolean {
-  return legalActions(state, seat).some((option) => allows(option, move));
+  return legalActions(state, seat).some((option) => allows(state, option, move));
 }
 
-function allows(option: Option, move: Move): boolean {
+function allows(state: PublicState, option: Option, move: Move): boolean {
   if (option.type === 'bid') return move.type === 'bid' && within(move.amount, option.min, option.max);
   if (option.type === 'offerTrade') {
     if (move.type !== 'offerTrade') return false;
     const partner = option.partners.find(({ seat }) => seat === move.to);
     const swapsCash = move.give.cash > 0 && move.get.cash > 0;
-    return partner !== undefined && !swapsCash && canGive(option.have, move.give) && canGive(partner, move.get);
+    if (partner === undefined || swapsCash || !canGive(option.have, move.give) || !canGive(partner, move.get)) return false;
+    const paid = move.give.cash - move.get.cash;
+    return option.have.cash - paid >= transferFee(state, move.get.tiles) && partner.cash + paid >= transferFee(state, move.give.tiles);
   }
   return option.type === move.type && (!('tile' in option) || ('tile' in move && option.tile === move.tile));
 }
