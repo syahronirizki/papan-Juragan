@@ -26,6 +26,7 @@ No criterion of `spec/acceptance.md` may get worse. No new packages without aski
 | 1.0.6 | Classic rules as a fourth mode, owners that can be seen from afar, more details on every screen, a camera that follows everybody, the total of the dice in a puff of smoke, and two new characters | live since 2026-12-26 |
 | 1.0.7 | Trading that shows what a tile is good for, less waiting for the others again, and a way to the results once only bots are left | live since 2026-12-26 |
 | 1.0.8 | A stronger bot for whoever wants one, building several in one go, and a button that does not change under the finger | live since 2026-12-26 |
+| 1.0.9 | The full classic rules in Klasik: houses and hotels that can run out, auctions after a bankruptcy, no limit of rounds, dice for who starts, a list of payments, and reasons when something is not possible | proposed on 2026-12-31 |
 
 ### 1.0.1
 
@@ -285,10 +286,64 @@ Looked at and left out:
 
 What came out differently from this plan is under "Patch 1.0.8" in `docs/STATUS.md`.
 
+### 1.0.9
+
+Roni gave a list of 125 criteria and 18 scenarios for the full classic rules, and the scenarios have to pass before a release. They are about the mode Klasik. The three other modes keep their rules. On 2026-12-31 each criterion was compared with the code, the scenarios of the rules were played against the engine, and the missing rules were tried out in a copy outside the project.
+
+| | Hold today | After 1.0.9 | Left for 1.0.10 |
+|---|---|---|---|
+| 125 criteria | 106 | 123 | 2: the utilities (041) and the choice at the income tax (023) |
+| 18 scenarios | 12 | 18 | none |
+
+Of the other six scenarios, four fail today: 008, 009, 013 and 014. Two have no test of their own yet: 016, a reload during an auction, and 017, a connection lost during a payment. Similar tests pass.
+
+1. **Houses and a hotel, and only so many of them** (006, 039, 055 to 058, 061, 064). Today there are four levels and no limit.
+   - Klasik gets one to four houses and then a hotel, 32 houses and 12 hotels in all. The hotel costs as much as a house and sends its four houses back to the bank. Its rent is a fifth above that of four houses: Kupang 190 and 230, Jakarta 1,280 and 1,535.
+   - `docs/screenshots/patch-1.0.9/trial-houses.jpg` shows three houses, two, one behind the token, and a hotel. The other modes keep warung, ruko, pasar and mal.
+   - **When the houses run out, one waits until some come back.** The list allows that or an auction. Here one builds only in one's own turn, so two players never ask at the same moment. The houses ran out in 3 to 7 of 100 matches, and in 2 to 5 of 100 somebody else could have used the last ones as well.
+   - A hotel is sold back for half its price and becomes four houses. If the bank has fewer than that, the whole region goes down evenly to what there is. The rules that could be read do not cover this case.
+   - The dialog and the deed say how many houses and hotels are left.
+2. **Going bankrupt** (095, 097, 098).
+   - To a player: the creditor also gets the Jalan Tikus cards, which today go back into the deck.
+   - To the bank: the mortgages are cancelled and every tile is auctioned at once, one after the other. Today they wait for somebody to land on them. This happens in 4 to 9 of 100 matches, usually with 6 to 11 tiles; the most was 19.
+   - Whoever cannot pay even by selling and mortgaging everything is out at once. Today the server first mortgages all their land.
+3. **Mortgaged land that changes hands costs 10%** (070, 097), paid to the bank by whoever gets it, in a trade or from a bankrupt player. Whoever redeems it by the end of their next turn pays only the mortgage itself. The trading dialog shows the fee, and an offer that somebody could not pay is not possible. In matches of four bots this comes twice, about 43 each time.
+4. **No limit of rounds** (102). Today the richest wins after 60. Bots, 1,500 matches for each line, minutes at 16 seconds for a turn, which is an estimate:
+
+   | Players | One left at the end: today, then without a limit | Half of the matches are over after | One in ten takes longer than |
+   |---|---|---|---|
+   | 2 | 38%, 99.9% | 34 minutes | 49 minutes |
+   | 3 | 72%, 99.9% | 37 minutes | 52 minutes |
+   | 4 | 81%, 99.9% | 41 minutes | 60 minutes |
+
+   - One match in a thousand never ended: all 32 houses stood, and everybody earned more than they paid. So that such a match of bots does not keep the server busy for ever, it ends after 1,000 rounds. People do not get there: for two of them that is about nine hours.
+   - The page says "Putaran 9" without a number after it, and nothing about a last round.
+5. **The dice decide who starts** (007). Everybody rolls, the highest begins, equal ones roll again, and the others follow in the order of their seats. The server rolls, as always. The page shows the totals for a moment. Today the order is drawn without anybody seeing it.
+6. **A list of payments that survives a reload** (109, 114). Today the page keeps the last 60 events and forgets them when it is loaded again. The server will keep every payment of the match, the page gets them back when it returns, and one can look at one's own only. A match has about 240 payments, at most 591 were seen: 15 to 36 KB. This and the next point are for all four modes.
+7. **Why something is not possible** (122). Today the page only says "Langkah itu tidak bisa sekarang." The deed will name the reason, for building, selling, mortgaging and redeeming: the region is not complete, something in it is mortgaged, another city comes first, no house left, or not enough money.
+
+What stays different from the table at home, because one plays at a distance: there are clocks, rent is collected by itself at once, one builds and trades only in one's own turn, there are at most three offers a turn, and auctions go up in steps of 10.
+
+What this changes besides the page:
+
+- **The server**, which goes live before the page. The page of 1.0.8 goes on working in the three other modes; in Klasik it asks to be reloaded. A match of Klasik that is running during the release plays on. `docs/RELEASE.md` gets a line about going back.
+- **The PRD**: the table of Klasik, and two sentences that hold for it no longer, that mortgaged land changes hands without a fee and that land of the bank stays without an owner. `spec/board.json` gets the numbers. `spec/acceptance.md` stays as it is.
+- **A new file `docs/CLASSIC.md`** with all 125 criteria and 18 scenarios and the test or picture that proves each.
+
+Looked at and left out:
+
+- **The two utilities.** The board has 36 tiles and no such tile; the classic one has 40. The board, the lettering, the camera and about 20 test files count on 36. That is a patch of its own, 1.0.10.
+- **The choice at the income tax**, 200 or 10% of everything one owns. Two descriptions of the rules say that today's edition asks for a fixed amount, and that the choice was dropped in 2008. Klasik has a fixed amount already, 50. Since the list names the choice, it comes with the board in 1.0.10.
+- **Dividing the code into three layers.** It is divided like that already: the engine, the numbers in `spec/board.json`, and the room on the server.
+- The maker's own booklet could not be read, only two descriptions of it. Where they say nothing, this plan says so.
+
+**Done when** `docs/CLASSIC.md` names a proof for 123 criteria and all 18 scenarios; each of the seven points has a test that fails today; whole matches in Cepat, Normal and Tuntas are the same as before, move by move; 10,000 matches in Klasik with both kinds of bot end without an illegal move, a stall, negative cash or more than 32 houses and 12 hotels; the times above are measured again with the finished rules, and the strong bot still wins clearly more than its share; the early finish works when the bots never finish; one can count the houses in a picture on a phone and a computer, and the budgets for drawing hold; everything new fits every size in both languages; a match started with 1.0.8 is played to its end by the new server; and `node tools/cheat.ts` finds nothing. Roni judges whether Klasik is fun with these rules and whether it takes too long.
+
 ## Later, or not at all
 
 | Item | Why it waits |
 |---|---|
+| Two utilities and the choice at the income tax in Klasik | Meant for 1.0.10, see "Looked at and left out" under 1.0.9. They need a board of 40 tiles for this mode |
 | Matches get harsher when players trade a lot | Only bots have shown it so far. Decide when it is noticed in real matches |
 | A limit on creating rooms | Needs a domain of one's own, see `docs/QA.md` |
 | Your own token stands on the name of its tile | The panel says the name. Moving the token would hide the price or a building instead |
