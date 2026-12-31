@@ -48,7 +48,7 @@ server.on('session', (session) => {
 });
 server.on('stream', (stream, headers) => {
   stream.on('error', () => undefined);
-  const path = headers[':path']!.split('?')[0]!;
+  const path = new URL(`https://localhost${headers[':path']}`).pathname; // takes out every "..", so nothing outside the folder can be asked for
   const file = join(folder, path === '/' ? 'index.html' : path);
   if (!existsSync(file) || !statSync(file).isFile()) {
     stream.respond({ ':status': 404 });
@@ -101,7 +101,7 @@ function breakOff(): void {
   setTimeout(breakOff, every * 1000 * (0.7 + Math.random() * 0.6));
 }
 
-await new Promise<void>((resolve) => server.listen(0, resolve));
+await new Promise<void>((resolve) => server.listen(0, 'localhost', resolve));
 const address = `https://localhost:${(server.address() as AddressInfo).port}/?quality=rendah`;
 // Only this one certificate is trusted. With "ignore all errors" Chromium would keep nothing in its cache.
 const print = createHash('sha256').update(new X509Certificate(cert).publicKey.export({ type: 'spki', format: 'der' })).digest('base64');
