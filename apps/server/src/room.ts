@@ -1,9 +1,9 @@
 // The room: phases, seats and deadlines. No storage, sockets or clock in here, so index.ts can
 // load a room, change it, store it and only then tell the players.
-import { chooseMove, count, createMatch, defaultMove, highlightsOf, newTally, publicView, record, reduce, waitingFor } from '@juragan/engine';
-import type { BotStyle, GameEvent, MatchState, ModeId, Move, Step, Tally } from '@juragan/engine';
+import { BASIC_ROUTE, chooseMove, count, createMatch, defaultMove, highlightsOf, newTally, publicView, record, reduce, waitingFor } from '@juragan/engine';
+import type { BotStyle, GameEvent, MatchState, ModeId, Move, PublicState, Step, Tally } from '@juragan/engine';
 import { CLOCK, CLOSE, MAX_SEATS, PIECES, randomBelow } from '@juragan/protocol';
-import type { ClientMessage, ErrorCode, Phase, Piece, SeatInfo, ServerMessage, Snapshot } from '@juragan/protocol';
+import type { ClientMessage, ErrorCode, Phase, Piece, SeatInfo, ServerMessageInput, Snapshot } from '@juragan/protocol';
 
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;
@@ -61,7 +61,7 @@ export interface Work {
   now: number;
   changed: boolean;
   /** Built when it is sent, so a snapshot always shows the end of the work. `to` is a seat, or null for everyone. */
-  out: Array<{ to: string | null; make: () => ServerMessage }>;
+  out: Array<{ to: string | null; make: () => ServerMessageInput }>;
   /** Seats whose socket has to close, with the reason. */
   closing: Array<{ seat: string; code: number }>;
 }
@@ -123,13 +123,19 @@ const presence = ({ host, seats }: Room) => ({
   seats: seats.map(({ id, name, piece, bot, ready, connected, standIn, style }) => ({ id, name, piece, bot, sharp: style === 'sharp', ready, connected, standIn })),
 });
 
-export function snapshot({ room, now }: Work): Snapshot {
-  const { phase, mode, match, tally, payments, pausesLeft } = room;
-  const highlights = phase === 'results' ? highlightsOf(tally) : null;
-  return { phase, mode, ...presence(room), match: match && publicView(match), payments, highlights, pausesLeft, clock: clockOf(room), now };
+/** Without `cap` on the board of 40 tiles, so that a page from before 1.0.10, which does not know it, asks to be loaded again. */
+function shown(match: MatchState): Omit<PublicState, 'cap'> & Partial<Pick<PublicState, 'cap'>> {
+  const { cap, ...view } = publicView(match);
+  return view.tiles.length > BASIC_ROUTE.length ? view : { ...view, cap };
 }
 
-const tell = (w: Work, to: string | null, make: () => ServerMessage): void => void w.out.push({ to, make });
+export function snapshot({ room, now }: Work): Extract<ServerMessageInput, { t: 'snapshot' }>['snapshot'] {
+  const { phase, mode, match, tally, payments, pausesLeft } = room;
+  const highlights = phase === 'results' ? highlightsOf(tally) : null;
+  return { phase, mode, ...presence(room), match: match && shown(match), payments, highlights, pausesLeft, clock: clockOf(room), now };
+}
+
+const tell = (w: Work, to: string | null, make: () => ServerMessageInput): void => void w.out.push({ to, make });
 const tellSnapshot = (w: Work, to: string | null = null): void => tell(w, to, () => ({ t: 'snapshot', snapshot: snapshot(w) }));
 const tellPresence = (w: Work): void => tell(w, null, () => ({ t: 'presence', ...presence(w.room) }));
 
@@ -263,7 +269,7 @@ function act(w: Work, seat: number, move: Move): boolean {
   }
 
   const clock = clockOf(room);
-  if (!room.finishing) tell(w, null, () => ({ t: 'events', events: result.events, match: publicView(match), clock, now }));
+  if (!room.finishing) tell(w, null, () => ({ t: 'events', events: result.events, match: shown(match), clock, now }));
   if (match.step.type === 'over') tellSnapshot(w);
   return true;
 }

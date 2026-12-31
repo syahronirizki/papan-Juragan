@@ -1,11 +1,12 @@
-// What 1.0.9 asks of the room: the list of payments, matches without a last round, and what a lost connection may not break.
-import { chooseMove, earned, housesLeft, playOut, record, RULES, waitingFor } from '@juragan/engine';
+// What Klasik asks of the room since 1.0.9: the list of payments, matches without a last round, the larger board, and what a lost connection may not break.
+import { chooseMove, earned, housesLeft, playOut, record, routeOf, RULES, tileIndex, waitingFor } from '@juragan/engine';
 import type { GameEvent, MatchState, PublicState, Tally } from '@juragan/engine';
 import { randomBelow } from '@juragan/protocol';
 import { expect, it } from 'vitest';
 import { edit, expire, join, newRoom, read, startMatch } from './client.ts';
 import type { Player } from './client.ts';
-import old from './klasik-1.0.8.json';
+import from108 from './klasik-1.0.8.json';
+import from109 from './klasik-1.0.9.json';
 
 const TILES = { jakarta: 35 };
 
@@ -161,8 +162,42 @@ it('a debt waits for whoever lost the connection, and is paid by the server when
   expect(match!.players[turn.index]!.cash).toBe(30 + 200 - 130);
 });
 
-// Made by the 1.0.8 engine: more buildings than there are houses now, 60 rounds, and nothing of what 1.0.9 has added.
-it('a match of Klasik that began with 1.0.8 is played to its end', async () => {
+// A page of 1.0.9 asks for `cap` in every match, and says that it has to be loaded again when it is missing. It does not know the new tiles.
+it('a match on the larger board is told in a way that older pages refuse, from the start to the end', async () => {
+  const { ani, budi } = await startKlasik();
+  const { match } = ani.view;
+  expect(match!.tiles).toHaveLength(41);
+  for (let i = 0; i < 4; i++) await step([ani, budi]);
+  const told = ani.raw.filter((raw) => raw.includes('"tiles":[{')).map((raw) => JSON.parse(raw) as { match?: object; snapshot?: { match: object } });
+  expect(told.length).toBeGreaterThan(4);
+  for (const { match: one, snapshot } of told) expect(one ?? snapshot!.match).not.toHaveProperty('cap');
+  // The three other modes go on without a word.
+  const { turn } = await startMatch();
+  expect(turn.raw.filter((raw) => raw.includes('"cap":')).length).toBeGreaterThan(0);
+});
+
+it('asks for the answer at the income tax, and takes a tenth when the time is up', async () => {
+  const { room, ani, budi } = await startKlasik();
+  const tile = tileIndex('pajak-penghasilan');
+  const arrive = () => edit(room, ({ match }) => {
+    match!.players[match!.turn]!.position = tile;
+    match!.players[match!.turn]!.cash = 1500;
+    match!.step = { type: 'tax', tile };
+  });
+  await arrive();
+  const { turn } = ani.view.match!;
+  const payer = [ani, budi].find(({ index }) => index === turn)!;
+  await payer.act({ type: 'taxFixed' });
+  expect((await read(room)).match!.players[turn]!.cash).toBe(1300);
+  expect((await read(room)).payments.at(-1)).toEqual({ type: 'paid', seat: turn, to: null, amount: 200, reason: 'tax' });
+  await arrive();
+  await expire(room);
+  expect((await read(room)).match!.players[turn]!.cash).toBe(1350);
+});
+
+// Made by the engines of those versions. 1.0.8: more buildings than there are houses now, 60 rounds, and nothing of what 1.0.9 has added.
+// 1.0.9: houses, hotels and no last round, on the board of 36 tiles.
+it.each([['1.0.8', from108, 60], ['1.0.9', from109, null]] as const)('a match of Klasik that began with %s is played to its end', async (version, old, cap) => {
   const room = await newRoom();
   const ani = await join(room, 'Ani');
   for (let i = 0; i < 2; i++) ani.send({ t: 'addBot' });
@@ -171,14 +206,16 @@ it('a match of Klasik that began with 1.0.8 is played to its end', async () => {
   ani.send({ t: 'start' });
   await ani.until('playing', () => ani.view.phase === 'playing');
   const { match, tally } = old as unknown as { match: MatchState; tally: Tally };
-  expect(housesLeft(match)).toBeLessThan(0);
+  expect(housesLeft(match) < 0).toBe(version === '1.0.8');
+  expect(routeOf(match)).toHaveLength(36);
   await edit(room, (stored) => {
     Object.assign(stored, { match: structuredClone(match), tally });
     delete (stored as Partial<typeof stored>).payments;
   });
 
   const back = await join(room, 'Ani', ani.token);
-  expect(back.view.match).toMatchObject({ round: match.round, cap: 60 });
+  expect(back.view.match).toMatchObject({ round: match.round, cap });
+  expect(JSON.parse(back.raw[0]!).snapshot.match).toHaveProperty('cap', cap); // so that an older page goes on as well
   for (let i = 0; i < 25 && back.view.phase === 'playing'; i++) {
     const { revision } = back.view.match!;
     if (waitingFor(back.view.match!).includes(back.index)) await back.act(chooseMove(back.view.match!, back.index, 'careful', randomBelow));
@@ -191,7 +228,8 @@ it('a match of Klasik that began with 1.0.8 is played to its end', async () => {
   for (let i = 0; i < 40; i++) {
     const end = playOut(structuredClone(match), ['careful', 'bold', 'sharp'], randomBelow, ({ players }) => expect(Math.min(...players.map(({ cash }) => cash))).toBeGreaterThanOrEqual(0));
     expect(end.step.type).toBe('over');
-    expect(end.round).toBeLessThanOrEqual(60);
+    expect(end.round).toBeLessThanOrEqual(cap ?? RULES.endlessRounds);
+    expect(end.tiles).toHaveLength(36);
   }
 }, 30_000);
 

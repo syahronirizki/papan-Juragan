@@ -1,5 +1,5 @@
 // A modified client that tries to cheat, through the same door as the page: over the network, against a running game.
-// Usage: node tools/cheat.ts [address]     needs `npm run dev`. Fails when anything got through.
+// Usage: node tools/cheat.ts [address] [mode]     needs `npm run dev`. Fails when anything got through.
 import { TILES, type PublicState } from '@juragan/engine';
 import { CLOSE, createdRoomSchema, parseServerMessage, type Snapshot } from '@juragan/protocol';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -150,6 +150,8 @@ check('a flood is cut off', budi.closed === CLOSE.tooFast, String(budi.closed));
 
 // ---------------------------------------------------------------- In the match
 
+if (process.argv[3]) ani.send({ t: 'configure', mode: process.argv[3] });
+await sleep(NOTICED);
 await budi.standBy();
 budi.send({ t: 'setReady', ready: true });
 await sleep(NOTICED);
@@ -194,6 +196,8 @@ for (const [cheat, honest] of [[ani, budi], [budi, ani]] as const) {
     'leaving a jam without being in one': { type: 'payJam' },
     'a card they do not have': { type: 'usePass' },
     'paying no debt': { type: 'settleDebt' },
+    'answering a tax that nobody asked for': { type: 'taxFixed' },
+    'paying a tenth of what they say they have': { type: 'taxShare', amount: 0 },
   };
   for (const [name, one] of Object.entries(MOVES)) await attempt(`${who}: ${name}`, cheat, honest, move(one));
   if (!mine) await attempt(`${who}: a throw`, cheat, honest, move({ type: 'roll' }));
