@@ -195,6 +195,7 @@ test('the board goes with the match, and ten matches in turns leave nothing behi
       expect(seen).toEqual(expected(state, seen.corrections));
       expect(seen.owners).toHaveLength(mode === 'klasik' ? 41 : 36);
       await show(page, { ...results, match: { ...results.match!, revision: ++revision } });
+      await page.getByRole('button', { name: 'Main lagi' }).click();
       await show(page, snapshotOf(null, { phase: 'lobby' }));
       await expect(page.getByTestId('lobby')).toBeVisible();
     }

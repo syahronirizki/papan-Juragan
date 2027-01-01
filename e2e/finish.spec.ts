@@ -46,8 +46,11 @@ test('the button is only there for the host, and only when nobody is left who pl
   await expect(button(page)).toHaveCount(0);
   await see(both, { seats });
   await expect(button(page)).toBeVisible();
+  await page.keyboard.press('Escape'); // alone, only an open menu keeps the match standing still
   await see(lost, { phase: 'paused' });
   await expect(button(page)).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(button(page)).toBeVisible();
   await see({ ...lost, players: lost.players.map((player, seat) => (seat === meIn(lost) ? { ...player, out: null } : player)) });
   await expect(button(page)).toHaveCount(0);
 });
