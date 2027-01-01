@@ -18,10 +18,26 @@ export const PIECES = ['becak', 'pinisi', 'angkot', 'gerobak', 'ayam', 'kancil',
 export const pieceSchema = z.enum(PIECES);
 export type Piece = z.infer<typeof pieceSchema>;
 
-export const EMOTES = ['halo', 'mantap', 'aduh', 'ayo', 'wkwk', 'makasih'] as const;
+export const EMOTES = ['halo', 'mantap', 'aduh', 'ayo', 'wkwk', 'makasih', 'hoki', 'tukar', 'sewa', 'tunggu', 'maaf', 'selamat'] as const;
 export const emoteSchema = z.enum(EMOTES);
 export type Emote = z.infer<typeof emoteSchema>;
-/** A player may send one in this many milliseconds. The server leaves out the others without a word. */
+/** What players write themselves may be so long. */
+export const CHAT_LENGTH = 60;
+/** One line of anything that can be seen. What cannot is left out: control characters, and those that hide or turn text around. */
+export const chatSchema = z
+  .string()
+  .max(CHAT_LENGTH * 4)
+  .transform((text) =>
+    text
+      .replace(/(\p{M}{3})\p{M}+/gu, '$1') // or a letter grows accents over half the board
+      .normalize('NFC')
+      .replace(/\s+/g, ' ')
+      .replace(/\p{C}/gu, '')
+      .replace(/ +/g, ' ')
+      .trim(),
+  )
+  .pipe(z.string().min(1).max(CHAT_LENGTH));
+/** A player may say something, ready-made or their own, once in this many milliseconds. The server leaves out the rest without a word. */
 export const EMOTE_GAP = 2000;
 
 /** 2 to 16 characters: letters, digits, spaces and a little punctuation. No invisible or direction-changing characters. */
@@ -102,11 +118,12 @@ const clientMessageSchema = z.discriminatedUnion('t', [
     move: moveSchema,
   }),
   z.strictObject({ t: z.literal('emote'), emote: emoteSchema }),
+  z.strictObject({ t: z.literal('chat'), text: chatSchema }),
   /** Where the own token is on the Plaza, and the crates it pushed since the last message. Without a place it has left. */
   z.strictObject({ t: z.literal('plazaMove'), at: poseSchema.nullable(), crates: z.array(crateSchema).max(PLAZA.crates) }),
 ]);
 export type ClientMessage = z.infer<typeof clientMessageSchema>;
-/** What a client writes: the nickname before it is trimmed. */
+/** What a client writes: the nickname and own words before they are cleaned. */
 export type ClientMessageInput = z.input<typeof clientMessageSchema>;
 
 export const errorCodeSchema = z.enum([
@@ -126,6 +143,7 @@ const serverMessageSchema = z.discriminatedUnion('t', [
   z.object({ t: z.literal('presence'), ...presence }),
   z.object({ t: z.literal('clock'), ...clock }),
   z.object({ t: z.literal('emote'), seat: seatIdSchema, emote: emoteSchema }),
+  z.object({ t: z.literal('chat'), seat: seatIdSchema, text: z.string() }),
   z.object({ t: z.literal('error'), code: errorCodeSchema, id: z.string().nullable() }),
   z.object({
     t: z.literal('plazaState'),

@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:workers';
-import { CLOSE, EMOTE_GAP, isSameOrigin, MAX_MESSAGES_PER_SECOND, nicknameSchema, parseClientMessage } from '@juragan/protocol';
+import { CHAT_LENGTH, chatSchema, CLOSE, EMOTE_GAP, isSameOrigin, MAX_MESSAGES_PER_SECOND, nicknameSchema, parseClientMessage } from '@juragan/protocol';
 import { describe, expect, it } from 'vitest';
 import { connect, join, newRoom, read, startMatch } from './client.ts';
 
@@ -119,6 +119,40 @@ describe('a modified client', () => {
     expect(heard()).toEqual(['wkwk', 'ayo', 'halo']);
   });
 
+  it('reaches everybody with own words, cleaned, and nothing of them is kept', async () => {
+    const { room, turn, other } = await startMatch();
+    turn.send({ t: 'chat', text: '  Sewa \u202e naik,\n\tya?\u0000  ' });
+    const heard = { t: 'chat', seat: turn.seat, text: 'Sewa naik, ya?' };
+    expect(await other.next('chat')).toEqual(heard);
+    expect(await turn.next('chat')).toEqual(heard);
+    expect(JSON.stringify(await read(room))).not.toContain('Sewa naik');
+  });
+
+  it('cannot flood the others with own words either, nor with words and emotes in turns', async () => {
+    const { turn, other } = await startMatch();
+    for (let i = 0; i < 4; i++) {
+      turn.send({ t: 'chat', text: `pesan ${i}` });
+      turn.send({ t: 'emote', emote: 'wkwk' });
+    }
+    turn.send({ t: 'action', id: 'x', revision: 99, move: { type: 'roll' } }); // answered after everything before it
+    await turn.next('error');
+    other.send({ t: 'action', id: 'y', revision: 99, move: { type: 'roll' } });
+    await other.next('error');
+    expect(other.log.filter(({ t }) => t === 'chat' || t === 'emote')).toEqual([{ t: 'chat', seat: turn.seat, text: 'pesan 0' }]);
+  });
+
+  it.each([
+    ['too long', { t: 'chat', text: 'a'.repeat(CHAT_LENGTH + 1) }],
+    ['empty', { t: 'chat', text: ' \u200b ' }],
+    ['not text', { t: 'chat', text: 5 }],
+    ['in the name of somebody else', { t: 'chat', text: 'halo', seat: 's1' }],
+  ])('is shown the door with words that are %s', async (_, message) => {
+    const { turn, other } = await startMatch();
+    turn.socket.send(JSON.stringify(message));
+    expect(await turn.closed).toBe(CLOSE.badMessage);
+    expect(other.log.filter(({ t }) => t === 'chat')).toEqual([]);
+  });
+
   it('is cut off above 20 messages per second', async () => {
     const room = await newRoom();
     const ani = await join(room, 'Ani');
@@ -153,6 +187,19 @@ describe('AC-10.5 other websites', () => {
     const room = env.ROOMS.getByName('22222');
     expect(await (await connect(room)).closed).toBe(CLOSE.roomNotFound);
   });
+});
+
+describe('own words', () => {
+  it.each([
+    ['Ayo cepat!', 'Ayo cepat!'],
+    ['👍 mantap <b>sekali</b> & "aman"', '👍 mantap <b>sekali</b> & "aman"'], // shown as text wherever it appears
+    ['a'.repeat(CHAT_LENGTH), 'a'.repeat(CHAT_LENGTH)],
+    ['  dua   spasi ', 'dua spasi'],
+    ['kiri\u2066kanan\u2069', 'kirikanan'],
+    [`z${'\u0301'.repeat(40)}algo`, `${`z${'\u0301'.repeat(3)}algo`.normalize('NFC')}`],
+  ])('%s', (text, clean) => expect(chatSchema.parse(text)).toBe(clean));
+
+  it.each(['', '   ', '\u200b\u200d', '\ud800', 'a'.repeat(CHAT_LENGTH + 1)])('refuses %j', (text) => expect(chatSchema.safeParse(text).success).toBe(false));
 });
 
 describe('AC-10.2 nicknames', () => {

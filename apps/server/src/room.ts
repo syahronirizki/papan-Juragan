@@ -392,6 +392,8 @@ export function handle(w: Work, seat: Seat, message: Exclude<ClientMessage, { t:
     }
     case 'emote':
       return tell(w, null, () => ({ t: 'emote', seat: seat.id, emote: message.emote }));
+    case 'chat':
+      return tell(w, null, () => ({ t: 'chat', seat: seat.id, text: message.text })); // passed on, and kept nowhere
 
     case 'setProfile':
       if (inLobby && room.seats.some((other) => other !== seat && other.piece === message.piece)) return refuse('pieceTaken');

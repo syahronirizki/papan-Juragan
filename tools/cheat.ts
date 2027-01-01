@@ -23,6 +23,8 @@ class Player {
   token: string | null = null;
   room: Snapshot | null = null;
   match: PublicState | null = null;
+  /** What others said in their own words. */
+  chats: { seat: string; text: string }[] = [];
   /** Every word the server ever said to this player, and how often it spoke. */
   heard = '';
   answers = 0;
@@ -89,6 +91,7 @@ class Player {
     if (message.t === 'snapshot') this.room = message.snapshot;
     if (message.t === 'welcome' || message.t === 'snapshot') this.match = message.snapshot.match;
     if (message.t === 'events') this.match = message.match;
+    if (message.t === 'chat') this.chats.push(message);
     if (message.t === 'presence' && this.room) this.room = { ...this.room, host: message.host, seats: message.seats };
   }
 }
@@ -144,6 +147,18 @@ await attempt('a second hello', budi, ani, { t: 'hello', token: null, name: 'Eve
 for (const name of ['<b>x</b>', '‮Ani', 'a​b', 'x', 'y'.repeat(17), '"><img src=x>', '\u0000\u0000']) await attempt(`the name ${JSON.stringify(name)}`, budi, ani, { t: 'setProfile', name, piece: 'ayam' });
 for (const raw of ['', '{', 'null', '[]', '{"t":"start","t":"addBot"}', '{"__proto__":{"t":"start"}}', `{"t":"setReady","ready":true,"pad":"${'x'.repeat(5000)}"}`, new Blob([new Uint8Array([123, 125])]), '{"t":"setReady","ready":1}', '{"t":"setReady","ready":true,"host":true}', '{"t":"closed"}', '{"t":"addBot","sharp":1}', '{"t":"addBot","style":"sharp"}', '{"t":"welcome"}'])
   await attempt(`the message ${String(raw).slice(0, 40)}`, budi, ani, raw);
+for (const [name, message] of Object.entries({
+  'words without end': { text: 'x'.repeat(61) },
+  'no words': { text: '' },
+  'words that nobody can see': { text: '\u200b\u2066' },
+  'words in the name of the host': { text: 'halo', seat: ani.seat },
+  'words that are a list': { text: ['halo'] },
+  'an emote that does not exist': { t: 'emote', emote: '<b>' },
+}))
+  await attempt(name, budi, ani, { t: 'chat', ...message });
+check('words that should have been refused', ani.chats.length === 0, JSON.stringify(ani.chats));
+await attempt('words that turn the line around', budi, ani, { t: 'chat', text: '\u202eini\u0000 Budi\n\n' }, ...Array.from({ length: 5 }, () => ({ t: 'chat', text: 'lagi' })));
+check('words are cleaned, signed, and one at a time', JSON.stringify(ani.chats.map(({ seat, text }) => [seat, text])) === JSON.stringify([[budi.seat, 'ini Budi']]), JSON.stringify(ani.chats));
 await attempt('two hundred messages at once', budi, ani, ...Array.from({ length: 200 }, () => ({ t: 'configure', mode: 'tuntas' })));
 for (let i = 0; i < 300 && budi.closed === null; i++) await sleep(10);
 check('a flood is cut off', budi.closed === CLOSE.tooFast, String(budi.closed));
@@ -181,6 +196,7 @@ for (const [cheat, honest] of [[ani, budi], [budi, ani]] as const) {
     'a flight': { type: 'fly', tile: 0 },
     'booking a flight': { type: 'bookFlight' },
     'building on what is not theirs': { type: 'build', tile: foreign },
+    'building after a lap they only claim': { type: 'build', tile: foreign, lapped: true },
     'building for nothing': { type: 'freeBuild', tile: foreign },
     'selling what is not theirs': { type: 'sell', tile: foreign },
     'mortgaging what is not theirs': { type: 'mortgage', tile: foreign },

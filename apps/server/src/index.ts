@@ -84,7 +84,7 @@ export class GameRoom extends DurableObject<Env> {
     const w = this.open();
     const from = w?.room.seats.find(({ id }) => id === seat);
     if (!w || !from) return ws.close(CLOSE.roomNotFound, 'room not found');
-    if (message.t === 'emote' && this.isTooSoon(from.id)) return;
+    if ((message.t === 'emote' || message.t === 'chat') && this.isTooSoon(from.id)) return;
     handle(w, from, message);
     this.commit(w);
     if (message.t === 'start' && !this.inLobby) for (const { socket, is } of this.seated()) keep(socket, { seat: is.seat, coins: is.coins });
