@@ -2,7 +2,7 @@
 import { PIECES, type Piece } from '@juragan/protocol';
 import './debug';
 import { enter, moment, SEATS, show, snapshotOf } from './fake';
-import { create, ready } from './play';
+import { create, ready, still } from './play';
 import { publicView } from '@juragan/engine';
 import { expect, test } from './fixtures';
 
@@ -91,8 +91,15 @@ test('AC-2.7 only the characters in the room are downloaded, and one that is lat
     page.evaluate(() => [0, 1].map((seat) => window.__juragan.table.world!.group.getObjectByName(`token-${seat}`)?.children[1]?.children.length ?? -1));
   await expect.poll(figures).toContain(0);
   expect(Math.max(...(await figures()))).toBeGreaterThan(0);
+  // It is my turn, but I would rather see the whole board. A character that arrives does not take that away again.
+  const mine = await still(page);
+  await page.keyboard.press('m');
+  const whole = await still(page);
+  expect(whole).not.toEqual(mine);
   go();
   await expect.poll(async () => Math.min(...(await figures()))).toBeGreaterThan(0);
+  expect(await still(page)).toEqual(whole);
+  expect(await page.evaluate(() => window.__juragan.table.match!.corrections)).toBe(0);
   await expect(page.getByRole('alert')).toHaveCount(0);
   expect([...new Set(asked)].sort()).toEqual(['kapibara', 'penyu', 'robot']);
 });

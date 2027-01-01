@@ -227,15 +227,17 @@ export class MatchView {
     /** Within one match it never gets lighter again. */
     let since = state && this.#state && state.revision >= this.#state.revision ? this.#time : 0;
     const known = this.#tokens && cast.pieces.join() === this.#cast.pieces.join() ? this.#tokens.list : null;
-    /** A character that was still on its way when the tokens were made. */
+    /** A character that was still on its way when the tokens were made. Only they change then, and the camera stays where it is. */
     const arrived = known !== null && cast.pieces.some((piece, seat) => (this.#files.get(`${piece}.glb`)?.scene ?? known[seat]!.model) !== known[seat]!.model);
     if (state && (!known || arrived)) {
       this.#tokens?.dispose();
       this.#tokens = new Tokens(world, this.#files, this.motion, cast.pieces);
-      this.#order = this.#stage.rig.orders;
-      this.#held = false;
-      played = false;
-      since = 0;
+      if (!arrived) {
+        this.#order = this.#stage.rig.orders;
+        this.#held = false;
+        played = false;
+        since = 0;
+      }
     } else if (!state) {
       this.#tokens?.dispose();
       this.#tokens = null;
@@ -262,16 +264,16 @@ export class MatchView {
         const { root } = tokens.list[seat]!;
         if ((root.visible ? tileAt(root.position.x, root.position.z) : null) !== place) wrong++;
       });
-      if (!played || wrong) tokens.place(places);
+      if (!played || arrived || wrong) tokens.place(places);
       state.players.forEach(({ jam }, seat) => {
         const { acting } = tokens.list[seat]!;
         if (jam > 0 && acting !== 'slump') tokens.act(seat, 'slump');
-        else if (jam === 0 && (acting === 'slump' || !played) && state.step.type !== 'over') tokens.act(seat, 'idle');
+        else if (jam === 0 && (acting === 'slump' || !played || arrived) && state.step.type !== 'over') tokens.act(seat, 'idle');
       });
     }
     if (!played) {
       this.#coins.visible = this.#stamp.parent!.visible = this.#card.visible = this.#confetti.visible = false;
-      if (!arrived) this.#bubbles.clear(); // what somebody has just said still counts
+      this.#bubbles.clear();
       if (cast.dice) this.#rest(cast.dice);
     }
     for (const die of this.#dice) die.visible = cast.dice !== null;
@@ -284,7 +286,7 @@ export class MatchView {
     if (night !== this.#night || !played) world.setLanterns(night ? 1 : 0);
     this.#night = night;
     if (!state) this.#stage.showTable(0.8);
-    if (played) this.corrections += wrong;
+    if (played && !arrived) this.corrections += wrong;
     this.#stage.touch();
   }
 
