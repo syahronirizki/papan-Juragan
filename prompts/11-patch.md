@@ -31,7 +31,7 @@ No criterion of `spec/acceptance.md` may get worse. No new packages without aski
 | 1.0.11 | The game loads on a poor line: nothing is asked for only once, and a first visit downloads about 3 MB instead of 5 | live since 2027-01-01 |
 | 1.0.12 | Giving up without leaving: a button "Menyerah", and the room stays open for the results and a rematch | live since 2027-01-01 |
 | 1.0.13 | Every press counts, also in an auction where somebody else was quicker, and the results stay until one has read them | live since 2027-01-01 |
-| 1.0.14 | Eight new characters, a note where one lands, building in every city of one's own after a lap in Normal, and messages in one's own words | approved on 2027-01-01, being built |
+| 1.0.14 | Eight new characters, a note where one lands, building in every city of one's own after a lap in Normal, and messages in one's own words | built on 2027-01-01, not released yet |
 
 ### 1.0.1
 
@@ -523,6 +523,8 @@ Roni asked for all four on 2027-01-01, after his match with 1.0.13.
 The PRD changes in sections 3, 4, 5.5 and 7; Roni approved that with the plan. The server changes, so it is released first, and then the page. Whoever still has the old page open has to load it again to play with a new character.
 
 **Done when** each part has tests that fail today, the usual checks pass, the cheating client gets nowhere with messages and with building, and Roni has seen pictures of all eight characters.
+
+Built on 2027-01-01. With the real code four players end up with a bankruptcy in 72% of the matches of Normal. The numbers, the proof and what came out differently are under "Patch 1.0.14" in `docs/STATUS.md`.
 
 ## Later, or not at all
 
