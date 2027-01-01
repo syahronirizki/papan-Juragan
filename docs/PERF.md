@@ -52,6 +52,14 @@ As much as Klasik can have on its board of 40 tiles, since patch 1.0.10: all 28 
 | Sedang | 59 | 73,145 | 11.2 MB |
 | Rendah | 34 | 49,420 | 7.2 MB |
 
+As much as Normal can have since patch 1.0.14, when a Landmark may stand on every city: all land owned, one building of every kind and a Mal on each other city, because a Mal has more triangles than a Landmark. The limits are the same. Measured on 2027-01-01 by the same file, "the most that can stand on the board in Normal fits the budget of level …":
+
+| Level | Draw calls | Triangles | Texture memory |
+|---|---|---|---|
+| Tinggi | 74 | 118,235 | 23.2 MB |
+| Sedang | 60 | 118,221 | 11.2 MB |
+| Rendah | 34 | 68,966 | 7.2 MB |
+
 The total of the dice and its smoke, since patch 1.0.6, add at most ten draw calls for less than a second. In a match with them in sight it was 66 on a computer at Tinggi, 52 on a phone at Sedang and 26 on a phone lying down at Rendah.
 
 The Plaza may have 60 draw calls. The highest numbers in 24 views all around with four tokens and every shadow drawn, from `e2e/plaza.spec.ts`, "at most 60 draw calls with everybody there and everything in view": 60 draw calls and 46,037 triangles at Tinggi on 2026-12-24.

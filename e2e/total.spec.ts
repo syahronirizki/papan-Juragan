@@ -49,7 +49,7 @@ test('the total equals the dice in every roll of a match', async ({ page }) => {
     for (const { events, match } of batches) {
       say({ t: 'events', events, match, clock: null, now: 0 });
       while (shown.value!.revision !== match.revision) await new Promise((resolve) => setTimeout(resolve, 2));
-      found.push(painted.splice(0));
+      found.push(painted.splice(0).filter((text) => /^(\d+|Dobel!)$/.test(text))); // the signs above the tokens are painted as well
     }
     return found;
   }, batches);

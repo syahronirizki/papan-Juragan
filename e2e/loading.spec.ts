@@ -89,8 +89,7 @@ test('AC-2.7 only the characters in the room are downloaded, and one that is lat
   await show(page, snapshotOf(match, { seats: seats('kapibara', 'penyu') }));
   const figures = () =>
     page.evaluate(() => [0, 1].map((seat) => window.__juragan.table.world!.group.getObjectByName(`token-${seat}`)?.children[1]?.children.length ?? -1));
-  await expect.poll(figures).toContain(0);
-  expect(Math.max(...(await figures()))).toBeGreaterThan(0);
+  await expect.poll(async () => (await figures()).filter((parts) => parts === 0).length, 'one of them is a plain shape').toBe(1);
   // It is my turn, but I would rather see the whole board. A character that arrives does not take that away again.
   const mine = await still(page);
   await page.keyboard.press('m');

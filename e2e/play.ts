@@ -182,7 +182,7 @@ export async function board(page: Page) {
       const seat = /^token-(\d)$/.exec(object.name)?.[1];
       if (seat) tokens[Number(seat)] = object.visible ? [object.position.x, object.position.z] : null;
       const mesh = object as InstancedMesh;
-      if (!mesh.isInstancedMesh || !/^(flag|plate|warung|ruko|pasar|mal|rumah\d|hotel)$/.test(mesh.name)) return;
+      if (!mesh.isInstancedMesh || !/^(flag|plate|warung|ruko|pasar|mal|landmark|rumah\d|hotel)$/.test(mesh.name)) return;
       const tint = mesh.geometry.getAttribute('tint');
       copies[mesh.name] = Array.from({ length: mesh.visible ? mesh.count : 0 }, (_, i) => {
         const m = mesh.instanceMatrix.array.slice(i * 16, i * 16 + 16);
@@ -196,7 +196,7 @@ export async function board(page: Page) {
   const owners: (number | null)[] = seen.tiles.map(() => null);
   for (const { x, z, size, tint } of seen.copies.flag!) if (size > 0.99) owners[tileAt(x, z)!] = COLORS.findIndex((color) => near(color, tint));
   const levels: number[] = seen.tiles.map(() => 0);
-  for (const row of [['warung', 'ruko', 'pasar', 'mal'], ['rumah1', 'rumah2', 'rumah3', 'rumah4', 'hotel']])
+  for (const row of [['warung', 'ruko', 'pasar', 'mal', 'landmark'], ['rumah1', 'rumah2', 'rumah3', 'rumah4', 'hotel']])
     row.forEach((name, i) => {
       for (const { x, z, size } of seen.copies[name]!) if (size > 0.99) levels[tileAt(x, z)!] = i + 1;
     });

@@ -77,7 +77,7 @@ export class Bubbles {
     bubble.time = bubble.left = Math.max(SHOWN, 1.5 + parts.reduce((sum, [text]) => sum + text.length, 0) * 0.08);
   }
 
-  /** Says whether there is anything to see. */
+  /** Says whether a bubble is opening or closing. While it only stands there, the board may be drawn less often. */
   update(delta: number, places: (seat: number) => Vector3 | null): boolean {
     let busy = false;
     for (let i = 0; i < this.#bubbles.length; i++) {
@@ -86,7 +86,7 @@ export class Bubbles {
       bubble.left -= delta;
       bubble.place = bubble.left > 0 ? places(bubble.seat) : null;
       bubble.sprite.visible = bubble.place !== null;
-      if (bubble.place) busy = true;
+      if (bubble.place && (bubble.left < POP || bubble.left > bubble.time - POP)) busy = true;
     }
     return busy;
   }

@@ -167,13 +167,13 @@ for (const [language, words] of [
     await expect(list).toContainText(words.empty);
   });
 
-test('the list of what happened holds the last sixty events', async ({ page }) => {
+test('the list of what happened holds the last hundred events', async ({ page }) => {
   await enter(page, snapshotOf(THEIRS));
-  const events = Array.from({ length: 100 }, (_, i): GameEvent => ({ type: 'salaryPaid', seat: other, amount: i }));
+  const events = Array.from({ length: 140 }, (_, i): GameEvent => ({ type: 'salaryPaid', seat: other, amount: i }));
   await say(page, { t: 'events', events, match: { ...THEIRS, revision: THEIRS.revision + 1 }, clock: null, now: 0 });
   await page.keyboard.press('r');
   const lines = page.getByTestId('history').getByRole('listitem');
-  await expect(lines).toHaveCount(60);
-  await expect(lines.first()).toContainText('Rp99 jt');
+  await expect(lines).toHaveCount(100);
+  await expect(lines.first()).toContainText('Rp139 jt');
   await expect(lines.last()).toContainText('Rp40 jt');
 });
