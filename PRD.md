@@ -65,6 +65,8 @@ Numbers come from `spec/board.json`. Money is in juta rupiah, shown as `Rp60 jt`
 
 **Debt.** If you cannot pay, you have 60 seconds to sell buildings (50% of cost) or mortgage (50% of price; redeem at 55%). When the time runs out the server sells and mortgages for you, cheapest first. If that is still not enough you are bankrupt. Debt to a player: your cash and tiles go to them, buildings removed, mortgages kept. Debt to the bank: tiles become unowned and unmortgaged. Bankrupt players stay as spectators.
 
+**Giving up.** Since patch 1.0.12 a player can give up from the menu whenever the match waits for them, but not during an auction, an open offer or a pause. It is the same as going bankrupt: the land goes to the bank, which auctions it in Klasik, or to the player they owe at that moment. They stay in the room, can watch, see the results and play the rematch. Whoever gives up later gets the better place. With two players the match ends at once. Bots never give up, and nobody does because their time ran out. Leaving is something else: then a bot goes on in their place, and they cannot come back.
+
 **End.** Last solvent player wins, or the highest net worth when the round cap is reached. Net worth is cash, plus tile price (half if mortgaged), plus building cost. Ties go to the player with more cash, then to the later seat.
 
 **Klasik.** The fourth mode, since patch 1.0.6, with the classic rules, and since 1.0.10 with all 125 of the list that was asked for. `docs/CLASSIC.md` names the test for each. Everything not named here is as above.
@@ -209,7 +211,7 @@ Use exact versions. In the build test, three + postprocessing + preact came to 2
 
 ### 5.4 Engine
 
-`reduce(state, action, rolls) -> { state, events }`. Pure and JSON-serialisable. Random values are passed in, never generated inside. `legalActions(state, seat)` drives the HUD, the validation and the bots, so all three agree. Events are small facts in order, such as `diceRolled`, `tokenMoved`, `rentPaid`, `built`; the client turns them into animation.
+`reduce(state, action, rolls) -> { state, events }`. Pure and JSON-serialisable. Random values are passed in, never generated inside. `legalActions(state, seat)` drives the HUD, the validation and the bots, so all three agree. Giving up is the one move that is not in the list, so that no bot and no clock can pick it; `mayGiveUp(state, seat)` answers for it. Events are small facts in order, such as `diceRolled`, `tokenMoved`, `rentPaid`, `built`; the client turns them into animation.
 
 **State shape:** match (mode, round, cap, phase, turn seat, pot, revision), players (cash, position, jam, passes, flight, status), tiles (owner, level, mortgaged), pending decision (auction, trade, debt) and deck order. Deck order is secret: strip it from everything sent to clients.
 

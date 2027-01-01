@@ -182,6 +182,8 @@ Two rules are not covered by the descriptions that could be read, and were decid
 | 100 | Whoever is out does nothing more | yes | `engine/classic`, "to the bank: everything is auctioned at once, one after the other, without mortgages"; `server/match`, "a bankrupt player stays and watches" |
 | 101 | And gets no turn | yes | `engine/turn`, "passes the turn on, clears the turn counters and skips bankrupt players" |
 
+The list does not say whether a player may give up. Since patch 1.0.12 they can, in all four modes, and it counts as going bankrupt at that moment: to the player they owe, or else to the bank, which then auctions the land as under 098. `engine/giveup` has the tests, among them "in Klasik the bank auctions it all, one tile after the other, among those who are left".
+
 ## 12. The end
 
 | No. | Criterion | Holds | Proof |

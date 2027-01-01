@@ -29,7 +29,7 @@ No criterion of `spec/acceptance.md` may get worse. No new packages without aski
 | 1.0.9 | The full classic rules in Klasik: houses and hotels that can run out, auctions after a bankruptcy, no limit of rounds, dice for who starts, a list of payments, and reasons when something is not possible | live since 2026-12-31 |
 | 1.0.10 | The classic board with 40 tiles for Klasik, with two utilities and the choice at the income tax | live since 2026-12-31 |
 | 1.0.11 | The game loads on a poor line: nothing is asked for only once, and a first visit downloads about 3 MB instead of 5 | live since 2027-01-01 |
-| 1.0.12 | Giving up without leaving: a button "Menyerah", and the room stays open for the results and a rematch | approved on 2027-01-01, being built |
+| 1.0.12 | Giving up without leaving: a button "Menyerah", and the room stays open for the results and a rematch | built on 2027-01-01, not released |
 
 ### 1.0.1
 
@@ -473,6 +473,8 @@ The PRD gets a paragraph "Giving up" in section 3, and `docs/CLASSIC.md` a note,
 
 Looked at and left out: loading the decoration later. It would save about 130 of the 1,550 kB before the board is there.
 
+Built on 2027-01-01. What came out differently is in `docs/STATUS.md`, "Patch 1.0.12".
+
 ## Later, or not at all
 
 | Item | Why it waits |
@@ -485,5 +487,6 @@ Looked at and left out: loading the decoration later. It would save about 130 of
 | The phone buzzes when it is your turn | Looked at on 2026-12-25: works in Chrome on Android, not in Safari on the iPhone. Worth doing once somebody with an Android phone can say how it feels |
 | Tiles are small under a finger | With the whole board in view on a phone, half of the tiles are 26 pixels or smaller, the narrowest 16. Two fingers bring them closer, and the page of a player has them as large rows since 1.0.3. Since 1.0.5 arrows on the deed lead to the next one |
 | The phone gets warm | Since 1.0.5 the board is drawn 30 times a second while nothing moves. How much battery a match takes is still not known: note the charge of a phone before and after one |
-| Giving up in a match | Looked at on 2026-12-31 with 9,000 matches of bots. Whoever leaves is replaced by a bot, so the others have to play on against it. In Klasik somebody owns three times as much as all others together 4 to 5 minutes before the end, in one of ten matches more than 11 minutes, and nobody ever lost from there. With four players the first one out waits more than 13 minutes for the results in half of the matches. A button "Menyerah" would end a match of two at once. A good candidate for 1.0.12 |
+| A press right after closing the menu gets lost | Found on 2027-01-01 while testing 1.0.12, and older than that. Only alone against bots, where the open menu stops the match: whoever closes the menu before the server has confirmed the pause, and then presses a button, is refused without a word, because the match still stands for a moment. Shown with an answer that takes 400 ms; on a good line nobody is that quick. Pressing again works. "Menyerah" itself waits for the pause and is not affected. A small candidate for 1.0.13 |
+| The first one out waits long for the results | With four players more than 13 minutes in half of the matches, measured with bots on 2026-12-31 and the same after giving up. They can close the page and come back later to the same seat |
 | "Buat ruangan" is slow at times | Not seen again since the fix. Look again if it returns |

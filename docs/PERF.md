@@ -192,6 +192,15 @@ And on 2026-12-31 for patch 1.0.11, on this computer and before the release, bec
 | Ten matches of Cepat in one tab: memory after the 2nd and the 10th | 10.93 MB | 11.43 MB, 4.6% more | under 10% |
 | The same: geometries, textures, shader programs | 40, 27, 32 | 40, 27, 32 | no more |
 
+And on 2027-01-01 for patch 1.0.12, again with Klasik, 2 whole matches and part of a third, while the tests in Edge ran beside it for the first minutes: `docs/perf/soak-1.0.12.json` and `docs/perf/matches-1.0.12.json`.
+
+| | Start | End | Limit |
+|---|---|---|---|
+| 30 minutes of Klasik, four players at normal speed: memory of the page | 10.95 MB | 11.59 MB, 5.8% more | under 10% |
+| The same: geometries, textures, shader programs | at most 49, 27, 32 in the first ten minutes | 49, 27, 32 | no more |
+| Ten matches of Cepat in one tab: memory after the 2nd and the 10th | 10.99 MB | 11.41 MB, 3.8% more | under 10% |
+| The same: geometries, textures, shader programs | 40, 27, 32 | 40, 27, 32 | no more |
+
 Ten matches in turns, Klasik and another mode, so that the board changes every time, are in `e2e/klasik.spec.ts`: 9.48 MB after the fourth match and 9.78 MB after the tenth, 3.2% more, with 39 geometries, 25 textures and 20 shader programs both times.
 
 ## Changes for speed

@@ -104,8 +104,9 @@ npx wrangler pages deployment list --project-name papan-juragan
    npx wrangler rollback VERSION_ID -c apps/server/wrangler.jsonc
    ```
 
-Seven limits:
+Eight limits:
 
+- A server from before patch 1.0.12 does not know the button "Menyerah". Whoever presses it then is told that their page is out of date. The last version before it is `0c690141-9af8-4341-8a74-0fe7cd303633`.
 - A match of Klasik that began with patch 1.0.10 cannot be played on after going back, because an older version does not know its board of 40 tiles. If only the page goes back, Klasik cannot be played at all: the server keeps making matches that the older page refuses. So for Klasik both have to go back, and then new matches have 36 tiles again. The three other modes go on either way. The last server version before it is `b8f983e0-f420-4b50-b17f-ad8931468b46`.
 - A match of Klasik that began with patch 1.0.9 cannot be played on after going back. The page of 1.0.8 cannot read a match without a last round, and asks to be loaded again. If only the server goes back, the match goes on, but hotels earn no rent. The three other modes go on; only the list of payments has a gap. The last version before it is `00e087f0-408d-4b55-8a64-bde01e0ccd6a`.
 - A server from before patch 1.0.8 does not know strong bots. Whoever presses "Tambah bot jago" then is told that their page is out of date, and a match with a strong bot in it stops working. The last version before it is `927bd998-bb43-4bad-8a12-9e99953dc8ac`.
