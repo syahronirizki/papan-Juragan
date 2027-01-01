@@ -260,6 +260,82 @@ it('a bankrupt player stays and watches', async () => {
   expect((await turn.next('error')).code).toMatch(/illegalMove|stale/);
 });
 
+describe('an auction, where several people press at the same time', () => {
+  const A = 1;
+  const B = 3;
+  /** Both may bid for one tile, and `sale` comes under the hammer after it. */
+  async function auction(...sale: number[]) {
+    const match = await startMatch();
+    const { room, turn, other } = match;
+    await edit(room, ({ match }) => void Object.assign(match!, { step: { type: 'buy', tile: A }, players: match!.players.map((player, seat) => (seat === turn.index ? { ...player, position: A } : player)), ...(sale.length > 0 && { sale }) }));
+    await turn.act({ type: 'decline' });
+    await other.until('the auction', () => other.view.match!.step.type === 'auction');
+    return { ...match, opened: turn.view.match!.revision };
+  }
+  const late = (player: Player, move: Parameters<Player['act']>[0], revision: number) => player.send({ t: 'action', id: `late-${Math.random()}`, revision, move });
+  const errors = ({ log }: Player) => log.flatMap((message) => (message.t === 'error' ? [message.code] : []));
+
+  it('counts a withdrawal although somebody else was quicker', async () => {
+    const { turn, other, opened } = await auction();
+    await turn.act({ type: 'bid', amount: 10 });
+    await turn.pace();
+    late(other, { type: 'pass' }, opened);
+    await other.until('the end of the auction', () => other.view.match!.tiles[A]!.owner === turn.index);
+    expect(errors(other)).toEqual([]);
+  });
+
+  it('counts a bid that is still high enough, and tells whoever is too low that somebody was first', async () => {
+    const { room, turn, other, opened } = await auction();
+    await turn.act({ type: 'bid', amount: 20 });
+    const before = (await read(room)).match;
+    const snapshot = other.next('snapshot');
+    late(other, { type: 'bid', amount: 20 }, opened);
+    expect((await snapshot).snapshot.match).toEqual(turn.view.match);
+    expect(errors(other)).toEqual(['stale']);
+    expect((await read(room)).match).toEqual(before);
+    late(other, { type: 'bid', amount: 50 }, opened);
+    await turn.until('the higher bid', () => turn.view.match!.revision > before!.revision);
+    expect(turn.view.match!.step).toMatchObject({ type: 'auction', bid: 50, bidder: other.index });
+    expect(errors(other)).toEqual(['stale']);
+  });
+
+  it('does not count in the next auction what was meant for the one before', async () => {
+    const { room, turn, other, opened } = await auction(B);
+    await turn.act({ type: 'pass' });
+    await other.act({ type: 'pass' });
+    await turn.until('the next auction', () => turn.view.match!.step.type === 'auction' && turn.view.match!.revision === opened + 2);
+    expect(turn.view.match!.step).toMatchObject({ type: 'auction', tile: B, bidder: null });
+    const before = (await read(room)).match;
+    for (const move of [{ type: 'pass' }, { type: 'bid', amount: 100 }] as const) {
+      const refused = turn.next('error');
+      late(turn, move, opened + 1);
+      expect((await refused).code).toBe('stale');
+    }
+    expect((await read(room)).match).toEqual(before);
+    // Nor anything from the future, or any other kind of move.
+    for (const [move, revision] of [[{ type: 'pass' }, opened + 3], [{ type: 'roll' }, opened + 1]] as const) {
+      const refused = turn.next('error');
+      late(turn, move, revision);
+      expect((await refused).code).toBe('stale');
+    }
+    expect((await read(room)).match).toEqual(before);
+  });
+});
+
+describe('another match', () => {
+  it('whoever asks for it is ready, also when two ask at the same moment', async () => {
+    const { room, ani, budi, turn } = await startMatch(1);
+    await edit(room, (state) => void (state.phase = 'results'));
+    expect(turn.view.phase).toBe('playing');
+    ani.send({ t: 'rematch' });
+    budi.send({ t: 'rematch' });
+    for (const player of [ani, budi]) await player.until('ready', () => player.view.phase === 'lobby' && player.view.seats.length === 3 && player.view.seats.every(({ ready }) => ready));
+    expect([...ani.log, ...budi.log].filter(({ t }) => t === 'error')).toEqual([]);
+    ani.send({ t: 'start' });
+    await budi.until('another match', () => budi.view.phase === 'playing');
+  });
+});
+
 describe('giving up', () => {
   /** A bot may be the first to roll. */
   const yourTurn = (room: Stub, { index }: Player) => edit(room, ({ match }) => void Object.assign(match!, { turn: index, step: { type: 'roll' } }));
@@ -483,7 +559,7 @@ it('AC-3.9 refuses every step that does not fit the phase', async () => {
   const roll = { t: 'action', id: 'r', revision: 0, move: { type: 'roll' } } as const;
   const lobbyOnly = [{ t: 'configure', mode: 'cepat' }, { t: 'addBot' }, { t: 'setReady', ready: true }, { t: 'start' }] as const;
 
-  await refused({ t: 'pause' }, { t: 'resume' }, { t: 'rematch' }, { t: 'finish' }, roll, { t: 'start' }); // Budi is not ready
+  await refused({ t: 'pause' }, { t: 'resume' }, { t: 'finish' }, roll, { t: 'start' }); // Budi is not ready
   budi.send({ t: 'setReady', ready: true });
   ani.send({ t: 'configure', mode: 'cepat' });
   await ani.until('ready', () => ani.view.mode === 'cepat' && ani.view.seats[1]!.ready);

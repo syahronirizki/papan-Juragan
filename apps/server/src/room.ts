@@ -51,6 +51,8 @@ export interface Room {
   pausesLeft: number;
   /** Only bots are left, and the host wants to see the results. */
   finishing: boolean;
+  /** The revision with which the last auction began. Missing in a room that was stored before 1.0.13 or has had none. */
+  auction?: number;
   /** When the only alarm of this object fires. */
   alarmAt: number | null;
 }
@@ -255,6 +257,7 @@ function act(w: Work, seat: number, move: Move): boolean {
   room.match = match;
   room.tally = count(room.tally, result.events, before);
   room.payments = record(room.payments, result.events, before);
+  if (result.events.some(({ type }) => type === 'auctionStarted')) room.auction = match.revision;
   w.changed = true;
 
   drop(room, 'bot');
@@ -353,6 +356,13 @@ export function updatePresence(w: Work, open: Set<string>): void {
 
 // ---------------------------------------------------------------- Messages
 
+/**
+ * In an auction several people press at the same time, so somebody else may have been quicker. What was meant for the
+ * auction that is running still counts, and the rules decide whether it is still possible.
+ */
+const isForThisAuction = ({ match, auction }: Room, revision: number, { type }: Move): boolean =>
+  match!.step.type === 'auction' && (type === 'bid' || type === 'pass') && auction !== undefined && auction <= revision && revision < match!.revision;
+
 export function handle(w: Work, seat: Seat, message: Exclude<ClientMessage, { t: 'plazaMove' }>): void {
   const { room } = w;
   const isHost = room.host === seat.id;
@@ -370,13 +380,15 @@ export function handle(w: Work, seat: Seat, message: Exclude<ClientMessage, { t:
       const { id, revision, move } = message;
       if (seat.lastAction === id) return; // sent again, already done
       if (room.phase !== 'playing') return refuse('notAllowed', id);
-      if (revision !== room.match!.revision) {
-        refuse('stale', id);
-        return tellSnapshot(w, seat.id);
+      const isLate = revision !== room.match!.revision;
+      const counts = !isLate || isForThisAuction(room, revision, move);
+      if (counts && act(w, room.match!.players.findIndex((player) => player.id === seat.id), move)) {
+        seat.lastAction = id;
+        return;
       }
-      if (!act(w, room.match!.players.findIndex((player) => player.id === seat.id), move)) return refuse('illegalMove', id);
-      seat.lastAction = id;
-      return;
+      if (!isLate) return refuse('illegalMove', id);
+      refuse('stale', id);
+      return tellSnapshot(w, seat.id);
     }
     case 'emote':
       return tell(w, null, () => ({ t: 'emote', seat: seat.id, emote: message.emote }));
@@ -422,6 +434,8 @@ export function handle(w: Work, seat: Seat, message: Exclude<ClientMessage, { t:
       if (room.phase !== 'paused' || !(isHost || isAlone(room))) return refuse();
       return resume(w);
     case 'rematch':
+      // Somebody else asked first. Whoever wants another match is ready for it.
+      if (inLobby) return changeLobby(true, () => (seat.ready = true));
       if (!go(w, 'lobby')) return refuse();
       room.match = null;
       room.payments = [];
