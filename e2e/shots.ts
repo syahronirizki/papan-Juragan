@@ -2,7 +2,7 @@
 import { legalActions, publicView, record as keep, routeOf, stepsTo, tileIndex, type GameEvent, type PublicState } from '@juragan/engine';
 import type { Snapshot } from '@juragan/protocol';
 import type { Page } from '@playwright/test';
-import { enter, ending, moment, own as put, record, say, SEATS, serve, show, snapshotOf, table } from './fake.ts';
+import { enter, ending, heard, moment, own as put, record, say, SEATS, serve, show, snapshotOf, table } from './fake.ts';
 
 const can = (state: PublicState, me: number, type: string) => legalActions(state, me).some((option) => option.type === type);
 const mine = (state: PublicState, me: number) => state.turn === me;
@@ -214,6 +214,21 @@ export const SHOTS: Record<string, Shot> = {
   // Nobody owns more tiles than whoever leads here.
   player: { snapshot: playing('last'), then: (page) => page.locator('.players li').filter({ has: page.locator('.leads') }).getByRole('button').click() },
   results: { snapshot: ending(3) },
+  /** All the others have read them already, and have the longest names there are. */
+  eager: {
+    snapshot: ending(3),
+    then: (page) => show(page, snapshotOf(null, { phase: 'lobby', seats: SEATS.map((seat, i) => ({ ...seat, name: ['Roni', 'Maharani Kusuma.', 'Bambang Wicaksan', 'Gunawan Widodo M'][i]!, bot: false, ready: i > 0 })) })),
+  },
+  /** Somebody else has bid first. */
+  outbid: {
+    snapshot: playing('auction'),
+    then: async (page) => {
+      await heard(page);
+      await page.locator('[data-move=bid]').click();
+      const [sent] = await heard(page);
+      if (sent?.t === 'action') await say(page, { t: 'error', code: 'stale', id: sent.id });
+    },
+  },
 };
 
 /** Goes there. `photo` waits until the camera stands still. */

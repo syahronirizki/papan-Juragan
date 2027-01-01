@@ -9,7 +9,7 @@ import { inMode, levelName, money, t, type TextKey } from './i18n';
 import { byTurn, payment, sentence } from './news';
 import { usePanel } from './panels';
 import { BackButton, BackToMatch, keyName, Main, myself, nameOf, Notice, Picture, readerOf, rentText, seatInfo, Sheet, taxNumbers, tileName } from './parts';
-import { act, alone, choosePiece, createRoom, enterPlaza, giveUp, joinRoom, leave, log, mySeat, nickname, payments, playing, practise, problem, purses, rejoin, room, roomCode, seatedIn, selected, send, shown, status, unanswered } from './room';
+import { act, again, alone, choosePiece, createRoom, eager, enterPlaza, giveUp, joinRoom, leave, log, mySeat, nickname, payments, playing, practise, problem, purses, rejoin, rematch, room, roomCode, seatedIn, selected, send, shown, status, unanswered } from './room';
 import { close, go, open } from './screen';
 import { ACTIONS, bind, change, DEFAULT_KEYS, settings, type Action, type Settings } from './settings';
 import { hear } from './speaker';
@@ -285,12 +285,13 @@ export function Results({ state }: { state: PublicState }) {
         </section>
       )}
       <div class="foot">
+        <p role="status">{eager.value.length > 0 && t('eager', { names: eager.value.join(', ') })}</p>
         <Notice />
         <div class="buttons">
           <button type="button" class="second" data-key="leave" onClick={leave}>
             {t('leave')}
           </button>
-          <Main onPress={() => send({ t: 'rematch' })}>{t('rematch')}</Main>
+          <Main busy={again.value} onPress={rematch}>{t('rematch')}</Main>
         </div>
       </div>
     </Plate>
@@ -477,10 +478,9 @@ export function PauseSheet() {
   }
   const may = isIn && !shared && mayGiveUp(state, me);
   if (asked === 'giveUp' && isIn) {
-    // Alone, the menu stops the match, and closing it lets it go on. Before the server has said that it stands still, the move would come too early.
-    const busy = playing.value || unanswered.value !== null || (alone.value && phase !== 'paused');
+    const busy = playing.value || unanswered.value !== null;
     const surrender = () => {
-      close();
+      close(); // alone, this also lets the match go on
       act({ type: 'giveUp' });
     };
     return (

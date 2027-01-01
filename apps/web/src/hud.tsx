@@ -12,7 +12,7 @@ import { openingText, sentence } from './news';
 import { usePanel } from './panels';
 import { Amount, Band, Cash, Countdown, Key, Main, myself, nameOf, Notice, Picture, readerOf, rentText, seatInfo, Sign, stock, taxNumbers, tileName } from './parts';
 import { after, afterTrade, gains } from './preview';
-import { act, alone, lastCard, lastRoll, log, mySeat, playing, room, said, selected, send, shown, unanswered } from './room';
+import { act, alone, lastCard, lastRoll, log, mySeat, playing, room, running, said, selected, send, shown, unanswered } from './room';
 import { open } from './screen';
 import { showPlayer } from './screens';
 import { change, settings, type Action } from './settings';
@@ -458,7 +458,7 @@ function Opening({ state }: { state: PublicState }) {
 function Panel({ state, me }: { state: PublicState; me: Seat }) {
   const panel = usePanel<HTMLElement>();
   const { phase, host, seats } = room.value!;
-  const paused = phase === 'paused';
+  const paused = phase === 'paused' && !running.value;
   // Only what everyone can already see on the board may be answered.
   const busy = playing.value || unanswered.value !== null;
   const options = me >= 0 ? legalActions(state, me) : [];
@@ -487,8 +487,8 @@ function Panel({ state, me }: { state: PublicState; me: Seat }) {
       </div>
       {paused
         ? mayResume && <Main timed onPress={() => send({ t: 'resume' })}>{t('resume')}</Main>
-        : options.length > 0 && phase === 'playing' && <Controls state={state} me={me} options={options} busy={busy} />}
-      {onlyBots && phase === 'playing' && host === mySeat.value && (
+        : options.length > 0 && running.value && <Controls state={state} me={me} options={options} busy={busy} />}
+      {onlyBots && running.value && host === mySeat.value && (
         // Without a key: whoever presses the one for the next step just when they go bankrupt would miss the end.
         <Second busy={false} onPress={() => send({ t: 'finish' })}>
           {t('toResults')}
@@ -596,7 +596,7 @@ function Deed({ state, me, tile }: { state: PublicState; me: Seat; tile: number 
   /** How many transports or utilities the owner has, counted from 0. */
   const count = owner === null ? -1 : TILES.filter(({ type, index }) => type === info.type && state.tiles[index]?.owner === owner).length - 1;
   const kinds = me < 0 ? [] : legalActions(state, me).flatMap((option) => ('tile' in option && option.tile === tile ? [option.type] : []));
-  const busy = playing.value || unanswered.value !== null || room.value!.phase !== 'playing';
+  const busy = playing.value || unanswered.value !== null || !running.value;
   const why = owner === me && state.step.type !== 'over' ? obstacles(state, me, tile, kinds) : [];
   return (
     <section class="plate deed" ref={panel} aria-label={info.name} data-testid="deed" style={{ '--rim': tileColor(tile) }}>

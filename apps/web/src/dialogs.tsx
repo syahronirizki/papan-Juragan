@@ -9,7 +9,7 @@ import { closeDeed, costOf, doText, tradeResult } from './hud';
 import { levelName, money, t } from './i18n';
 import { Amount, BackButton, Main, nameOf, Picture, seatInfo, Sheet, stock, tileName } from './parts';
 import { after, botsWant, cannotPayFee, mayOffer } from './preview';
-import { act, playing, room, selected, unanswered } from './room';
+import { act, playing, room, running, selected, unanswered } from './room';
 import { close, open } from './screen';
 import { progress } from './standing';
 
@@ -41,7 +41,7 @@ function useMoment(state: PublicState, possible: boolean): void {
   useLayoutEffect(() => void (over && close()), [over]);
 }
 
-const isBusy = (): boolean => playing.value || unanswered.value !== null || room.value!.phase !== 'playing';
+const isBusy = (): boolean => playing.value || unanswered.value !== null || !running.value;
 
 /** How far a city is built, and what comes on top or goes away. */
 function Steps({ level, next, of }: { level: number; next: number; of: number }) {

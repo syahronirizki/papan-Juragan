@@ -83,6 +83,7 @@ const id = {
   createFailed: 'Ruangan belum bisa dibuat. Coba lagi sebentar.',
   outdated: 'Versi permainan ini sudah lama. Muat ulang halaman, lalu masuk lagi.',
   refused: 'Langkah itu tidak bisa sekarang.',
+  outbid: 'Ada yang menawar lebih dulu.',
   pieceTaken: 'Bidak itu baru saja dipilih orang lain.',
 
   // ---- The board
@@ -365,6 +366,7 @@ const id = {
   bestEarner: 'Petak paling untung {tile}, total {cost}.',
   busiest: 'Petak paling ramai {tile}, disinggahi {n} kali.',
   rematch: 'Main lagi',
+  eager: 'Mau main lagi: {names}.',
 
   // ---- Settings
   settings: 'Pengaturan',
@@ -571,6 +573,7 @@ const en: Record<TextKey, string> = {
   createFailed: 'The room could not be created. Try again in a moment.',
   outdated: 'This version of the game is out of date. Reload the page, then join again.',
   refused: 'That move is not possible now.',
+  outbid: 'Somebody else bid first.',
   pieceTaken: 'Somebody else just chose that token.',
 
   loadingBoard: 'Setting out the board',
@@ -841,6 +844,7 @@ const en: Record<TextKey, string> = {
   bestEarner: 'Best earning tile {tile}, {cost} in total.',
   busiest: 'Busiest tile {tile}, {n} visits.',
   rematch: 'Play again',
+  eager: 'Wants to play again: {names}.',
 
   settings: 'Settings',
   language: 'Language',

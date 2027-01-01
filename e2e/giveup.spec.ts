@@ -48,10 +48,11 @@ for (const hands of ['mouse', 'keyboard', 'touch'] as Hands[]) {
 
     // The one who gave up is still in the room, and asks for another match.
     await use(loser, loser.getByRole('button', { name: 'Main lagi' }), hands);
-    for (const page of pages) await expect(page.getByTestId('lobby').getByRole('listitem')).toHaveCount(2);
-    const guest = pages[1];
-    const isReady = guest.getByRole('button', { name: 'Belum siap', exact: true });
-    if (!(await isReady.isVisible())) await use(guest, guest.getByRole('button', { name: 'Siap', exact: true }), hands);
+    await expect(loser.getByTestId('lobby').getByRole('listitem')).toHaveCount(2);
+    // The other one goes on reading the results, and is ready as soon as they are done.
+    await expect(winner.getByTestId('results')).toContainText(`Mau main lagi: ${names[0]}.`);
+    await use(winner, winner.getByRole('button', { name: 'Main lagi' }), hands);
+    await expect(winner.getByTestId('lobby').getByRole('listitem')).toHaveCount(2);
     await use(pages[0], pages[0].getByRole('button', { name: 'Mulai main' }), hands);
     for (const page of pages) {
       const { state } = await settled(page);
@@ -158,18 +159,17 @@ for (const [width, height] of [[360, 640], [640, 360]] as const)
     expect(reason!.height).toBeLessThan(45); // two lines at most
   });
 
-test('alone against bots it is sent only after the match goes on again', async ({ page }) => {
-  await enter(page, snapshotOf(MINE));
-  await heard(page);
-  await page.keyboard.press('Escape');
-  await giveUp(page).click();
-  // The server has not said yet that it has stopped. What is sent now would reach it in the pause.
-  await expect(yes(page)).toHaveAttribute('aria-disabled', 'true');
-  expect(await heard(page)).toEqual([{ t: 'pause' }]);
-  await show(page, snapshotOf(MINE, { phase: 'paused' }));
-  await yes(page).click();
-  expect(await heard(page)).toEqual([{ t: 'resume' }, expect.objectContaining({ t: 'action', move: { type: 'giveUp' } })]);
-});
+for (const confirmed of [true, false])
+  test(`alone against bots it is sent after the match goes on again, ${confirmed ? 'once the server has stopped it' : 'also before the server has said that it stands still'}`, async ({ page }) => {
+    await enter(page, snapshotOf(MINE));
+    await heard(page);
+    await page.keyboard.press('Escape');
+    await giveUp(page).click();
+    expect(await heard(page)).toEqual([{ t: 'pause' }]);
+    if (confirmed) await show(page, snapshotOf(MINE, { phase: 'paused' }));
+    await yes(page).click();
+    expect(await heard(page)).toEqual([{ t: 'resume' }, expect.objectContaining({ t: 'action', move: { type: 'giveUp' } })]);
+  });
 
 test('the question says where the land goes', async ({ page }) => {
   const classic = table((state, me) => own(state, me, 0, 'kupang'), 3);

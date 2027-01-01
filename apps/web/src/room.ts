@@ -22,8 +22,14 @@ type ActionMessage = Extract<ClientMessageInput, { t: 'action' }>;
 export const status = signal<'idle' | 'connecting' | 'open' | 'lost'>('idle');
 export const roomCode = signal(recall('room') ?? '');
 export const nickname = signal(recall('name') ?? '');
-/** The room as the server last described it. */
+/** The room as the server last described it. Whoever is still reading the results keeps the one with the results. */
 export const room = signal<Snapshot | null>(null);
+/** The lobby as the server last described it, while the results are still being read: somebody else is done with them. */
+const lobby = signal<Snapshot | null>(null);
+/** Wants another match, and the server has not answered yet. */
+export const again = signal(false);
+/** Who wants another match. */
+export const eager = computed(() => lobby.value?.seats.flatMap(({ name, bot, ready }) => (ready && !bot ? [name] : [])) ?? []);
 export const mySeat = signal('');
 export const problem = signal<TextKey | null>(null);
 /** When the open decision or the pause ends, on this computer's own clock. */
@@ -243,7 +249,8 @@ function fail(key: TextKey | null): void {
   batch(() => {
     status.value = 'idle';
     problem.value = key;
-    room.value = unanswered.value = deadline.value = null;
+    room.value = lobby.value = unanswered.value = deadline.value = null;
+    again.value = false;
     if (shown.value) queue.jump(null);
     if (place.value.screen !== 'join') go('menu');
   });
@@ -361,6 +368,8 @@ function receive(message: ServerMessage): void {
       status.value = 'open';
       remember('seated', String(Date.now()));
       showAddress(roomCode.value);
+      // Perhaps not heard either. Once is enough, and twice does no harm.
+      if (again.value && ['results', 'lobby'].includes(message.snapshot.phase)) send({ t: 'rematch' });
       take(message.snapshot);
       // The server has forgotten where we were on the Plaza.
       if (strolling.value) table?.plaza?.start(message.snapshot.seats);
@@ -376,7 +385,8 @@ function receive(message: ServerMessage): void {
     case 'snapshot':
       return take(message.snapshot);
     case 'presence':
-      if (known) room.value = { ...known, host: message.host, seats: message.seats };
+      if (lobby.value) lobby.value = { ...lobby.value, host: message.host, seats: message.seats };
+      else if (known) room.value = { ...known, host: message.host, seats: message.seats };
       // A purse lasts as long as the connection.
       purses.value = Object.fromEntries(Object.entries(purses.value).filter(([id]) => message.seats.some((seat) => seat.id === id && seat.connected)));
       return;
@@ -393,8 +403,10 @@ function receive(message: ServerMessage): void {
       const { events, match, clock, now } = message;
       room.value = { ...known, match, clock, now };
       tick(message);
-      answered(match);
-      problem.value = null;
+      if (!goesOn(message)) {
+        answered(match);
+        problem.value = null;
+      }
       queue.push({ events, match });
       playing.value = !queue.idle;
       return hasten();
@@ -402,8 +414,10 @@ function receive(message: ServerMessage): void {
     case 'emote':
       return say(message.seat, message.emote);
     case 'error':
+      // After `stale` the newest state follows by itself. Only whoever wanted to bid has to hear why it did not count.
+      if (message.code !== 'stale') problem.value = message.code === 'pieceTaken' ? 'pieceTaken' : 'refused';
+      else if (unanswered.value?.move.type === 'bid') problem.value = 'outbid';
       if (message.id !== null && message.id === unanswered.value?.id) unanswered.value = null;
-      if (message.code !== 'stale') problem.value = message.code === 'pieceTaken' ? 'pieceTaken' : 'refused'; // after `stale` the newest state follows by itself
   }
 }
 
@@ -417,6 +431,10 @@ function say(id: string, emote: Emote): void {
 
 /** A complete description. It only moves the board when it is about another moment than the last message. */
 function take(snapshot: Snapshot): void {
+  const isLobby = snapshot.phase === 'lobby';
+  lobby.value = isLobby && room.value?.phase === 'results' && !again.value ? snapshot : null;
+  if (lobby.value) return;
+  if (snapshot.phase !== 'results') again.value = false;
   const isNews = snapshot.match?.revision !== room.value?.match?.revision || (snapshot.match !== null && !shown.value);
   if (isNews) queue.skip(); // while the seats of the old match are still there: whoever left is not in the new room
   room.value = snapshot;
@@ -434,6 +452,10 @@ function tick({ clock, now }: Pick<Snapshot, 'clock' | 'now'>): void {
   if (clock) allowed.value = CLOCK[clock.kind];
 }
 
+/** In an auction others bid while our own press is still on its way. It counts all the same, so its answer is still to come. */
+const goesOn = ({ match, events }: Extract<ServerMessage, { t: 'events' }>): boolean =>
+  match.step.type === 'auction' && isMine(match) && events.every(({ type }) => type !== 'auctionStarted');
+
 /** Any newer state answers it: either it was done, or something else came first. */
 function answered(match: PublicState | null): void {
   if (match?.revision !== unanswered.value?.revision) unanswered.value = null;
@@ -441,6 +463,14 @@ function answered(match: PublicState | null): void {
 
 export function send(message: ClientMessageInput): void {
   connection?.send(JSON.stringify(message));
+}
+
+/** Done with the results, and ready for another match. */
+export function rematch(): void {
+  const next = lobby.value;
+  again.value = true;
+  send({ t: 'rematch' });
+  if (next) batch(() => take(next));
 }
 
 export function act(move: Move): void {
@@ -476,13 +506,31 @@ effect(() => {
 /** One person among bots: nobody else waits when they stop. */
 export const alone = computed(() => room.value?.seats.filter(({ bot, standIn }) => !bot && !standIn).length === 1);
 
+/**
+ * What is on its way to the server: a pause, its end, or both, because the menu was closed again before the answer.
+ * They arrive in this order, and so does whatever is pressed after them.
+ */
+const asked = signal<'pause' | 'resume' | 'both' | null>(null);
+
 // Alone, the match stands still while the menu is open.
-const wish = computed(() => {
-  if (status.value !== 'open' || !alone.value) return null;
-  const open = place.value.sheets[0] === 'pause';
-  const phase = room.value?.phase;
-  return open && phase === 'playing' ? 'pause' : !open && phase === 'paused' ? 'resume' : null;
-});
 effect(() => {
-  if (wish.value) send({ t: wish.value });
+  const phase = room.value?.phase;
+  const open = place.value.sheets[0] === 'pause';
+  const ask = (t: 'pause' | 'resume') => send({ t });
+  let way = asked.peek();
+  if (status.value !== 'open' || !alone.value) way = null;
+  else if (phase === 'paused') {
+    way = way === 'both' || way === 'resume' ? 'resume' : null;
+    if (!way && !open) ask((way = 'resume'));
+  } else if (phase === 'playing') {
+    if (way === 'resume') way = null;
+    if (!way && open) ask((way = 'pause'));
+    else if (way === 'pause' && !open) {
+      ask('resume');
+      way = 'both';
+    }
+  } else way = null;
+  asked.value = way;
 });
+/** The match goes on, or will have gone on by the time the next press reaches the server. */
+export const running = computed(() => room.value?.phase === 'playing' || (room.value?.phase === 'paused' && asked.value === 'resume'));
