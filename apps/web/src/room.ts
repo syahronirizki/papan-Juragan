@@ -1,12 +1,12 @@
 // The room as this player knows it: the connection, what the server said, and how far the board is in showing it.
 import { record, waitingFor } from '@juragan/engine';
-import type { GameEvent, Move, PublicState } from '@juragan/engine';
+import type { GameEvent, Move, PublicState, Seat } from '@juragan/engine';
 import { CLOCK, CLOSE, createdRoomSchema, MAX_SEATS, nicknameSchema, parseServerMessage, PIECES, roomCodeSchema } from '@juragan/protocol';
-import type { ClientMessageInput, Piece, ServerMessage, Snapshot } from '@juragan/protocol';
+import type { ClientMessageInput, Piece, SeatInfo, ServerMessage, Snapshot } from '@juragan/protocol';
 import { batch, computed, effect, signal } from '@preact/signals';
 import { Connection } from './connection';
 import { t, type TextKey } from './i18n';
-import type { Entry } from './news';
+import { landing, type Entry, type Reader } from './news';
 import { EventQueue } from './queue';
 import { go, view as place } from './screen';
 import type { MatchView } from './scene/match';
@@ -69,10 +69,13 @@ export const focused = computed(() => {
 
 let table: Table | null = null;
 let view: MatchView | null = null;
+/** What the dice have shown in this turn, all in all. */
+let thrown: number | undefined;
 
 const queue = new EventQueue({
   passed(event: GameEvent) {
-    if (event.type === 'diceRolled') lastRoll.value = event.dice;
+    if (event.type === 'diceRolled') thrown = (lastRoll.value = event.dice)[0] + event.dice[1];
+    if (event.type === 'turnStarted') thrown = undefined;
     if (event.type === 'cardDrawn') lastCard.value = event.card;
     if (event.type === 'turnStarted') lastCard.value = null;
     note(event);
@@ -92,6 +95,13 @@ const queue = new EventQueue({
       settle(played);
     }),
 });
+
+export const seatInfo = (state: PublicState, seat: Seat): SeatInfo => room.value!.seats.find(({ id }) => id === state.players[seat]!.id)!;
+export const nameOf = (state: PublicState, seat: Seat): string => seatInfo(state, seat).name;
+/** The player at this screen, or -1. */
+export const myself = (state: PublicState): Seat => state.players.findIndex(({ id }) => id === mySeat.value);
+/** For the sentences about what happens. */
+export const readerOf = (state: PublicState): Reader => ({ me: myself(state), mode: state.mode, name: (seat) => nameOf(state, seat) });
 
 /** Whether the match waits for the player at this screen. */
 const isMine = (match: PublicState | null): boolean => match !== null && waitingFor(match).some((seat) => match.players[seat]!.id === mySeat.value);
@@ -129,9 +139,11 @@ export function attach(to: Table | null): void {
   const next = (view = to?.match ?? null);
   queue.play =
     next &&
-    ((event, signal) => {
+    (async (event, signal) => {
       if (event.type === 'cardDrawn') lastCard.value = event.card; // to read while the card is in the air
-      return next.play(event, signal);
+      const state = shown.value;
+      await next.play(event, signal);
+      if (event.type === 'tokenMoved' && state) next.sign(event.seat, event.to, landing(event, state, thrown, readerOf(state)));
     });
   queue.skip();
   if (!next) return;

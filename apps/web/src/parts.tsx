@@ -1,12 +1,11 @@
 // Pieces that several screens, panels and dialogs are made of.
-import { hotelsLeft, housesLeft, rentFor, RULES, TILES, type PublicState, type Seat, type TaxTile } from '@juragan/engine';
-import type { Piece, SeatInfo } from '@juragan/protocol';
+import { hotelsLeft, housesLeft, rentFor, RULES, TILES, type PublicState, type Seat } from '@juragan/engine';
+import type { Piece } from '@juragan/protocol';
 import type { ComponentChildren, TargetedPointerEvent } from 'preact';
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { PLAYER_COLORS } from './colors';
 import { money, t } from './i18n';
-import type { Reader } from './news';
-import { allowed, called, deadline, mySeat, problem, room, status } from './room';
+import { allowed, called, deadline, myself, nameOf, problem, readerOf, room, seatInfo, status } from './room';
 import { PATTERNS, REGIONS as REGION_IDS, type Region } from './scene/layout';
 import { close } from './screen';
 import { calm, settings, type Action } from './settings';
@@ -40,14 +39,8 @@ export const Sign = ({ seat }: { seat: Seat }) => (
   </svg>
 );
 
-export const seatInfo = (state: PublicState, seat: Seat): SeatInfo => room.value!.seats.find(({ id }) => id === state.players[seat]!.id)!;
-export const nameOf = (state: PublicState, seat: Seat): string => seatInfo(state, seat).name;
+export { myself, nameOf, readerOf, seatInfo };
 export const tileName = (tile: number): string => TILES[tile]!.name;
-/** The player at this screen, or -1. */
-export const myself = (state: PublicState): Seat => state.players.findIndex(({ id }) => id === mySeat.value);
-
-/** For the sentences about what happens. */
-export const readerOf = (state: PublicState): Reader => ({ me: myself(state), mode: state.mode, name: (seat) => nameOf(state, seat) });
 
 /** How many houses and hotels are left, where they can run out. A match from before 1.0.9 may have more than there are. */
 export const stock = (state: PublicState): string | null =>
@@ -61,9 +54,6 @@ export function rentText(state: PublicState, tile: number): string {
   if (owner !== null) return money(rentFor(state, tile));
   return money(info.type === 'city' ? info.rent[0]! : info.type === 'transport' ? RULES.transportRent[0]! : 0);
 }
-
-/** For the sentences about the choice at the income tax. */
-export const taxNumbers = ({ amount, share = 0 }: TaxTile) => ({ cost: money(amount), share: Math.round(share * 100) });
 
 // ---------------------------------------------------------------- The rim of a region
 

@@ -250,6 +250,20 @@ export const covered = (page: Page, seat: number): Promise<string[]> =>
     return found;
   }, seat);
 
+/** Where the bubbles are in the window, as far as they can be seen. */
+export const boxes = (page: Page) =>
+  page.evaluate(() => {
+    const found: { left: number; top: number; right: number; bottom: number }[] = [];
+    const { camera } = window.__juragan.stage;
+    window.__juragan.table.world!.group.traverseVisible((object) => {
+      if (!('isSprite' in object)) return;
+      const spot = object.position.clone().project(camera);
+      const [lens, { x, y }] = [camera.projectionMatrix.elements, object.scale];
+      const [left, bottom] = [((spot.x - (x * lens[0]!) / 2 + 1) / 2) * innerWidth, ((1 - spot.y) / 2) * innerHeight];
+      found.push({ left, bottom, right: left + ((x * lens[0]!) / 2) * innerWidth, top: bottom - ((y * lens[5]!) / 2) * innerHeight });
+    });
+    return found;
+  });
 /** Where the camera is, rounded so that it can be compared. */
 export const camera = (page: Page): Promise<number[]> => page.evaluate(() => window.__juragan.stage.camera.position.toArray().map((n) => Math.round(n * 100) / 100));
 /** Until the camera stands still: it is not on its way, does not make room for a panel, and stays where it is for a few frames. */

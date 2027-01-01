@@ -1,7 +1,7 @@
-import { createMatch, earned, isPayment, playOut, type GameEvent, type ModeId } from '@juragan/engine';
+import { createMatch, earned, isPayment, playOut, publicView, type GameEvent, type ModeId } from '@juragan/engine';
 import { afterEach, describe, expect, it } from 'vitest';
 import { seeded } from '../../../packages/engine/test/helpers';
-import { byTurn, payment, sentence } from '../src/news';
+import { byTurn, landing, payment, sentence } from '../src/news';
 import { change } from '../src/settings';
 
 const NAMES = ['Ani', 'Budi', 'Citra', 'Dewi'];
@@ -10,6 +10,59 @@ const tell = (event: GameEvent, me = 0, mode?: ModeId) => sentence(event, reader
 
 /** These say nothing by themselves, because the event right before or after them does. */
 const SILENT = ['flightBooked'];
+
+describe('the sign above a token that has stopped', () => {
+  it.each(['cepat', 'normal', 'tuntas', 'klasik'] as const)('says what then happens, in every match (%s)', (mode) => {
+    const seen = new Set<string>();
+    for (let seed = 1; seed < 40; seed++) {
+      let before = publicView(createMatch({ mode, players: ['a', 'b', 'c'] }, seeded(seed)));
+      let dice: number | undefined;
+      playOut(createMatch({ mode, players: ['a', 'b', 'c'] }, seeded(seed)), ['bold', 'careful', 'bold'], seeded(seed + 1), (state, events) => {
+        events.forEach((event, i) => {
+          if (event.type === 'turnStarted') dice = undefined;
+          if (event.type === 'diceRolled') dice = event.dice[0] + event.dice[1];
+          if (event.type !== 'tokenMoved') return;
+          const [title, text, lap] = landing(event, before, dice, reader(0, mode));
+          expect(title).not.toBe('');
+          expect(text).not.toMatch(/undefined|null|NaN|\{|\}|^[a-z]/);
+          const next = events.slice(i + 1).findIndex(({ type }) => type === 'tokenMoved');
+          const rest = events.slice(i + 1, next < 0 ? undefined : i + 1 + next);
+          const paid = rest.find((one) => one.type === 'paid' && one.reason === 'rent' && one.seat === event.seat);
+          const owed = state.debts.find(({ seat, reason }) => seat === event.seat && reason === 'rent');
+          const rent = paid?.type === 'paid' ? paid.amount : next < 0 ? owed?.amount : undefined;
+          if (rent) {
+            seen.add('rent');
+            expect(text).toMatch(/^Milik(mu| \S+)\. Sewa Rp/);
+            expect(Number(text!.match(/Rp([\d.]+)/)![1]!.replace('.', ''))).toBe(rent);
+          } else if (next < 0 && state.step.type === 'buy') {
+            seen.add('free');
+            expect(text).toMatch(/^Belum ada pemilik\. Harga Rp/);
+          } else if (!rest.some(({ type }) => type === 'bankrupt')) expect(text).not.toMatch(/Sewa Rp|Belum ada pemilik/); // or there was nothing left to pay it with
+          if (text!.endsWith('Tanpa sewa.')) seen.add('none');
+          const first = !before.players[event.seat]!.lapped && state.players[event.seat]!.lapped === true && rest.some(({ type }) => type === 'salaryPaid');
+          expect(lap !== undefined).toBe(first);
+          if (first) seen.add('lap');
+        });
+        before = publicView(state);
+      });
+    }
+    expect([...seen].sort()).toEqual(mode === 'normal' ? ['free', 'lap', 'none', 'rent'] : ['free', 'none', 'rent']);
+  });
+
+  it('speaks to the player at the screen', () => {
+    const state = publicView(createMatch({ mode: 'normal', players: ['a', 'b'] }, seeded(1)));
+    const move = { type: 'tokenMoved', seat: 0, from: 30, to: 1, steps: 7, by: 'dice' } as const;
+    expect(landing(move, state, 7, reader(0))).toEqual(['Kupang', 'Belum ada pemilik. Harga Rp60\u00a0jt.', 'Kamu sudah satu putaran: sekarang boleh membangun di semua kotamu.']);
+    expect(landing(move, state, 7, reader(1)).at(-1)).toBe('Ani sudah satu putaran: sekarang boleh membangun di semua kotanya.');
+    state.tiles[1]!.owner = 1;
+    state.players[0]!.lapped = true;
+    expect(landing(move, state, 7, reader(1))).toEqual(['Kupang', expect.stringMatching(/^Milikmu\. Sewa Rp/)]);
+    state.tiles[1]!.mortgaged = true;
+    expect(landing(move, state, 7, reader(0))).toEqual(['Kupang', 'Milik Budi, digadaikan. Tanpa sewa.']);
+    state.tiles[1] = { ...state.tiles[1]!, owner: 0, mortgaged: false };
+    expect(landing(move, state, 7, reader(0))).toEqual(['Kupang', 'Milikmu. Tanpa sewa.']);
+  });
+});
 
 describe('what happened, in a sentence', () => {
   afterEach(() => change({ language: 'id' }));

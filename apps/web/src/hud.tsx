@@ -8,9 +8,9 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { PLAYER_COLORS, tileColor } from './colors';
 import { startProperty, type PropertyKind } from './dialogs';
 import { inMode, language, levelName, money, t, type TextKey } from './i18n';
-import { openingText, sentence } from './news';
+import { openingText, placeText, sentence, taxNumbers } from './news';
 import { usePanel } from './panels';
-import { Amount, Band, Cash, Countdown, Key, Main, myself, nameOf, Notice, Picture, readerOf, rentText, seatInfo, Sign, stock, taxNumbers, tileName } from './parts';
+import { Amount, Band, Cash, Countdown, Key, Main, myself, nameOf, Notice, Picture, readerOf, rentText, seatInfo, Sign, stock, tileName } from './parts';
 import { after, afterTrade, gains } from './preview';
 import { act, alone, lastCard, lastRoll, log, mySeat, playing, room, running, said, selected, send, shown, unanswered } from './room';
 import { open } from './screen';
@@ -516,8 +516,6 @@ function Panel({ state, me }: { state: PublicState; me: Seat }) {
 
 // ---------------------------------------------------------------- The deed of a tile
 
-const PLACES: Record<string, TextKey> = { payday: 'salaryTile', jam: 'jamTile', market: 'pot', airport: 'airportTile' };
-
 export function costOf(state: PublicState, kind: PropertyKind, tile: number): number {
   const info = TILES[tile]!;
   if (info.type === 'city' && kind === 'build') return info.build;
@@ -564,15 +562,6 @@ export function browse(by: number): void {
 export function closeDeed(): void {
   selected.value = null;
   lookBack();
-}
-
-/** What happens on a tile that nobody can own. */
-function placeText(state: PublicState, tile: number): string | null {
-  const info = TILES[tile]!;
-  if (info.type === 'tax') return t(info.share ? 'taxChoice' : 'tax', taxNumbers(info));
-  if (info.type === 'card') return t('cardTile');
-  if (info.type === 'corner') return t(inMode(state.mode, PLACES[info.kind]!), { cost: money(info.kind === 'market' ? state.pot : rulesOf(state.mode).salary) });
-  return null;
 }
 
 /** Beside the mouse: what it points at. The keyboard has the deeds, which say all of this. */

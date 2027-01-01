@@ -293,6 +293,11 @@ export class MatchView {
     if (this.#tokens?.list[seat]?.root.visible) this.#bubbles.say(seat, text, own);
   }
 
+  /** A sign above the token, which has just stopped there. */
+  sign(seat: number, tile: number, lines: readonly string[]): void {
+    this.#bubbles.sign(seat, tile, lines);
+  }
+
   /** The player asks to see whoever is playing. */
   lookAtTurn(): void {
     if (this.#active < 0) return;

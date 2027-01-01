@@ -4,27 +4,13 @@ import type { Page } from '@playwright/test';
 import { CHAT_LENGTH, EMOTES } from '@juragan/protocol';
 import { enter, heard, ME, meIn, moment, record, say, show, snapshotOf } from './fake';
 import { expect, test } from './fixtures';
-import { pair, settled, still } from './play';
+import { boxes, pair, settled, still } from './play';
 
 test.use({ viewport: { width: 1000, height: 560 } });
 
 const DAY = publicView(moment((state, me) => state.turn === me && state.step.type === 'end' && state.round === 3));
 const list = (page: Page) => page.locator('.emotes');
 const field = (page: Page) => page.getByRole('textbox', { name: 'Tulis pesan sendiri' });
-/** Where the bubbles are in the window, as far as they can be seen. */
-const boxes = (page: Page) =>
-  page.evaluate(() => {
-    const found: { left: number; top: number; right: number; bottom: number }[] = [];
-    const { camera } = window.__juragan.stage;
-    window.__juragan.table.world!.group.traverseVisible((object) => {
-      if (!('isSprite' in object)) return;
-      const spot = object.position.clone().project(camera);
-      const [lens, { x, y }] = [camera.projectionMatrix.elements, object.scale];
-      const [left, bottom] = [((spot.x - (x * lens[0]!) / 2 + 1) / 2) * innerWidth, ((1 - spot.y) / 2) * innerHeight];
-      found.push({ left, bottom, right: left + ((x * lens[0]!) / 2) * innerWidth, top: bottom - ((y * lens[5]!) / 2) * innerHeight });
-    });
-    return found;
-  });
 /** How many bubbles are drawn over the board. */
 const bubbles = (page: Page) =>
   page.evaluate(() => {

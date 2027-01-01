@@ -1,5 +1,5 @@
 // What happened, in words: one sentence for an event. Shown beside the board, and read aloud by a screen reader.
-import { CARDS, TILES, type GameEvent, type ModeId, type Opening, type Seat } from '@juragan/engine';
+import { CARDS, rentFor, routeOf, rulesOf, TILES, type GameEvent, type ModeId, type Opening, type PublicState, type Seat, type TaxTile } from '@juragan/engine';
 import { inMode, language, levelName, money, t, type TextKey } from './i18n';
 
 /** What a player said, among the events. */
@@ -78,6 +78,38 @@ export function payment(event: GameEvent | Said, reader: Reader): string | null 
   const { from, to, give, get } = event.trade;
   const [payer, payee] = give.cash > 0 ? [from, to] : [to, from];
   return t('paidTrade', { who: who(payer), whom: whom(payee), cost: money(give.cash + get.cash) });
+}
+
+/** For the sentences about the choice at the income tax. */
+export const taxNumbers = ({ amount, share = 0 }: TaxTile) => ({ cost: money(amount), share: Math.round(share * 100) });
+
+const PLACES: Record<string, TextKey> = { payday: 'salaryTile', jam: 'jamTile', market: 'pot', airport: 'airportTile' };
+
+/** What happens on a tile that nobody can own. */
+export function placeText(state: PublicState, tile: number): string | null {
+  const info = TILES[tile]!;
+  if (info.type === 'tax') return t(info.share ? 'taxChoice' : 'tax', taxNumbers(info));
+  if (info.type === 'card') return t('cardTile');
+  if (info.type === 'corner') return t(inMode(state.mode, PLACES[info.kind]!), { cost: money(info.kind === 'market' ? state.pot : rulesOf(state.mode).salary) });
+  return null;
+}
+
+/**
+ * For the sign above a token that has stopped: the tile, what that means, and whether its player may build everywhere
+ * from now on. `state` is from before the move, and `dice` what was thrown for it, if anything.
+ */
+export function landing({ seat, from, to, steps }: Extract<GameEvent, { type: 'tokenMoved' }>, state: PublicState, dice: number | undefined, { me, name }: Reader): string[] {
+  const info = TILES[to]!;
+  const { owner, mortgaged } = state.tiles[to]!;
+  const meaning = () => {
+    if (!('price' in info)) return placeText(state, to)!;
+    if (owner === null) return t('signFree', { cost: money(info.price) });
+    const whose = owner === me ? t('landMine') : t('landOf', { name: name(owner) });
+    return t(mortgaged ? 'signMortgaged' : owner === seat ? 'signOwn' : 'signRent', { whose: whose[0]!.toUpperCase() + whose.slice(1), cost: money(rentFor(state, to, dice)) });
+  };
+  const route = routeOf(state);
+  const lap = rulesOf(state.mode).buildAfterLap && !state.players[seat]!.lapped && route.indexOf(from) + steps >= route.length;
+  return [info.name, meaning(), ...(lap ? [seat === me ? t('signLapMine') : t('signLap', { name: name(seat) })] : [])];
 }
 
 /** Who threw what to begin, and who does. */
