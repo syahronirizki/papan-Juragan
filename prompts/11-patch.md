@@ -29,7 +29,7 @@ No criterion of `spec/acceptance.md` may get worse. No new packages without aski
 | 1.0.9 | The full classic rules in Klasik: houses and hotels that can run out, auctions after a bankruptcy, no limit of rounds, dice for who starts, a list of payments, and reasons when something is not possible | live since 2026-12-31 |
 | 1.0.10 | The classic board with 40 tiles for Klasik, with two utilities and the choice at the income tax | live since 2026-12-31 |
 | 1.0.11 | The game loads on a poor line: nothing is asked for only once, and a first visit downloads about 3 MB instead of 5 | live since 2027-01-01 |
-| 1.0.12 | Giving up without leaving: a button "Menyerah", and the room stays open for the results and a rematch | built on 2027-01-01, not released |
+| 1.0.12 | Giving up without leaving: a button "Menyerah", and the room stays open for the results and a rematch | live since 2027-01-01 |
 
 ### 1.0.1
 
