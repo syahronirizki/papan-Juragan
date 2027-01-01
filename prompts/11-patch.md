@@ -31,6 +31,7 @@ No criterion of `spec/acceptance.md` may get worse. No new packages without aski
 | 1.0.11 | The game loads on a poor line: nothing is asked for only once, and a first visit downloads about 3 MB instead of 5 | live since 2027-01-01 |
 | 1.0.12 | Giving up without leaving: a button "Menyerah", and the room stays open for the results and a rematch | live since 2027-01-01 |
 | 1.0.13 | Every press counts, also in an auction where somebody else was quicker, and the results stay until one has read them | live since 2027-01-01 |
+| 1.0.14 | Eight new characters, a note where one lands, building in every city of one's own after a lap in Normal, and messages in one's own words | approved on 2027-01-01, being built |
 
 ### 1.0.1
 
@@ -500,6 +501,28 @@ Looked at and left out: pressing "Tambah bot" twice adds two bots, and pressing 
 **Done when** tests that fail today show all three on a slowed line, and the measurement above, repeated, loses no "Mundur" while the auction is open.
 
 Built on 2027-01-01. Repeated with both servers side by side, no "Mundur" was lost with the new one in 229 presses, and 215 of 464 with the one of 1.0.12. The numbers, the proof and what came out differently are under "Patch 1.0.13" in `docs/STATUS.md`.
+
+### 1.0.14
+
+Roni asked for all four on 2027-01-01, after his match with 1.0.13.
+
+1. **Eight new characters, sixteen in all.** Kapibara, with a small orange on its head; Balok, a child made of wooden toy blocks in a batik shirt; Robot Kaleng, a robot made from a kerupuk tin; Kucing Oren, Orang Utan, Badak, Penyu and Pocong.
+   - Roni named two figures from other games as examples. Those belong to others and the site is public, so Balok and Robot Kaleng are our own, with their own names, shapes and colours.
+   - Each has the four movements of the others. A page loads only the characters that somebody in the room has chosen, so a first visit stays at about 3 MB.
+2. **A note where one lands.** After the token stops, a small card names the tile and says what it means: owner and rent, the price when nobody owns it, or what happens there. For everybody's roll, and never over the token.
+3. **Normal: building after one lap.** Whoever has passed or reached Gajian once may build on any city of their own, without a second one in the region and without keeping the levels even. Until then the rule of two cities stays. Above Mal there is a fifth level, Landmark, for the price of any other level and with a rent that `board.json` already has. Cepat, Tuntas and Klasik stay as they are. Tried with 1,000 matches of bots for each row:
+
+   | Players | Matches with a bankruptcy, before | With the new rule | Length |
+   |---|---|---|---|
+   | 2 | 21% | 26% | 18 and 17 minutes |
+   | 3 | 52% | 58% | 21 minutes, the same |
+   | 4 | 63% | 73% | 23 minutes, the same |
+
+4. **Messages in one's own words.** The six ready messages stay, and six more join them. Below them is a field for up to 60 characters. They appear in the bubble above the token, and in the list behind "Putaran …". The server checks length and characters, allows one message every two seconds and does not keep them. A setting hides what others type. There is no filter for bad words, because only people with the code can enter a room.
+
+The PRD changes in sections 3, 4, 5.5 and 7; Roni approved that with the plan. The server changes, so it is released first, and then the page. Whoever still has the old page open has to load it again to play with a new character.
+
+**Done when** each part has tests that fail today, the usual checks pass, the cheating client gets nowhere with messages and with building, and Roni has seen pictures of all eight characters.
 
 ## Later, or not at all
 

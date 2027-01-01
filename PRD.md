@@ -58,6 +58,7 @@ Numbers come from `spec/board.json`. Money is in juta rupiah, shown as `Rp60 jt`
 - You may build once you own **two cities in a region**, not the whole region. This keeps a 2-player game from stalling and removes the need to trade before anything happens.
 - Levels are Warung, Ruko, Pasar, Mal. Among the cities you own in a region, levels may differ by at most one.
 - Mortgaged cities earn no rent and cannot be built on.
+- **Normal, since patch 1.0.14:** whoever has passed or reached Gajian once may build on any city of their own, without a second one in the region, and the levels there may differ as they like. Until then the rule of two cities holds. Above Mal there is a fifth level, Landmark. It costs as much as any other level, and its rent is `hotel` in `board.json`. Cepat, Tuntas and Klasik have neither.
 
 **Auction.** All solvent players take part, including the one who declined. Starts at 10, minimum step 10. The clock is 15 seconds and resets to 8 after each bid. No bids: the tile stays unowned.
 
@@ -105,6 +106,10 @@ Numbers come from `spec/board.json`. Money is in juta rupiah, shown as `Rp60 jt`
 
 **Another match.** Since patch 1.0.13 everybody keeps the results until they press "Main lagi" or "Keluar" themselves, also when somebody else has already gone back to the lobby. They see who wants another match. Whoever presses "Main lagi" is ready for it, and the host starts once everybody is.
 
+**Messages.** During a match a player can send one of twelve ready messages or, since patch 1.0.14, up to 60 characters of their own. Both appear in a bubble above the token, and in the list of what happened for whoever missed it. One message every two seconds. The server checks the length and the characters, passes the message on and does not keep it. There is no filter for bad words, because only people with the code can enter a room. Each player can hide what the others type; the ready messages stay.
+
+**Where one lands.** Since patch 1.0.14 a small card names the tile when a token stops after a roll, and says what it means: who owns it and what the rent is, what it costs when nobody does, or what happens there.
+
 **Two kinds of bot.** Since patch 1.0.8 the host chooses for each bot whether it is an ordinary one or a strong one, "bot jago". The strong one sees no more than a player does and has the same dice and money. It plays better: it keeps back only what its next roll can cost, offers trades more often, and mortgages before it sells buildings. Against three ordinary bots it wins 52 to 73 of 100 matches, depending on the mode. Whoever loses the connection is always replaced by an ordinary one.
 
 ### Balance evidence
@@ -117,7 +122,7 @@ Numbers come from `spec/board.json`. Money is in juta rupiah, shown as `Rp60 jt`
 | Normal | 2 / 3 / 4 | 30 / 24 / 20 | 65 / 78 / 88 | 17 / 21 / 23 | 26 / 49 / 56% | 4p: 28, 26, 24, 23 |
 | Tuntas | 2 / 3 / 4 | 60 | 96 / 123 / 156 | 26 / 33 / 42 | 83 / 97 / 96% | 4p: 26, 26, 26, 22 |
 
-The simulated bots do not trade with each other, so real matches may swing more. Klasik is not in this table, because the script does not know its rules. It was measured with the bots of the game, see "Match statistics" in `docs/STATUS.md`.
+The simulated bots do not trade with each other, so real matches may swing more. The script does not know the rule for Normal from patch 1.0.14 either; with the bots of the game that rule changes the length by at most a minute, see "Patch 1.0.14" in `docs/STATUS.md`. Klasik is not in this table, because the script does not know its rules. It was measured with the bots of the game, see "Match statistics" in `docs/STATUS.md`.
 
 ## 4. Look and feel
 
@@ -138,7 +143,7 @@ Region colours are in `board.json`. Each region also gets its own rim pattern (d
 
 **Type.** Bagel Fat One for the logo, tile names and big numbers, because it resembles hand-painted stall signs. Plus Jakarta Sans for everything else. Both are self-hosted. Money must not shift width while it counts.
 
-**Tokens.** Becak, pinisi, angkot, gerobak bakso, ayam jago, kancil, and since patch 1.0.6 ondel-ondel and komodo. Each is one GLB with four clips: `idle`, `hop`, `cheer`, `slump`.
+**Tokens.** Becak, pinisi, angkot, gerobak bakso, ayam jago, kancil, since patch 1.0.6 ondel-ondel and komodo, and since patch 1.0.14 kapibara, balok (a child made of wooden toy blocks), robot kaleng (a robot made from a kerupuk tin), kucing oren, orang utan, badak, penyu and pocong. All are designs of our own; nobody else's figures are copied. Each is one GLB with four clips: `idle`, `hop`, `cheer`, `slump`. A page loads only those that somebody in the room has chosen.
 
 **Voice.** Short, plain, a little warm. Buttons say what happens: "Beli Rp140 jt", not "OK". Errors say what to do next.
 
@@ -231,7 +236,7 @@ Use exact versions. In the build test, three + postprocessing + preact came to 2
 
 JSON over WSS, validated with zod on both ends, 4 KB maximum per client message, 20 messages per second per socket (Plaza included).
 
-- **Client to server:** `hello`, `setProfile`, `setReady`, `configure`, `addBot`, `removeSeat`, `start`, `action`, `pause`, `resume`, `finish`, `emote`, `rematch`, `plazaMove`.
+- **Client to server:** `hello`, `setProfile`, `setReady`, `configure`, `addBot`, `removeSeat`, `start`, `action`, `pause`, `resume`, `finish`, `emote`, `chat`, `rematch`, `plazaMove`.
 - **Server to client:** `welcome` (seat, token, snapshot), `events` (revision, list), `snapshot`, `presence`, `clock` (deadline, server time), `error` (code, message ID), `plazaState`.
 
 `POST /api/rooms` creates a room. `GET /api/rooms/:code/ws` upgrades. Codes use 31 unambiguous characters, five long: 28.6 million combinations.
@@ -272,7 +277,7 @@ Session tokens are 128-bit random and stored hashed. Requests are checked for `O
 
 ## 7. Out of scope for v1
 
-Accounts, rankings, matchmaking with strangers, text or voice chat, payments, native apps, custom boards. Preset emotes are included.
+Accounts, rankings, matchmaking with strangers, voice chat, payments, native apps, custom boards. Preset emotes are included, and since patch 1.0.14 short messages of one's own to the others in the room: see "Messages" in section 3.
 
 ## 8. Risks
 
