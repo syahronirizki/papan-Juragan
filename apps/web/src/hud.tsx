@@ -150,9 +150,9 @@ function Players({ state, me }: { state: PublicState; me: Seat }) {
   const active = state.step.type === 'over' ? -1 : state.turn;
   return (
     <ul class="players" ref={panel} aria-label={t('seats')}>
-      {state.players.map(({ id, cash, out, jam }, seat) => {
+      {state.players.map(({ id, cash, out, gaveUp, jam }, seat) => {
         const { name, piece, bot, sharp, connected, standIn } = seatInfo(state, seat);
-        const note = out !== null ? t('bankrupt') : standIn ? t('standIn') : !bot && !connected ? t('away') : jam > 0 ? t('stuck') : bot ? t(sharp ? 'sharp' : 'bot') : null;
+        const note = out !== null ? t(gaveUp ? 'gaveUp' : 'bankrupt') : standIn ? t('standIn') : !bot && !connected ? t('away') : jam > 0 ? t('stuck') : bot ? t(sharp ? 'sharp' : 'bot') : null;
         return (
           <li key={id} class={`plate player ${seat === active ? 'turn' : ''} ${out === null ? '' : 'out'}`} style={{ '--rim': PLAYER_COLORS[seat] }} aria-current={seat === active ? 'true' : undefined}>
             <Picture piece={piece} />
@@ -289,7 +289,7 @@ function describe(state: PublicState, me: Seat): Now {
       return { title: t('debtTitle', { cost }), lines: [...(dice ? [t('rentDice', { times: amount / dice, dice })] : []), t('debtText', { short: money(amount - player!.cash) })] };
     }
     default: {
-      if (player && player.out !== null) return { title: t('turn', { name: name(state.turn) }), lines: [t('outOfGame'), ...latest(state).slice(-1), ...landText(state, me)] };
+      if (player && player.out !== null) return { title: t('turn', { name: name(state.turn) }), lines: [t(player.gaveUp ? 'outOfGameGaveUp' : 'outOfGame'), ...latest(state).slice(-1), ...landText(state, me)] };
       if (!mine) return { title: t('turn', { name: name(state.turn) }), lines: [...latest(state), ...landText(state, me)] };
       if (step.type === 'airport') return { title: tileName(player!.position), lines: [t('airportText'), t('cashLeft', { cost: money(player!.cash - RULES.flightCost) })] };
       if (step.type === 'tax') return { title: tileName(step.tile), tile: step.tile, lines: [t('taxText', taxNumbers(TILES[step.tile] as TaxTile)), t('taxTime', taxNumbers(TILES[step.tile] as TaxTile))] };
@@ -333,7 +333,7 @@ function Bid({ min, max, busy }: { min: number; max: number; busy: boolean }) {
   );
 }
 
-type Simple = Exclude<Move['type'], 'bid' | 'offerTrade' | PropertyKind>;
+type Simple = Exclude<Move['type'], 'bid' | 'offerTrade' | 'giveUp' | PropertyKind>;
 /** The first of these that is possible is the next step. */
 const STEPS: Simple[] = ['buy', 'bookFlight', 'taxFixed', 'acceptTrade', 'roll', 'endTurn'];
 /** The other answer. */

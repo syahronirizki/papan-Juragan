@@ -76,6 +76,17 @@ describe('a payment in a sentence', () => {
     expect(payment(out(0), reader(0))).toBe('Budi bangkrut. Sisa uang Rp35\u00a0jt untuk kamu.');
     expect(payment(out(null), reader(0))).toBe('Budi bangkrut. Sisa uang Rp35\u00a0jt untuk bank.');
   });
+  it('tells giving up from going bankrupt, in both languages', () => {
+    const event: GameEvent = { type: 'bankrupt', seat: 1, to: null, cash: 35, tiles: [], gaveUp: true };
+    expect(tell(event)).toBe('Budi menyerah.');
+    expect(tell(event, 1)).toBe('Kamu menyerah.');
+    expect(tell({ ...event, gaveUp: undefined } as GameEvent)).toBe('Budi bangkrut.');
+    expect(payment(event, reader(0))).toBe('Budi menyerah. Sisa uang Rp35\u00a0jt untuk bank.');
+    change({ language: 'en' });
+    expect(tell(event)).toBe('Budi gave up.');
+    expect(payment({ ...event, to: 0 }, reader(0))).toBe('Budi gave up. The last Rp35m went to you.');
+    change({ language: 'id' });
+  });
 });
 
 describe('the list of what happened', () => {

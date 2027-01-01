@@ -33,6 +33,12 @@ const trading: PublicState = {
 const own = end.tiles.map((_, tile) => legalActions(end, me).filter((option) => 'tile' in option && option.tile === tile).length);
 const steps = stepsTo(routeOf(end), end.players[me]!.position, own.indexOf(Math.max(...own)));
 
+/** Asks for something in the menu that cannot be taken back. */
+const ask = (what: RegExp) => async (page: Page) => {
+  await page.keyboard.press('Escape');
+  await page.getByTestId('pause').getByRole('button', { name: what }).click();
+};
+
 const clock = (kind: 'turn' | 'auction' = 'turn', left = 31_000) => ({ clock: { kind, at: left }, now: 0 });
 const people = SEATS.map((seat, i) => ({ ...seat, bot: i === 1 }));
 const playing = (name: string) => snapshotOf(MOMENTS[name]!, { ...clock(), seats: people });
@@ -168,6 +174,11 @@ export const SHOTS: Record<string, Shot> = {
     },
   },
   pause: { snapshot: playing('end'), then: key('Escape') },
+  /** The clock is on somebody else, so one cannot give up now. */
+  waiting: { snapshot: playing('others'), then: key('Escape') },
+  leaving: { snapshot: playing('end'), then: ask(/Keluar|Leave/) },
+  /** The longest of the questions: everything goes to somebody else. */
+  givingUp: { snapshot: playing('debt'), then: ask(/Menyerah|Give up/) },
   paused: { snapshot: snapshotOf(end, { phase: 'paused', seats: people, clock: { kind: 'pause', at: 170_000 } }) },
   history: {
     snapshot: playing('others'),

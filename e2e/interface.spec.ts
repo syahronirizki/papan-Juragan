@@ -290,7 +290,7 @@ for (const [name, snapshot] of ENDINGS)
     }
     const best = SEATS.find(({ id }) => id === match.players[order[0]!]!.id)!;
     await expect(results.getByRole('heading', { level: 1 })).toHaveText(best.id === 's0' ? 'Kamu juragannya!' : `Juragannya ${best.name}!`);
-    await expect(results).toContainText(name === 'the round cap' ? `Batas ${match.cap} putaran tercapai.` : 'Semua lawan bangkrut.');
+    await expect(results).toContainText(name === 'the round cap' ? `Batas ${match.cap} putaran tercapai.` : 'Tinggal satu pemain yang bertahan.');
     await expect(results.getByTestId('highlights').getByRole('listitem')).toHaveCount(3);
     await heard(page);
     await button(page, 'Main lagi').click();

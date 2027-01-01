@@ -422,6 +422,21 @@ dialog kbd {
   gap: 0.75rem;
 }
 
+/* Giving up and leaving, side by side; why the first one is not possible now goes below both. */
+.ways-out {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem 0.75rem;
+}
+
+.ways-out .second {
+  flex: 1;
+}
+
+.ways-out small {
+  flex: 0 0 100%;
+}
+
 .notice:empty {
   display: none;
 }

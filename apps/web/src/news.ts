@@ -49,7 +49,7 @@ export function sentence(event: GameEvent, { me, mode, name }: Reader): string |
     case 'tradeCancelled':
       return t(event.type, { who: who(event.trade.from), Whom: who(event.trade.to), whom: whom(event.trade.to), from: whom(event.trade.from) });
     case 'bankrupt':
-      return say('wentBankrupt');
+      return say(event.gaveUp ? 'surrendered' : 'wentBankrupt');
     case 'matchEnded':
       return t('ended', { who: who(event.ranking[0]!.seat) });
     case 'flightBooked':
@@ -63,7 +63,7 @@ export function sentence(event: GameEvent, { me, mode, name }: Reader): string |
 export function payment(event: GameEvent, reader: Reader): string | null {
   const who = (seat: Seat) => (seat === reader.me ? t('You') : reader.name(seat));
   const whom = (seat: Seat | null) => (seat === null ? t('bank') : seat === reader.me ? t('you') : reader.name(seat));
-  if (event.type === 'bankrupt') return t('paidLast', { who: who(event.seat), whom: whom(event.to), cost: money(event.cash) });
+  if (event.type === 'bankrupt') return t(event.gaveUp ? 'paidLastGaveUp' : 'paidLast', { who: who(event.seat), whom: whom(event.to), cost: money(event.cash) });
   if (event.type === 'built') return t('paidBuilding', { who: who(event.seat), tile: TILES[event.tile]!.name, cost: money(event.amount) });
   if (event.type !== 'tradeAccepted') return sentence(event, reader);
   const { from, to, give, get } = event.trade;

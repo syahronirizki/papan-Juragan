@@ -1,9 +1,9 @@
 // AC-11.2: every action a player can take and every kind of tile, through the page. The test is the server.
-import { CARDS, legalActions, publicView, reduce, TILES, UTILITIES, type ModeId, type Move, type PublicState } from '@juragan/engine';
+import { CARDS, legalActions, mayGiveUp, publicView, reduce, TILES, UTILITIES, type ModeId, type Move, type PublicState } from '@juragan/engine';
 import type { ServerMessage } from '@juragan/protocol';
 import type { Page } from '@playwright/test';
 import { seeded } from '../packages/engine/test/helpers';
-import { enter, heard, meIn, moment, record, say, snapshotOf } from './fake';
+import { enter, heard, meIn, moment, record, say, SEATS, snapshotOf } from './fake';
 import { expect, test } from './fixtures';
 import { board, expected, hurry, press, settled } from './play';
 
@@ -47,6 +47,8 @@ const MOVES: Record<Move['type'], (state: PublicState, me: number) => Move[]> = 
   cancelTrade: plain('cancelTrade'),
   settleDebt: plain('settleDebt'),
   endTurn: plain('endTurn'),
+  // With something to take away.
+  giveUp: (state, me) => (mayGiveUp(state, me) && state.tiles.some(({ owner, level }) => owner === me && level > 0) ? [{ type: 'giveUp' }] : []),
 };
 
 /** What the page asked the server for. */
@@ -58,7 +60,8 @@ for (const [type, possible] of Object.entries(MOVES))
     const state = moment((state, me) => possible(state, me).length > 0, mode);
     const me = meIn(state);
     const move = possible(state, me).at(-1)!; // not what is chosen already
-    await enter(page, snapshotOf(publicView(state), { mode }));
+    const seats = SEATS.map((seat, i) => ({ ...seat, bot: i > 1 })); // with another person, or the menu would stop the match
+    await enter(page, snapshotOf(publicView(state), { mode, seats }));
     await hurry(page, 10);
     await settled(page);
     await press(page, move);

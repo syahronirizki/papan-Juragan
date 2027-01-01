@@ -1,15 +1,15 @@
 // Everything before and after a match, and the pages that can be opened from anywhere.
-import { earned, netWorth, REGIONS, RULES, rulesOf, MODES, TILES, worthOf, type ModeId, type PublicState, type Seat, type TaxTile } from '@juragan/engine';
+import { earned, mayGiveUp, netWorth, REGIONS, RULES, rulesOf, MODES, solventSeats, TILES, worthOf, type ModeId, type PublicState, type Seat, type TaxTile } from '@juragan/engine';
 import { MAX_SEATS, PIECES } from '@juragan/protocol';
 import { signal } from '@preact/signals';
 import type { ComponentChildren } from 'preact';
-import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { PLAYER_COLORS, tileColor } from './colors';
 import { inMode, levelName, money, t, type TextKey } from './i18n';
 import { byTurn, payment, sentence } from './news';
 import { usePanel } from './panels';
 import { BackButton, BackToMatch, keyName, Main, myself, nameOf, Notice, Picture, readerOf, rentText, seatInfo, Sheet, taxNumbers, tileName } from './parts';
-import { alone, choosePiece, createRoom, enterPlaza, giveUp, joinRoom, leave, log, mySeat, nickname, payments, practise, problem, purses, rejoin, room, roomCode, seatedIn, selected, send, status } from './room';
+import { act, alone, choosePiece, createRoom, enterPlaza, giveUp, joinRoom, leave, log, mySeat, nickname, payments, playing, practise, problem, purses, rejoin, room, roomCode, seatedIn, selected, send, shown, status, unanswered } from './room';
 import { close, go, open } from './screen';
 import { ACTIONS, bind, change, DEFAULT_KEYS, settings, type Action, type Settings } from './settings';
 import { hear } from './speaker';
@@ -256,14 +256,14 @@ export function Results({ state }: { state: PublicState }) {
       <ol class="ranking">
         {ranking.map(({ seat, netWorth }, place) => {
           const { cash, land, buildings } = worthOf(state, seat);
-          const out = state.players[seat]!.out !== null;
+          const { out, gaveUp } = state.players[seat]!;
           return (
             <li key={seat} class={`plate ${place === 0 ? 'turn' : ''}`} style={{ '--rim': PLAYER_COLORS[seat] }}>
               <b class="place">{place + 1}</b>
               <Picture piece={seatInfo(state, seat).piece} />
               <div>
                 <p class="name">{name(seat)}</p>
-                <small>{out ? t('bankrupt') : [t('worthCash', { cost: money(cash) }), t('worthLand', { cost: money(land) }), t('worthBuildings', { cost: money(buildings) })].join(', ')}</small>
+                <small>{out !== null ? t(gaveUp ? 'gaveUp' : 'bankrupt') : [t('worthCash', { cost: money(cash) }), t('worthLand', { cost: money(land) }), t('worthBuildings', { cost: money(buildings) })].join(', ')}</small>
               </div>
               <b class="cash" data-testid="worth">
                 {money(netWorth)}
@@ -368,7 +368,7 @@ export function showPlayer(seat: Seat): void {
 /** What somebody is worth, and what they own. The results count in the same way. */
 export function PlayerSheet({ state }: { state: PublicState }) {
   const seat = looked.value;
-  const { out, passes } = state.players[seat]!;
+  const { out, gaveUp, passes } = state.players[seat]!;
   const { cash, land, buildings } = worthOf(state, seat);
   const title = t('worthOf', { name: nameOf(state, seat) });
   const owned = holdings(state, seat);
@@ -396,7 +396,7 @@ export function PlayerSheet({ state }: { state: PublicState }) {
         <div class="result standing">
           <p>
             <b data-testid="worth">{money(cash + land + buildings)}</b>
-            <span>{out === null ? t('place', { n: placeOf(state, seat), of: state.players.length }) : t('bankrupt')}</span>
+            <span>{out === null ? t('place', { n: placeOf(state, seat), of: state.players.length }) : t(gaveUp ? 'gaveUp' : 'bankrupt')}</span>
           </p>
           <p>{[t('worthCash', { cost: money(cash) }), t('worthLand', { cost: money(land) }), t('worthBuildings', { cost: money(buildings) })].join(', ')}</p>
           {passes.length > 0 && <p>{t('passCount', { n: passes.length })}</p>}
@@ -433,25 +433,60 @@ export function PlayerSheet({ state }: { state: PublicState }) {
 
 // ---------------------------------------------------------------- The menu during a match
 
+/** The question before something that nobody can take back. */
+function Sure({ title, name, yes, busy = false, onYes, onNo, children }: { title: string; name: string; yes: string; busy?: boolean; onYes: () => void; onNo: () => void; children: ComponentChildren }) {
+  return (
+    <Sheet title={title} name={name} timed>
+      {children}
+      <div class="buttons">
+        <button type="button" class="second" onClick={onNo}>
+          {t('stay')}
+        </button>
+        <button type="button" class="main danger" aria-disabled={busy || undefined} onClick={() => !busy && onYes()}>
+          {yes}
+        </button>
+      </div>
+    </Sheet>
+  );
+}
+
+/** What giving up now would mean. */
+function giveUpText(state: PublicState, me: Seat): string {
+  const [other, ...more] = solventSeats(state).filter((seat) => seat !== me);
+  if (other !== undefined && more.length === 0) return t('giveUpLast', { name: nameOf(state, other) });
+  const heir = state.step.type === 'debt' ? state.debts[0]!.to : null;
+  return `${heir === null ? t(inMode(state.mode, 'giveUpLand')) : t('giveUpDebt', { name: nameOf(state, heir) })} ${t('giveUpStay')}`;
+}
+
 export function PauseSheet() {
-  const [leaving, sure] = useState(false);
+  const [asked, ask] = useState<'leave' | 'giveUp' | null>(null);
+  const reason = useId();
   if (!room.value) return null;
   const { phase, host, pausesLeft } = room.value;
   const isHost = host === mySeat.value;
   const shared = phase === 'paused' && !alone.value;
-  if (leaving) {
+  const state = shown.value;
+  const me = state ? myself(state) : -1;
+  const isIn = state?.players[me]?.out === null;
+  if (asked === 'leave') {
     return (
-      <Sheet key="leaving" title={t('leave')} name="leaving" timed>
-        <p>{t('leaveSure')}</p>
-        <div class="buttons">
-          <button type="button" class="second" onClick={() => sure(false)}>
-            {t('stay')}
-          </button>
-          <button type="button" class="main danger" onClick={leave}>
-            {t('leaveYes')}
-          </button>
-        </div>
-      </Sheet>
+      <Sure title={t('leave')} name="leaving" yes={t('leaveYes')} onYes={leave} onNo={() => ask(null)}>
+        <p>{t(isIn ? 'leaveSure' : 'leaveSureOut')}</p>
+      </Sure>
+    );
+  }
+  const may = isIn && !shared && mayGiveUp(state, me);
+  if (asked === 'giveUp' && isIn) {
+    // Alone, the menu stops the match, and closing it lets it go on. Before the server has said that it stands still, the move would come too early.
+    const busy = playing.value || unanswered.value !== null || (alone.value && phase !== 'paused');
+    const surrender = () => {
+      close();
+      act({ type: 'giveUp' });
+    };
+    return (
+      <Sure title={t('giveUp')} name="givingUp" yes={t('giveUpYes')} busy={!may || busy} onYes={surrender} onNo={() => ask(null)}>
+        <p>{may ? giveUpText(state, me) : t('giveUpWait')}</p>
+      </Sure>
     );
   }
   return (
@@ -472,9 +507,17 @@ export function PauseSheet() {
         </button>
       )}
       <Pages />
-      <button type="button" class="second danger" onClick={() => sure(true)}>
-        {t('leave')}
-      </button>
+      <div class="ways-out">
+        {isIn && (
+          <button type="button" class="second danger" aria-disabled={!may || undefined} aria-describedby={may ? undefined : reason} onClick={() => may && ask('giveUp')}>
+            {t('giveUp')}
+          </button>
+        )}
+        <button type="button" class="second danger" onClick={() => ask('leave')}>
+          {t('leave')}
+        </button>
+        {isIn && !may && <small id={reason}>{t('giveUpWait')}</small>}
+      </div>
     </Sheet>
   );
 }

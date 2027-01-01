@@ -55,6 +55,11 @@ const ON_A_TILE = ['fly', 'freeBuild', 'build', 'sell', 'mortgage', 'redeem'];
 const KEYS: Partial<Record<Move['type'], string>> = { decline: 'l', pass: 'l', skipFlight: 'l', taxShare: 'l', rejectTrade: 'l', cancelTrade: 'l' };
 
 export async function press(page: Page, move: Move, hands: Hands = 'mouse'): Promise<void> {
+  if (move.type === 'giveUp') {
+    await use(page, page.getByRole('button', { name: /^Menu/ }), hands);
+    await use(page, page.getByTestId('pause').getByRole('button', { name: 'Menyerah' }), hands);
+    return use(page, page.getByTestId('givingUp').getByRole('button', { name: 'Ya, menyerah' }), hands);
+  }
   const dialog = page.locator('dialog');
   const onTile = 'tile' in move && ON_A_TILE.includes(move.type);
   const wanted = onTile ? 'property' : move.type === 'offerTrade' ? 'trade' : null;
