@@ -1,8 +1,7 @@
 // What makes a match feel alive besides sound: emotes, counting money, the camera and the confetti.
 import { publicView } from '@juragan/engine';
 import type { Page } from '@playwright/test';
-import type { Sprite } from 'three';
-import { EMOTES } from '@juragan/protocol';
+import { CHAT_LENGTH, EMOTES } from '@juragan/protocol';
 import { enter, heard, ME, meIn, moment, record, say, show, snapshotOf } from './fake';
 import { expect, test } from './fixtures';
 import { pair, settled, still } from './play';
@@ -11,6 +10,21 @@ test.use({ viewport: { width: 1000, height: 560 } });
 
 const DAY = publicView(moment((state, me) => state.turn === me && state.step.type === 'end' && state.round === 3));
 const list = (page: Page) => page.locator('.emotes');
+const field = (page: Page) => page.getByRole('textbox', { name: 'Tulis pesan sendiri' });
+/** Where the bubbles are in the window, as far as they can be seen. */
+const boxes = (page: Page) =>
+  page.evaluate(() => {
+    const found: { left: number; top: number; right: number; bottom: number }[] = [];
+    const { camera } = window.__juragan.stage;
+    window.__juragan.table.world!.group.traverseVisible((object) => {
+      if (!('isSprite' in object)) return;
+      const spot = object.position.clone().project(camera);
+      const [lens, { x, y }] = [camera.projectionMatrix.elements, object.scale];
+      const [left, bottom] = [((spot.x - (x * lens[0]!) / 2 + 1) / 2) * innerWidth, ((1 - spot.y) / 2) * innerHeight];
+      found.push({ left, bottom, right: left + ((x * lens[0]!) / 2) * innerWidth, top: bottom - ((y * lens[5]!) / 2) * innerHeight });
+    });
+    return found;
+  });
 /** How many bubbles are drawn over the board. */
 const bubbles = (page: Page) =>
   page.evaluate(() => {
@@ -24,7 +38,7 @@ test('emotes are chosen with the mouse or the keyboard, and appear above the tok
   await settled(page);
   await heard(page);
   await page.locator('[data-key=emote]').click();
-  await expect(list(page).getByRole('button')).toHaveText(['Halo!1', 'Mantap!2', 'Aduh!3', 'Ayo!4', 'Wkwk5', 'Makasih!6']);
+  await expect(list(page).getByRole('button')).toHaveText(['Halo!1', 'Mantap!2', 'Aduh!3', 'Ayo!4', 'Wkwk5', 'Makasih!6', 'Hoki!7', 'Tukar, yuk?8', 'Bayar sewa!9', 'Sebentar ya', 'Maaf ya', 'Selamat!', 'Kirim']);
   await list(page).getByRole('button', { name: 'Mantap!' }).click();
   await expect(list(page)).toBeHidden();
   expect(await heard(page)).toEqual([{ t: 'emote', emote: 'mantap' }]);
@@ -40,7 +54,7 @@ test('emotes are chosen with the mouse or the keyboard, and appear above the tok
     document.body.dispatchEvent(new KeyboardEvent('keydown', { key: '3', bubbles: true }));
     return list.querySelectorAll('[aria-disabled=true]').length;
   });
-  expect(waiting).toBe(EMOTES.length);
+  expect(waiting).toBe(EMOTES.length + 1); // and the button that sends own words
   expect(await heard(page)).toEqual([{ t: 'emote', emote: 'halo' }]);
   await expect(list(page).locator('[aria-disabled=true]')).toHaveCount(0);
   await page.keyboard.press('3');
@@ -91,23 +105,110 @@ test('players on the same tile do not cover what the other one says', async ({ p
   for (const seat of ['s0', 's1', 's2', 's3']) await say(page, { t: 'emote', seat, emote: 'makasih' });
   await expect.poll(() => bubbles(page)).toBe(4);
   // A bubble gets its place with the next picture, and a busy page may need a while for that.
-  const floors = () =>
-    page.evaluate(() => {
-      const found: number[] = [];
-      window.__juragan.table.world!.group.traverseVisible((object) => 'isSprite' in object && found.push(Math.abs((object as Sprite).center.y)));
-      return found.sort();
-    });
-  await expect.poll(floors).toEqual([0, 1, 2, 3]);
+  const gaps = async () => (await boxes(page)).sort((a, b) => a.top - b.top).map((box, i, all) => (all[i + 1] ? Math.round(all[i + 1]!.top - box.bottom) + 0 : 0)); // not minus zero
+  await expect.poll(gaps).toEqual([0, 0, 0, 0]);
 });
 
-test('an emote reaches the other players of a real room', async ({ newPlayer }) => {
+test('own words are written below the ready ones, and no digit in them chooses anything', async ({ page }) => {
+  await enter(page, snapshotOf(DAY));
+  await settled(page);
+  await heard(page);
+  await page.keyboard.press('e');
+  await page.keyboard.press('0');
+  await expect(field(page)).toBeFocused();
+  await page.keyboard.type('  Sewa 12 jt dulu, ya?  ');
+  await page.keyboard.press('Enter');
+  await expect(list(page)).toBeHidden();
+  expect(await heard(page)).toEqual([{ t: 'chat', text: 'Sewa 12 jt dulu, ya?' }]);
+  await expect(page.locator('dialog')).toHaveCount(0);
+
+  // For two seconds nothing is sent, and what was written stays.
+  await page.keyboard.press('e');
+  await expect(field(page)).toHaveValue('');
+  await field(page).fill('Lagi');
+  await field(page).press('Enter');
+  const early = await heard(page);
+  await expect(list(page).locator('[aria-disabled=true]')).toHaveCount(0);
+  if (early.length === 0) {
+    await expect(field(page)).toHaveValue('Lagi');
+    await list(page).getByRole('button', { name: 'Kirim' }).click();
+  }
+  expect([...early, ...(await heard(page))]).toEqual([{ t: 'chat', text: 'Lagi' }]);
+
+  // Nothing that the server would hang up on: too long, or nothing to be seen.
+  await expect(list(page).locator('[aria-disabled=true]')).toHaveCount(0);
+  await page.keyboard.press('e');
+  await expect(field(page)).toHaveAttribute('maxlength', String(CHAT_LENGTH));
+  await field(page).fill(' \u200b ');
+  await field(page).press('Enter');
+  expect(await heard(page)).toEqual([]);
+});
+
+test('what others say is shown as they wrote it, stays in the list, and can be hidden', async ({ page }) => {
+  await enter(page, snapshotOf(DAY));
+  await settled(page);
+  await say(page, { t: 'chat', seat: 's1', text: '<b>Awas</b> {name} $&' });
+  await expect(page.getByTestId('said')).toHaveText('Bu Sri: <b>Awas</b> {name} $&');
+  await expect.poll(() => bubbles(page)).toBe(1);
+  await say(page, { t: 'emote', seat: 's2', emote: 'sewa' });
+  await page.keyboard.press('r');
+  const lines = page.getByTestId('history').getByRole('listitem');
+  await expect(lines.filter({ hasText: 'Bu Sri: <b>Awas</b> {name} $&' })).toHaveCount(1);
+  await expect(lines.filter({ hasText: 'Ani: Bayar sewa!' })).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('dialog')).toHaveCount(0);
+
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Pengaturan' }).click();
+  await page.locator('[name=chat]').uncheck();
+  for (const left of [1, 0]) {
+    await page.keyboard.press('Escape');
+    await expect(page.locator('dialog')).toHaveCount(left);
+  }
+  await say(page, { t: 'chat', seat: 's1', text: 'tidak terlihat' });
+  await say(page, { t: 'emote', seat: 's1', emote: 'maaf' });
+  await expect(page.getByTestId('said')).toHaveText('Bu Sri: Maaf ya');
+  await say(page, { t: 'chat', seat: 's1', text: 'tidak terlihat' });
+  await say(page, { t: 'chat', seat: ME, text: 'punyaku' });
+  await expect(page.getByTestId('said')).toHaveText('Roni: punyaku');
+  await page.keyboard.press('r');
+  await expect(lines.filter({ hasText: 'punyaku' })).toHaveCount(1);
+  await expect(lines.filter({ hasText: 'tidak terlihat' })).toHaveCount(0);
+});
+
+for (const [width, height] of [[360, 640], [640, 360], [1000, 560]] as const)
+  test(`the longest message can be read at ${width}×${height}, wherever its token is`, async ({ newPlayer }) => {
+    const page = await newPlayer({ viewport: { width, height }, hasTouch: width < 1000, isMobile: width < 1000 });
+    await enter(page, snapshotOf(DAY));
+    await settled(page);
+    const text = 'Sebentar, aku hitung dulu uangku. Jangan beli Padang ya kak!';
+    expect(text).toHaveLength(CHAT_LENGTH);
+    // From close by and in every direction, so that the token is beside the picture or behind the camera as well.
+    for (const azimuth of [0, 1.5, 3, 4.5]) {
+      await page.evaluate((azimuth) => {
+        window.__juragan.stage.rig.go({ x: 4, y: 0.2, z: 4, distance: 4, polar: 1, azimuth }, 0);
+      }, azimuth);
+      await say(page, { t: 'chat', seat: 's1', text });
+      await expect.poll(() => bubbles(page)).toBe(1);
+      await page.waitForTimeout(400);
+      const [box] = await boxes(page);
+      const free = await page.evaluate(() => window.__juragan.stage.area);
+      for (const side of ['left', 'top'] as const) expect(box![side], `${side} at ${azimuth}`).toBeGreaterThanOrEqual(free[side] - 1);
+      for (const side of ['right', 'bottom'] as const) expect(box![side], `${side} at ${azimuth}`).toBeLessThanOrEqual(free[side] + 1);
+      expect(box!.bottom - box!.top).toBeGreaterThan(45);
+    }
+  });
+
+test('own words reach the other players of a real room', async ({ newPlayer }) => {
   const [ani, budi] = [await newPlayer(), await newPlayer()];
   await pair(ani, budi);
   await Promise.all([ani, budi].map((page) => settled(page)));
   await budi.keyboard.press('e');
-  await budi.keyboard.press('6');
+  await budi.keyboard.press('0');
+  await budi.keyboard.type('Halo dari Budi');
+  await budi.keyboard.press('Enter');
   for (const page of [ani, budi]) {
-    await expect(page.getByTestId('said')).toHaveText('Budi: Makasih!');
+    await expect(page.getByTestId('said')).toHaveText('Budi: Halo dari Budi');
     await expect.poll(() => bubbles(page)).toBe(1);
   }
 });

@@ -38,7 +38,7 @@ test('back closes what is open in a match, then shows its menu, and never leaves
   await expect(page.getByTestId('controls')).toBeVisible();
 
   // Greetings and a deed are open too.
-  await button(page, 'Menyapa').tap();
+  await button(page, 'Kirim pesan').tap();
   await expect(page.locator('.emotes')).toBeVisible();
   await back(page);
   await expect(page.locator('.emotes')).toBeHidden();

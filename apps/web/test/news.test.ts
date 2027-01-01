@@ -34,6 +34,12 @@ describe('what happened, in a sentence', () => {
     expect([...told].flatMap(([type, text]) => (text === null ? [type] : []))).toEqual(SILENT);
   });
 
+  it('repeats what players said, as they wrote it', () => {
+    const said = { type: 'said', seat: 1, text: 'Ini {cost} $& <b>ya</b>' } as const;
+    expect(sentence(said, reader())).toBe('Budi: Ini {cost} $& <b>ya</b>');
+    expect(sentence(said, reader(1))).toBe('Kamu: Ini {cost} $& <b>ya</b>');
+  });
+
   it('speaks to the player, and about the others', () => {
     const rent: GameEvent = { type: 'paid', seat: 0, to: 1, amount: 40, reason: 'rent' };
     expect(tell(rent, 0)).toBe('Kamu membayar sewa Rp40\u00a0jt ke Budi.');

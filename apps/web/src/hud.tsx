@@ -2,7 +2,7 @@
 // What is offered comes from legalActions, so nothing here knows the rules.
 import { afterSale, buildingSale, CARDS, legalActions, mortgageValue, needsToBuild, netWorth, redeemPrice, REGION_TILES, REGIONS, rentAt, rentFor, routeOf, RULES, rulesOf, tileAhead, TILES, transferFee, waitingFor, whyNot } from '@juragan/engine';
 import type { CityTile, Goods, Move, Obstacle, Option, PublicState, Seat, TaxTile, Trade } from '@juragan/engine';
-import { EMOTE_GAP, EMOTES, type Emote } from '@juragan/protocol';
+import { CHAT_LENGTH, chatSchema, EMOTE_GAP, EMOTES, type ClientMessageInput, type Emote } from '@juragan/protocol';
 import { Fragment, type ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { PLAYER_COLORS, tileColor } from './colors';
@@ -39,30 +39,40 @@ const TOOLS = [
   { action: 'menu', name: 'menu', path: 'M4 7h16M4 12h16M4 17h16', run: () => open('pause'), shown: true },
 ] as const;
 
-/** Six things to say. They appear above the token of whoever says them. */
+/** Things to say, and a field for anything else. They appear above the token of whoever says them. */
 function Emotes() {
   const list = useRef<HTMLDivElement>(null);
+  const field = useRef<HTMLInputElement>(null);
   const [wait, setWait] = useState(false);
   useEffect(() => {
     if (!wait) return;
     const timer = setTimeout(() => setWait(false), EMOTE_GAP);
     return () => clearTimeout(timer);
   }, [wait]);
-  const choose = (emote: Emote) => {
-    if (wait) return;
-    send({ t: 'emote', emote });
+  const say = (message: ClientMessageInput) => {
+    send(message);
     setWait(true);
     list.current?.hidePopover();
+    field.current?.blur(); // or the next key would still be meant for it
+  };
+  const choose = (emote: Emote) => void (wait || say({ t: 'emote', emote }));
+  const write = (event: Event) => {
+    event.preventDefault();
+    const { data: text } = chatSchema.safeParse(field.current!.value);
+    if (wait || !text) return; // what was written stays
+    field.current!.value = '';
+    say({ t: 'chat', text });
   };
   // In the same step as the picture, or a digit would be lost that comes just when the list says it is ready again.
   useLayoutEffect(() => {
-    // While they are open the digits choose, before any other key is looked at.
+    // While they are open the digits choose, before any other key is looked at. In the field they are only digits.
     const listen = (event: KeyboardEvent) => {
       const emote = EMOTES[Number(event.key) - 1];
-      if (!emote || !list.current?.matches(':popover-open')) return;
+      if ((!emote && event.key !== '0') || event.target === field.current || !list.current?.matches(':popover-open')) return;
       event.stopImmediatePropagation();
       event.preventDefault();
-      choose(emote);
+      if (emote) choose(emote);
+      else field.current!.focus();
     };
     addEventListener('keydown', listen, { capture: true });
     return () => removeEventListener('keydown', listen, { capture: true });
@@ -78,9 +88,15 @@ function Emotes() {
         {EMOTES.map((emote, i) => (
           <button key={emote} type="button" aria-disabled={wait || undefined} onClick={() => choose(emote)}>
             {t(emote)}
-            <kbd aria-hidden="true">{i + 1}</kbd>
+            {i < 9 && <kbd aria-hidden="true">{i + 1}</kbd>}
           </button>
         ))}
+        <form onSubmit={write}>
+          <input ref={field} maxLength={CHAT_LENGTH} placeholder={t('ownWords')} aria-label={t('ownWords')} autocomplete="off" enterkeyhint="send" />
+          <button type="submit" aria-disabled={wait || undefined}>
+            {t('sendWords')}
+          </button>
+        </form>
       </div>
     </>
   );
@@ -228,7 +244,7 @@ function buyResult(state: PublicState, me: Seat, tile: number): string[] {
 function latest(state: PublicState): string[] {
   const reader = readerOf(state);
   return log.value
-    .filter(({ event }) => event.type !== 'turnStarted' && event.type !== 'cardDrawn')
+    .filter(({ event }) => !['turnStarted', 'cardDrawn', 'said'].includes(event.type))
     .slice(-2)
     .flatMap(({ event }) => sentence(event, reader) ?? []);
 }
@@ -675,7 +691,7 @@ function Spoken({ state }: { state: PublicState }) {
   const reader = readerOf(state);
   return (
     <div class="spoken" role="log" aria-live="polite" data-testid="log">
-      {log.value.slice(-READ_ALOUD).map(({ id, event }) => {
+      {log.value.filter(({ event }) => event.type !== 'said').slice(-READ_ALOUD).map(({ id, event }) => {
         const text = sentence(event, reader);
         return text && <p key={id}>{text}</p>;
       })}

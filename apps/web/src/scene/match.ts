@@ -98,7 +98,11 @@ export class MatchView {
       return die;
     });
     this.#total = new Total(world.group, () => stage.rig.calm);
-    stage.onCamera = (camera) => this.#total.stay(camera);
+    stage.onCamera = (camera) => {
+      this.#total.stay(camera);
+      const { width, height, pixelRatio } = stage.metrics;
+      this.#bubbles.stay(camera, width / pixelRatio, height / pixelRatio, stage.area);
+    };
     this.#coins = world.many('coin.glb', 'gloss', COINS, { cast: false });
     this.#coins.frustumCulled = false; // on the move whenever there are any
     this.#stamp = this.#prop(new Group().add(new Mesh(dyed(new CylinderGeometry(0.3, 0.34, 0.12, 28).translate(0, 0.06, 0), LAMP)), new Mesh(dyed(new CylinderGeometry(0.06, 0.09, 0.4, 14).translate(0, 0.32, 0), '#7A4A28')))).children[0] as Mesh;
@@ -222,9 +226,10 @@ export class MatchView {
     world.layOut(state ? routeOf(state) : BASIC_ROUTE);
     /** Within one match it never gets lighter again. */
     let since = state && this.#state && state.revision >= this.#state.revision ? this.#time : 0;
+    const known = this.#tokens && cast.pieces.join() === this.#cast.pieces.join() ? this.#tokens.list : null;
     /** A character that was still on its way when the tokens were made. */
-    const arrived = ({ list }: Tokens) => cast.pieces.some((piece, seat) => (this.#files.get(`${piece}.glb`)?.scene ?? list[seat]!.model) !== list[seat]!.model);
-    if (state && (!this.#tokens || cast.pieces.join() !== this.#cast.pieces.join() || arrived(this.#tokens))) {
+    const arrived = known !== null && cast.pieces.some((piece, seat) => (this.#files.get(`${piece}.glb`)?.scene ?? known[seat]!.model) !== known[seat]!.model);
+    if (state && (!known || arrived)) {
       this.#tokens?.dispose();
       this.#tokens = new Tokens(world, this.#files, this.motion, cast.pieces);
       this.#order = this.#stage.rig.orders;
@@ -266,7 +271,7 @@ export class MatchView {
     }
     if (!played) {
       this.#coins.visible = this.#stamp.parent!.visible = this.#card.visible = this.#confetti.visible = false;
-      this.#bubbles.clear();
+      if (!arrived) this.#bubbles.clear(); // what somebody has just said still counts
       if (cast.dice) this.#rest(cast.dice);
     }
     for (const die of this.#dice) die.visible = cast.dice !== null;
@@ -284,8 +289,8 @@ export class MatchView {
   }
 
   /** A bubble above the token. */
-  say(seat: number, text: string): void {
-    if (this.#tokens?.list[seat]?.root.visible) this.#bubbles.say(seat, text);
+  say(seat: number, text: string, own: boolean): void {
+    if (this.#tokens?.list[seat]?.root.visible) this.#bubbles.say(seat, text, own);
   }
 
   /** The player asks to see whoever is playing. */
@@ -345,8 +350,7 @@ export class MatchView {
     if (busy) this.#stage.touch();
     this.motion.update(delta);
     if (this.#tokens?.update(delta * this.motion.speed)) busy = true;
-    const { height, pixelRatio } = this.#stage.metrics;
-    if (this.#bubbles.update(delta, this.#place, this.#stage.camera, height / pixelRatio)) busy = true;
+    if (this.#bubbles.update(delta, this.#place)) busy = true;
     const token = this.#tokens?.list[this.#active];
     this.#ring.visible = token !== undefined && token.root.visible;
     if (!token) return busy;

@@ -2,6 +2,13 @@
 import { CARDS, TILES, type GameEvent, type ModeId, type Opening, type Seat } from '@juragan/engine';
 import { inMode, language, levelName, money, t, type TextKey } from './i18n';
 
+/** What a player said, among the events. */
+export interface Said {
+  type: 'said';
+  seat: Seat;
+  text: string;
+}
+
 export interface Reader {
   /** The player at this screen, or -1. */
   me: Seat;
@@ -12,7 +19,7 @@ export interface Reader {
 const PAID: Record<Extract<GameEvent, { type: 'paid' }>['reason'], TextKey> = { rent: 'paidRent', tax: 'paidTax', card: 'paidCard', jam: 'paidJam', flight: 'paidFlight', interest: 'paidInterest' };
 
 /** Null for an event that says nothing the one beside it does not say already. */
-export function sentence(event: GameEvent, { me, mode, name }: Reader): string | null {
+export function sentence(event: GameEvent | Said, { me, mode, name }: Reader): string | null {
   /** At the beginning of a sentence, and further on. */
   const who = (seat: Seat) => (seat === me ? t('You') : name(seat));
   const whom = (seat: Seat) => (seat === me ? t('you') : name(seat));
@@ -52,6 +59,8 @@ export function sentence(event: GameEvent, { me, mode, name }: Reader): string |
       return say(event.gaveUp ? 'surrendered' : 'wentBankrupt');
     case 'matchEnded':
       return t('ended', { who: who(event.ranking[0]!.seat) });
+    case 'said':
+      return t('said', { name: who(event.seat), text: event.text });
     case 'flightBooked':
       return null; // just paid for
     default:
@@ -60,7 +69,7 @@ export function sentence(event: GameEvent, { me, mode, name }: Reader): string |
 }
 
 /** The same for the list of payments, where some events have more to say than beside the board. */
-export function payment(event: GameEvent, reader: Reader): string | null {
+export function payment(event: GameEvent | Said, reader: Reader): string | null {
   const who = (seat: Seat) => (seat === reader.me ? t('You') : reader.name(seat));
   const whom = (seat: Seat | null) => (seat === null ? t('bank') : seat === reader.me ? t('you') : reader.name(seat));
   if (event.type === 'bankrupt') return t(event.gaveUp ? 'paidLastGaveUp' : 'paidLast', { who: who(event.seat), whom: whom(event.to), cost: money(event.cash) });
@@ -80,7 +89,7 @@ export function openingText(opening: Opening, { me, name }: Reader): string {
 
 export interface Entry {
   id: number;
-  event: GameEvent;
+  event: GameEvent | Said;
 }
 export interface Turn {
   /** Of the first event that is known of it. */

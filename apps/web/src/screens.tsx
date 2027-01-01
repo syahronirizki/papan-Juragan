@@ -337,7 +337,7 @@ export function HistorySheet({ state }: { state: PublicState }) {
               <ul>
                 {entries.map(({ id, event }) => {
                   const text = (list === 'happened' ? sentence : payment)(event, reader);
-                  const cash = earned(event, me);
+                  const cash = event.type === 'said' ? 0 : earned(event, me);
                   return (
                     text && (
                       <li key={id}>
@@ -576,6 +576,13 @@ export function SettingsSheet() {
           <label class="pick">
             <input type="checkbox" name="mute" checked={settings.value.mute} onChange={(event) => change({ mute: event.currentTarget.checked })} />
             {t('mute')}
+          </label>
+        </section>
+        <section>
+          <h3>{t('messages')}</h3>
+          <label class="pick">
+            <input type="checkbox" name="chat" checked={settings.value.chat} onChange={(event) => change({ chat: event.currentTarget.checked })} />
+            {t('chat')}
           </label>
         </section>
       </div>

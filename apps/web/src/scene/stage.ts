@@ -64,6 +64,8 @@ export class Stage {
   readonly metrics: Metrics;
   /** How much of the picture's height no panel covers, in the pixels of the page. */
   free = 0;
+  /** Where no panel lies over the picture. */
+  area: Box = { left: 0, top: 0, right: 0, bottom: 0 };
   /**
    * Called for every picture with the seconds since the last one. While there is none, nothing is drawn either.
    * Says whether anything is going on; if not, the board is at rest, and drawn less often to spare the battery.
@@ -283,7 +285,7 @@ export class Stage {
   #frameFree(): void {
     const { clientWidth: width, clientHeight: height } = this.#canvas;
     if (!width || !height) return;
-    const { left, top, right, bottom } = freeArea(width, height, this.#panels);
+    const { left, top, right, bottom } = (this.area = freeArea(width, height, this.#panels));
     const down = Math.max(bottom - top, height * LEAST);
     this.free = bottom - top;
     this.#shape = (right - left) / down;

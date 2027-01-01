@@ -151,7 +151,7 @@ export const SHOTS: Record<string, Shot> = {
     snapshot: playing('roll'),
     then: async (page) => {
       await say(page, { t: 'emote', seat: 's1', emote: 'makasih' });
-      await say(page, { t: 'emote', seat: 's0', emote: 'mantap' });
+      await say(page, { t: 'chat', seat: 's0', text: 'Sebentar, aku hitung dulu uangku. Jangan beli Padang ya kak!' });
       await page.keyboard.press('e');
     },
   },

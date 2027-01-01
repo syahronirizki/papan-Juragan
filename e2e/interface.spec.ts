@@ -319,6 +319,7 @@ test('AC-6.7 every setting works at once and is still there after a reload', asy
   await expect(page.locator('html')).toHaveClass(/calm/);
   for (const [id, value] of [['master', '0.3'], ['music', '0'], ['effects', '1'], ['sensitivity', '1.5']] as const) await page.locator(`#${id}`).fill(value);
   await page.locator('[name=invert]').check();
+  await page.locator('[name=chat]').uncheck();
 
   const chosen = () => page.locator('dialog input').evaluateAll((all) => (all as HTMLInputElement[]).map(({ name, id, type, checked, value }) => `${name || id} ${type === 'range' ? value : `${value} ${checked}`}`));
   const before = await chosen();

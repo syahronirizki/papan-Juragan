@@ -2,7 +2,7 @@
 import { record, waitingFor } from '@juragan/engine';
 import type { GameEvent, Move, PublicState } from '@juragan/engine';
 import { CLOCK, CLOSE, createdRoomSchema, MAX_SEATS, nicknameSchema, parseServerMessage, PIECES, roomCodeSchema } from '@juragan/protocol';
-import type { ClientMessageInput, Emote, Piece, ServerMessage, Snapshot } from '@juragan/protocol';
+import type { ClientMessageInput, Piece, ServerMessage, Snapshot } from '@juragan/protocol';
 import { batch, computed, effect, signal } from '@preact/signals';
 import { Connection } from './connection';
 import { t, type TextKey } from './i18n';
@@ -48,13 +48,14 @@ export const lastRoll = signal<[number, number] | null>(null);
 export const lastCard = signal<string | null>(null);
 /** What the board has shown lately, the newest at the end. */
 export const log = signal<readonly Entry[]>([]);
-const LOG_LENGTH = 60;
+const LOG_LENGTH = 100;
 let logged = 0;
+const note = (event: Entry['event']): void => void (log.value = [...log.value.slice(1 - LOG_LENGTH), { id: logged++, event }]);
 /** Every payment of the match up to what the board shows. The server has the same list, for whoever comes back. */
 export const payments = signal<readonly GameEvent[]>([]);
 /** Night has fallen on the table. */
 export const night = signal(false);
-/** The last emote, for whoever cannot see the bubble. */
+/** What somebody said last, for whoever cannot see the bubble. */
 export const said = signal('');
 /** The tile the player picked on the board: its deed is open. */
 export const selected = signal<number | null>(null);
@@ -74,7 +75,7 @@ const queue = new EventQueue({
     if (event.type === 'diceRolled') lastRoll.value = event.dice;
     if (event.type === 'cardDrawn') lastCard.value = event.card;
     if (event.type === 'turnStarted') lastCard.value = null;
-    log.value = [...log.value.slice(1 - LOG_LENGTH), { id: logged++, event }];
+    note(event);
     payments.value = record(payments.value, [event], (shown.value ?? room.value!.match)!);
   },
   reached: (match, played) =>
@@ -421,7 +422,10 @@ function receive(message: ServerMessage): void {
       return hasten();
     }
     case 'emote':
-      return say(message.seat, message.emote);
+      return say(message.seat, t(message.emote));
+    case 'chat':
+      if (settings.value.chat || message.seat === mySeat.value) say(message.seat, message.text, true);
+      return;
     case 'error':
       // After `stale` the newest state follows by itself. Only whoever wanted to bid has to hear why it did not count.
       if (message.code !== 'stale') problem.value = message.code === 'pieceTaken' ? 'pieceTaken' : 'refused';
@@ -430,12 +434,13 @@ function receive(message: ServerMessage): void {
   }
 }
 
-function say(id: string, emote: Emote): void {
+function say(id: string, text: string, own = false): void {
   const name = room.value?.seats.find((seat) => seat.id === id)?.name;
   const seat = shown.value?.players.findIndex((player) => player.id === id) ?? -1;
   if (name === undefined || seat < 0) return;
-  said.value = t('said', { name, text: t(emote) });
-  view?.say(seat, t(emote));
+  said.value = t('said', { name, text });
+  note({ type: 'said', seat, text });
+  view?.say(seat, text, own);
 }
 
 /** A complete description. It only moves the board when it is about another moment than the last message. */
