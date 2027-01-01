@@ -123,8 +123,7 @@ describe('a modified client', () => {
     const { room, turn, other } = await startMatch();
     turn.send({ t: 'chat', text: '  Sewa \u202e naik,\n\tya?\u0000  ' });
     const heard = { t: 'chat', seat: turn.seat, text: 'Sewa naik, ya?' };
-    expect(await other.next('chat')).toEqual(heard);
-    expect(await turn.next('chat')).toEqual(heard);
+    expect(await Promise.all([other.next('chat'), turn.next('chat')])).toEqual([heard, heard]);
     expect(JSON.stringify(await read(room))).not.toContain('Sewa naik');
   });
 
