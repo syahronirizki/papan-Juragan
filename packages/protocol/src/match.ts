@@ -80,6 +80,7 @@ export const matchSchema = z.object({
       flight: z.boolean(),
       out: whole.nullable(),
       gaveUp: z.literal(true).optional(),
+      lapped: z.literal(true).optional(),
     }),
   ),
   tiles: z.array(z.object({ owner: seat.nullable(), level: whole, mortgaged: z.boolean(), feePaid: z.literal(true).optional() })),

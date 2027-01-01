@@ -105,7 +105,7 @@ describe('houses and hotels', () => {
     for (const id of NUSA) tile(normal, id).level = 4;
     expect([housesLeft(normal), hotelsLeft(normal)]).toEqual([Infinity, Infinity]);
     normal.step = { type: 'end' };
-    expect(may(normal, 'build', 'kupang')).toBe(false); // four levels there, as ever
+    expect(may(normal, 'build', 'kupang')).toBe(true); // a Landmark, of which there are as many as one likes
   });
 
   it('cannot be built while the bank has none, and can again once some come back', () => {

@@ -158,10 +158,10 @@ function fingerprint(mode: ModeId, tiles?: number): string {
 }
 
 // Taken from 1.0.5 before Klasik was added, and for Klasik on 36 tiles from 1.0.9: a match that began before 1.0.10 has those, and goes on with them.
-// Whoever changes these modes or the bots on purpose takes new ones.
+// Whoever changes these modes or the bots on purpose takes new ones, as 1.0.14 did for Normal.
 it.each([
   ['cepat', '7325ffc8'],
-  ['normal', '40128b18'],
+  ['normal', 'b292d11f'],
   ['tuntas', 'f81bd0bc'],
   ['klasik', 'd1a43c6e', 36],
 ] as [ModeId, string, number?][])('%s is played exactly as before', (mode, before, tiles) => {

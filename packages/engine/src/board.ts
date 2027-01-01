@@ -36,7 +36,7 @@ export const CARDS: Record<string, Card> = Object.fromEntries(
 export const REGION_TILES: Record<string, number[]> = {};
 for (const tile of TILES) if (tile.type === 'city') (REGION_TILES[tile.region] ??= []).push(tile.index);
 
-/** The level of a hotel, in modes that have it. Below it, a level is a number of houses. */
+/** The fifth level, in modes that have it: a hotel in Klasik, where a level below it is a number of houses, and a Landmark in Normal. */
 export const HOTEL = 5;
 
 export const TRANSPORTS = TILES.filter((tile) => tile.type === 'transport').map((tile) => tile.index);

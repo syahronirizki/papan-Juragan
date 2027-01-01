@@ -91,6 +91,7 @@ describe('building', () => {
     refuse(state, 0, { type: 'build', tile: at('pontianak') });
     tile(state, 'pontianak').mortgaged = false;
     tile(state, 'pontianak').level = tile(state, 'banjarmasin').level = 4;
+    state.mode = 'tuntas'; // Normal has one level more, see lap.test.ts
     refuse(state, 0, { type: 'build', tile: at('pontianak') });
   });
 });

@@ -314,8 +314,9 @@ function moveForward(g: Game, steps: number, by: 'dice' | 'card' | 'flight'): vo
   if (by === 'dice') g.dice = steps;
   g.events.push({ type: 'tokenMoved', seat: s.turn, from, to: player.position, steps, by });
   if (route.indexOf(from) + steps >= route.length) {
-    const { salary } = rulesOf(s.mode);
+    const { salary, buildAfterLap } = rulesOf(s.mode);
     player.cash += salary;
+    if (buildAfterLap) player.lapped = true;
     g.events.push({ type: 'salaryPaid', seat: s.turn, amount: salary });
   }
   land(g);

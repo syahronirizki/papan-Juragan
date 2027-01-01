@@ -18,7 +18,7 @@ export interface CityTile extends TileBase {
   build: number;
   /** Index 0 is bare land, 1 to 4 are building levels. */
   rent: number[];
-  /** The rent of a fifth level, for modes that have one. */
+  /** The rent of a fifth level, for modes that have one: a hotel in Klasik, a Landmark in Normal. */
   hotel: number;
 }
 export interface TransportTile extends TileBase {
@@ -77,6 +77,8 @@ export interface Player {
   out: number | null;
   /** Out by their own choice. */
   gaveUp?: true;
+  /** Has passed or reached Gajian, in a mode where that allows building everywhere. */
+  lapped?: true;
 }
 
 export interface TileState {

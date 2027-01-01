@@ -149,21 +149,22 @@ export function whyNot(state: PublicState, seat: Seat, what: 'build' | 'sell' | 
   if (what === 'redeem') return mortgaged ? (cash < redeemPrice(state, index) ? 'cash' : null) : 'other';
   if (what === 'mortgage') return mortgaged ? 'mortgaged' : isBare(state, index) ? null : level > 0 ? 'buildings' : 'regionBuildings';
   if (tile.type !== 'city') return 'other';
-  if (what === 'sell') return level === 0 ? 'bare' : level < Math.max(...levelsInRegion(state, seat, tile.region)) ? 'even' : null;
+  const anywhere = state.players[seat]!.lapped === true;
+  if (what === 'sell') return level === 0 ? 'bare' : !anywhere && level < Math.max(...levelsInRegion(state, seat, tile.region)) ? 'even' : null;
 
   const { maxLevel, regionAsOne } = rulesOf(state.mode);
   if (level >= maxLevel) return 'full';
   const levels = levelsInRegion(state, seat, tile.region);
-  if (levels.length < needsToBuild(state.mode, tile.region)) return 'region';
+  if (!anywhere && levels.length < needsToBuild(state.mode, tile.region)) return 'region';
   if (mortgaged) return 'mortgaged';
   if (regionAsOne && REGION_TILES[tile.region]!.some((other) => state.tiles[other]!.mortgaged)) return 'regionMortgaged';
-  if (level !== Math.min(...levels)) return 'even';
+  if (!anywhere && level !== Math.min(...levels)) return 'even';
   if (level === HOTEL - 1 && hotelsLeft(state) <= 0) return 'hotels';
   if (level < HOTEL - 1 && housesLeft(state) <= 0) return 'houses';
   return cash < tile.build ? 'cash' : null;
 }
 
-/** How many cities of this region allow building. */
+/** How many cities of this region allow building, for whoever may not build everywhere. */
 export const needsToBuild = (mode: ModeId, region: string): number => Math.min(rulesOf(mode).buildNeedsInRegion, REGION_TILES[region]!.length);
 
 /** Whether this tile can be mortgaged or traded as far as buildings go. Klasik looks at the whole region. */

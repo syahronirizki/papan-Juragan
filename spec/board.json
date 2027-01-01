@@ -1,5 +1,5 @@
 {
- "$comment": "Source of truth for the board. Money is in juta rupiah: 60 is shown as 'Rp60 jt'. Tiles run clockwise from Gajian. rent[0] is bare land, rent[1..4] are building levels, and 'hotel' is a fifth one that only Klasik has. houseStock and hotelStock say how many the bank has, 0 is without a limit. A mode whose rounds are null goes on until one is left; after endlessRounds it ends anyway, so that bots do not play for ever. A mode may set some of the rules differently: that is what 'rules' inside a mode is for. A tile's index is its number, and never changes. Boards have the tiles 0 to 35 in this order, unless the mode has a 'route', which lists its tiles in the order one walks over them. utilityRent is multiplied by the dice, for one utility and for both. A tax with a 'share' lets the player choose between the amount and that part of everything they own.",
+ "$comment": "Source of truth for the board. Money is in juta rupiah: 60 is shown as 'Rp60 jt'. Tiles run clockwise from Gajian. rent[0] is bare land, rent[1..4] are building levels, and 'hotel' is a fifth one: a hotel in Klasik, a Landmark in Normal. buildAfterLap: whoever has passed Gajian once builds on any city of their own. houseStock and hotelStock say how many the bank has, 0 is without a limit. A mode whose rounds are null goes on until one is left; after endlessRounds it ends anyway, so that bots do not play for ever. A mode may set some of the rules differently: that is what 'rules' inside a mode is for. A tile's index is its number, and never changes. Boards have the tiles 0 to 35 in this order, unless the mode has a 'route', which lists its tiles in the order one walks over them. utilityRent is multiplied by the dice, for one utility and for both. A tax with a 'share' lets the player choose between the amount and that part of everything they own.",
  "rules": {
   "startCash": 1200,
   "startDeeds": 2,
@@ -9,11 +9,12 @@
   "transportRent": [30, 70, 130, 220],
   "utilityRent": [4, 10],
   "buildNeedsInRegion": 2,
+  "buildAfterLap": false,
   "regionAsOne": false,
   "maxLevel": 4,
   "houseStock": 0,
   "hotelStock": 0,
-  "levelNames": ["Tanah kosong", "Warung", "Ruko", "Pasar", "Mal"],
+  "levelNames": ["Tanah kosong", "Warung", "Ruko", "Pasar", "Mal", "Landmark"],
   "fullRegionBareMultiplier": 2,
   "fullRegionBuiltBonus": 1.25,
   "jamTurns": 2,
@@ -38,7 +39,8 @@
    "rounds": { "2": 18, "3": 14, "4": 12 }
   },
   "normal": {
-   "rounds": { "2": 30, "3": 24, "4": 20 }
+   "rounds": { "2": 30, "3": 24, "4": 20 },
+   "rules": { "buildAfterLap": true, "maxLevel": 5 }
   },
   "tuntas": {
    "rounds": { "2": 60, "3": 60, "4": 60 }
