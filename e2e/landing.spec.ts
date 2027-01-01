@@ -3,7 +3,7 @@ import { rentFor, TILES, type GameEvent, type PublicState } from '@juragan/engin
 import type { Page } from '@playwright/test';
 import { enter, ME, meIn, record, say, show, snapshotOf } from './fake';
 import { expect, test } from './fixtures';
-import { boxes, settled, still } from './play';
+import { boxes, settled } from './play';
 
 type Moved = Extract<GameEvent, { type: 'tokenMoved' }>;
 const { batches } = record(7, 'normal');
@@ -81,7 +81,7 @@ for (const [width, height] of [[360, 640], [640, 360], [768, 1024], [1366, 768]]
       const where = TILES[one.move.to]!.name;
       await play(page, one);
       await expect.poll(async () => (await boxes(page)).length, where).toBe(1);
-      await still(page);
+      await page.waitForTimeout(400); // while it opens it is a little too large for a moment
       const free = await page.evaluate(() => window.__juragan.stage.area);
       const [box] = await boxes(page, one.move.seat);
       if (!box) continue; // it has been up for long enough

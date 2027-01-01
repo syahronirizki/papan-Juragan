@@ -1458,6 +1458,11 @@ input[type='checkbox'],
   gap: 0.625rem;
 }
 
+/* Every pixel here decides whether the last row of characters is in sight on a phone. */
+.invitation:has(button + button) {
+  gap: 0.25rem;
+}
+
 .screen h2 {
   font-size: 1.25rem;
 }

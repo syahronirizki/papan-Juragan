@@ -31,16 +31,22 @@ for (const [width, height] of [[320, 568], [360, 640], [640, 360], [390, 844], [
     }
   });
 
-test('with four in the room, all sixteen are in sight without scrolling, except on small phones', async ({ newPlayer }) => {
-  for (const [width, height] of [[390, 844], [768, 1024], [1024, 768], [1366, 768]] as const) {
-    const page = await newPlayer({ viewport: { width, height } });
-    await enter(page, snapshotOf(null, { phase: 'lobby', mode: 'klasik', seats: SEATS }));
-    const hidden = await page.locator('.pieces label').evaluateAll((all) =>
-      all.flatMap((label, i) => {
-        const { x, y, width, height } = label.getBoundingClientRect();
-        return [[0.1, 0.1], [0.9, 0.9]].every(([a, b]) => label.contains(document.elementFromPoint(x + width * a!, y + height * b!))) ? [] : [i];
-      }),
-    );
-    expect(hidden, `${width}×${height}`).toEqual([]);
-  }
-});
+for (const shares of [false, true])
+  test(`with four in the room, all sixteen are in sight without scrolling, except on small phones, ${shares ? 'also with' : 'without'} a button to share`, async ({ newPlayer }) => {
+    for (const [width, height] of [[390, 844], [768, 1024], [1024, 768], [1366, 768]] as const) {
+      const page = await newPlayer({ viewport: { width, height } });
+      // Phones and some desktop browsers can share, and then there is one button more.
+      await page.addInitScript((shares) => {
+        if (shares) Object.assign(Navigator.prototype, { share: async () => undefined });
+        else delete (Navigator.prototype as { share?: unknown }).share;
+      }, shares);
+      await enter(page, snapshotOf(null, { phase: 'lobby', mode: 'klasik', seats: SEATS }));
+      const hidden = await page.locator('.pieces label').evaluateAll((all) =>
+        all.flatMap((label, i) => {
+          const { x, y, width, height } = label.getBoundingClientRect();
+          return [[0.1, 0.1], [0.9, 0.9]].every(([a, b]) => label.contains(document.elementFromPoint(x + width * a!, y + height * b!))) ? [] : [i];
+        }),
+      );
+      expect.soft(hidden, `${width}×${height}`).toEqual([]);
+    }
+  });

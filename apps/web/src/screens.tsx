@@ -134,7 +134,8 @@ function Invitation() {
       <p>
         {t('codeLabel')} <strong data-testid="room-code">{roomCode.value}</strong>
       </p>
-      <p>{t('inviteHelp')}</p>
+      {/* Two buttons need a row of their own, and then they say it themselves. */}
+      {!(navigator.clipboard && 'share' in navigator) && <p>{t('inviteHelp')}</p>}
       {!navigator.clipboard && <p class="link">{url}</p>}
       <div class="tray">
         {navigator.clipboard && (

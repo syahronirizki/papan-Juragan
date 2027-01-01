@@ -176,17 +176,14 @@ for (const [width, height] of [[360, 640], [640, 360], [1000, 560]] as const)
       }, azimuth);
       await say(page, { t: 'chat', seat: 's1', text });
       await expect.poll(() => bubbles(page)).toBe(1);
-      let box: Awaited<ReturnType<typeof boxes>>[number] | undefined;
-      await expect(async () => {
-        const [before] = await boxes(page);
-        await page.waitForTimeout(100);
-        [box] = await boxes(page);
-        expect(box).toEqual(before); // while it opens it is a little too large for a moment
-      }).toPass();
       const free = await page.evaluate(() => window.__juragan.stage.area);
-      for (const side of ['left', 'top'] as const) expect(box![side], `${side} at ${azimuth}`).toBeGreaterThanOrEqual(free[side] - 1);
-      for (const side of ['right', 'bottom'] as const) expect(box![side], `${side} at ${azimuth}`).toBeLessThanOrEqual(free[side] + 1);
-      expect(box!.bottom - box!.top).toBeGreaterThan(45);
+      // While it opens it is a little too large for a moment, so this is where it comes to rest.
+      await expect(async () => {
+        const [box] = await boxes(page);
+        for (const side of ['left', 'top'] as const) expect(box![side], `${side} at ${azimuth}`).toBeGreaterThanOrEqual(free[side] - 1);
+        for (const side of ['right', 'bottom'] as const) expect(box![side], `${side} at ${azimuth}`).toBeLessThanOrEqual(free[side] + 1);
+        expect(box!.bottom - box!.top).toBeGreaterThan(45);
+      }).toPass({ timeout: 3000 });
     }
   });
 
