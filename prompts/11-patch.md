@@ -30,6 +30,7 @@ No criterion of `spec/acceptance.md` may get worse. No new packages without aski
 | 1.0.10 | The classic board with 40 tiles for Klasik, with two utilities and the choice at the income tax | live since 2026-12-31 |
 | 1.0.11 | The game loads on a poor line: nothing is asked for only once, and a first visit downloads about 3 MB instead of 5 | live since 2027-01-01 |
 | 1.0.12 | Giving up without leaving: a button "Menyerah", and the room stays open for the results and a rematch | live since 2027-01-01 |
+| 1.0.13 | Every press counts, also in an auction where somebody else was quicker, and the results stay until one has read them | approved on 2027-01-01, being built |
 
 ### 1.0.1
 
@@ -475,6 +476,29 @@ Looked at and left out: loading the decoration later. It would save about 130 of
 
 Built on 2027-01-01. What came out differently is in `docs/STATUS.md`, "Patch 1.0.12".
 
+### 1.0.13
+
+Nobody reported a problem with 1.0.12 and Roni named no wishes, so this started with the candidate noted while testing 1.0.12. Measuring on 2027-01-01 showed two faults that matter more.
+
+1. **In an auction a press counts, even if somebody else was quicker.** Today the server refuses "Mundur" and "Tawar" whenever another bid arrives first, and the page says nothing. One player against three bots in Normal, 10 rooms for each row, over 200 seconds:
+
+   | The server answers after | Presses lost in auctions |
+   |---|---|
+   | 60 ms | 6 of 110 (5%) |
+   | 250 ms | 20 of 113 (18%) |
+   | 400 ms | 45 of 129 (35%) |
+   | 1 second | 95 of 158 (60%) |
+
+   Over the Wi-Fi of the laptop half of 120 answers of the live server came within 67 ms and 90% within 146 ms. Bots have 5 to 12 auctions in a match. From now on "Mundur" always counts while that auction is open, and a bid counts if it is still high enough. If it is not, the page says that somebody bid first.
+2. **The results stay until one has read them.** Today one player's "Main lagi" takes the results away from everybody else, 42 ms later in a test. When two press at nearly the same time, the second one reads "Langkah itu tidak bisa sekarang." and counts as "belum siap". From now on everybody keeps the results until they press "Main lagi" or "Keluar" themselves, and sees who already wants another match. "Main lagi" also means ready, when both press at once as well.
+3. **A press right after closing the menu counts.** Only alone against bots, where the open menu stops the match: whoever closes it before the server has confirmed the pause, and then presses a button, is refused with "Langkah itu tidak bisa sekarang.", because the match still stands for a moment.
+
+The server changes, so it is released first, and then the page. The rules, the numbers and the packages stay as they are. The PRD changes in section 3, "Another match", and in 5.5; Roni approved both with the plan. One test of the server expected "Main lagi" to be refused in the lobby, and now expects "ready".
+
+Looked at and left out: pressing "Tambah bot" twice adds two bots, and pressing "Mulai main" twice shows "Langkah itu tidak bisa sekarang." for about a second at the start of the match.
+
+**Done when** tests that fail today show all three on a slowed line, and the measurement above, repeated, loses no "Mundur" while the auction is open.
+
 ## Later, or not at all
 
 | Item | Why it waits |
@@ -487,6 +511,5 @@ Built on 2027-01-01. What came out differently is in `docs/STATUS.md`, "Patch 1.
 | The phone buzzes when it is your turn | Looked at on 2026-12-25: works in Chrome on Android, not in Safari on the iPhone. Worth doing once somebody with an Android phone can say how it feels |
 | Tiles are small under a finger | With the whole board in view on a phone, half of the tiles are 26 pixels or smaller, the narrowest 16. Two fingers bring them closer, and the page of a player has them as large rows since 1.0.3. Since 1.0.5 arrows on the deed lead to the next one |
 | The phone gets warm | Since 1.0.5 the board is drawn 30 times a second while nothing moves. How much battery a match takes is still not known: note the charge of a phone before and after one |
-| A press right after closing the menu gets lost | Found on 2027-01-01 while testing 1.0.12, and older than that. Only alone against bots, where the open menu stops the match: whoever closes the menu before the server has confirmed the pause, and then presses a button, is refused without a word, because the match still stands for a moment. Shown with an answer that takes 400 ms; on a good line nobody is that quick. Pressing again works. "Menyerah" itself waits for the pause and is not affected. A small candidate for 1.0.13 |
 | The first one out waits long for the results | With four players more than 13 minutes in half of the matches, measured with bots on 2026-12-31 and the same after giving up. They can close the page and come back later to the same seat |
 | "Buat ruangan" is slow at times | Not seen again since the fix. Look again if it returns |

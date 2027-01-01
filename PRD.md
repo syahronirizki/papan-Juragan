@@ -103,6 +103,8 @@ Numbers come from `spec/board.json`. Money is in juta rupiah, shown as `Rp60 jt`
 
 **Only bots left.** Once every player still in the game is a bot, the host can skip to the results. The server plays the rest by the same rules and with the same bots, and sends only the end. Somebody who has lost the connection still counts as a person.
 
+**Another match.** Since patch 1.0.13 everybody keeps the results until they press "Main lagi" or "Keluar" themselves, also when somebody else has already gone back to the lobby. They see who wants another match. Whoever presses "Main lagi" is ready for it, and the host starts once everybody is.
+
 **Two kinds of bot.** Since patch 1.0.8 the host chooses for each bot whether it is an ordinary one or a strong one, "bot jago". The strong one sees no more than a player does and has the same dice and money. It plays better: it keeps back only what its next roll can cost, offers trades more often, and mortgages before it sells buildings. Against three ordinary bots it wins 52 to 73 of 100 matches, depending on the mode. Whoever loses the connection is always replaced by an ordinary one.
 
 ### Balance evidence
@@ -221,7 +223,7 @@ Use exact versions. In the build test, three + postprocessing + preact came to 2
 - No `setTimeout` or `setInterval`. They block hibernation and are lost on eviction. A Durable Object has **one** alarm, so keep a list of deadlines in state and set the alarm to the earliest.
 - One SQLite snapshot row per room, overwritten after each accepted action, before broadcasting. It also holds every payment of the match, the newest 2,000 at most, for whoever comes back. Rooms delete themselves after 2 idle hours.
 - Randomness from `crypto.getRandomValues` with rejection sampling.
-- Every action carries a client message ID and the revision it was based on. Duplicates are ignored. Stale ones get an error and a fresh snapshot.
+- Every action carries a client message ID and the revision it was based on. Duplicates are ignored. Stale ones get an error and a fresh snapshot. Since patch 1.0.13 an auction is the exception, because there several people press at the same time: a bid or a withdrawal still counts when it was made in the auction that is running and is still possible, whoever was quicker in between.
 
 **Free plan.** The limits are 100,000 requests, 13,000 GB-s of active time and 100,000 rows written per day. A 4-player Normal match is about 256 actions at 2 rows each (snapshot and alarm), so rows allow about 190 matches a day. If a room never hibernated, active time would allow only about 70. That is why hibernation matters.
 
