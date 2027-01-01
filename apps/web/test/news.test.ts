@@ -51,6 +51,7 @@ describe('Klasik in a sentence', () => {
     expect(built(3, 'klasik')).toBe('Budi membangun di Kupang, sekarang 3 rumah.');
     expect(built(5, 'klasik')).toBe('Budi membangun di Kupang, sekarang hotel.');
     expect(built(3, 'normal')).toBe('Budi membangun Pasar di Kupang.');
+    expect(built(5, 'normal')).toBe('Budi membangun Landmark di Kupang.');
   });
   it('says how the rent of a utility came about', () => {
     const rent: GameEvent = { type: 'paid', seat: 0, to: 1, amount: 36, reason: 'rent', dice: 9 };

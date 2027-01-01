@@ -98,6 +98,16 @@ describe('what a trade would lead to', () => {
   });
 });
 
+it('in Normal any city is enough for whoever has passed Payday', () => {
+  const state = at(blank(3, 'normal'), { type: 'end' });
+  own(state, 1, 'sorong');
+  const trade = { from: 0, to: 1, give: { cash: 100, tiles: [], passes: 0 }, get: { cash: 0, tiles: [tileIndex('sorong')], passes: 0 } };
+  const won = () => gains(publicView(state), afterTrade(publicView(state), trade)!, 0);
+  expect(won()).toEqual({ complete: [], buildable: [] });
+  state.players[0]!.lapped = true;
+  expect(won()).toEqual({ complete: [], buildable: ['timur'] });
+});
+
 it('in Klasik a whole region is what allows building, and only without a mortgage in it', () => {
   const state = at(blank(3, 'klasik'), { type: 'end' });
   own(state, 0, 'ambon');

@@ -15,7 +15,7 @@ test('AC-1.2 AC-8.3 the gallery shows every asset without a missing file or a sh
   await page.goto('/?scene=gallery&quality=sedang');
   await shown(page);
   await expect(page.getByRole('alert')).toBeHidden(); // no plain shapes
-  expect(files).toHaveLength(34); // the lettering comes in four pieces
+  expect(files).toHaveLength(43); // the lettering comes in four pieces
   expect(files.every((status) => status === 200)).toBe(true);
   // A broken shader leaves a program that cannot run.
   expect(await page.evaluate(() => window.__juragan.stage.renderer.info.programs!.every((program) => !(program as { diagnostics?: unknown }).diagnostics))).toBe(true);
@@ -80,7 +80,7 @@ const BUDGETS = {
 
 test.describe('on a screen with three device pixels to a point', () => {
   test.use({ deviceScaleFactor: 3, viewport: { width: 480, height: 270 } });
-  for (const [scene, what] of [['stress', 'the stress scene'], ['houses', 'the most that can stand on the board in Klasik']])
+  for (const [scene, what] of [['stress', 'the stress scene'], ['houses', 'the most that can stand on the board in Klasik'], ['landmarks', 'the most that can stand on the board in Normal']])
     for (const [level, budget] of Object.entries(BUDGETS))
       test(`AC-2.4 AC-9.5 ${what} fits the budget of level ${level}`, async ({ page }) => {
         await page.goto(`/?scene=${scene}&quality=${level}`);

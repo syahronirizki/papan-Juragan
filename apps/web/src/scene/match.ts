@@ -1,5 +1,5 @@
 // A match on the board. It plays what happened, and afterwards makes sure that the board shows what the server says.
-import { BASIC_ROUTE, HOTEL, routeOf, RULES, rulesOf, type GameEvent, type PublicState } from '@juragan/engine';
+import { BASIC_ROUTE, routeOf, RULES, rulesOf, type GameEvent, type PublicState } from '@juragan/engine';
 import { BoxGeometry, Color, CylinderGeometry, Group, InstancedBufferAttribute, InstancedMesh, MathUtils, Matrix4, Mesh, MeshBasicMaterial, Quaternion, Raycaster, RingGeometry, Vector2, Vector3 } from 'three';
 import { LAMP, PLAYER_COLORS, tileColor } from '../colors.ts';
 import manifest from '../assets/manifest.json';
@@ -222,7 +222,9 @@ export class MatchView {
     world.layOut(state ? routeOf(state) : BASIC_ROUTE);
     /** Within one match it never gets lighter again. */
     let since = state && this.#state && state.revision >= this.#state.revision ? this.#time : 0;
-    if (state && (!this.#tokens || cast.pieces.join() !== this.#cast.pieces.join())) {
+    /** A character that was still on its way when the tokens were made. */
+    const arrived = ({ list }: Tokens) => cast.pieces.some((piece, seat) => (this.#files.get(`${piece}.glb`)?.scene ?? list[seat]!.model) !== list[seat]!.model);
+    if (state && (!this.#tokens || cast.pieces.join() !== this.#cast.pieces.join() || arrived(this.#tokens))) {
       this.#tokens?.dispose();
       this.#tokens = new Tokens(world, this.#files, this.motion, cast.pieces);
       this.#order = this.#stage.rig.orders;
@@ -237,7 +239,7 @@ export class MatchView {
     this.#cast = cast;
     this.#state = state;
     let wrong = 0;
-    if (state) world.setHouses(rulesOf(state.mode).maxLevel === HOTEL);
+    if (state) world.setHouses(rulesOf(state.mode).houseStock > 0);
     for (const tile of ring) {
       const { owner, level, mortgaged } = state?.tiles[tile] ?? { owner: null, level: 0, mortgaged: false };
       if (world.ownerOf(tile) !== owner) wrong++;

@@ -1,4 +1,5 @@
 // Opens and closes the world: takes the assets, builds the scene, and gives everything back.
+import { PIECES } from '@juragan/protocol';
 import manifest from '../assets/manifest.json';
 import { bringPart } from '../patient.ts';
 import { createCache, Progress, type Asset, type FileInfo, type StageName } from './assets.ts';
@@ -12,6 +13,9 @@ const FILES = manifest as Record<string, FileInfo>;
 const ORDER: StageName[] = ['board', 'buildings', 'tokens', 'surroundings'];
 /** Only for whoever goes for a walk. The recorded dice are in neither list: they come by themselves, after the board. */
 const PLAZA_FILES = Object.keys(FILES).filter((name) => FILES[name]!.stage === 'plaza');
+/** The characters, each of which comes when somebody has chosen it. */
+const fileOf = (piece: string): string => `${piece}.glb`;
+const CHARACTERS = new Set(PIECES.map(fileOf));
 /** The last step, building the scene and its shaders, is not a download but it does take time. */
 const BUILD = 'build';
 
@@ -23,9 +27,11 @@ export interface Table {
   readonly plaza: Plaza | null;
   /**
    * Resolves when the scene can be shown: true if every file arrived, false if some were replaced by plain shapes, and
-   * null if the table was closed in the meantime.
+   * null if the table was closed in the meantime. `chosen` are the characters in the room, and is asked when the rest is there.
    */
-  open(): Promise<boolean | null>;
+  open(chosen: () => readonly string[]): Promise<boolean | null>;
+  /** Loads characters that were chosen later. Resolves like `open`, and to null as well if there was nothing to load. */
+  bring(pieces: readonly string[]): Promise<boolean | null>;
   close(): void;
   /** Shows the Plaza. `visit` is asked once it is there; resolves to null when it was left before that. */
   enter(visit: () => Visit): Promise<Plaza | null>;
@@ -37,14 +43,15 @@ export interface Table {
 export function openTable(stage: Stage, scene: string | null, changed: (percent: number, stage: StageName) => void): Table {
   let progress: Progress | null = null;
   const cache = createCache(stage.renderer, FILES, () => progress);
-  const names = Object.keys(FILES).filter((name) => ORDER.includes(FILES[name]!.stage)).sort((a, b) => ORDER.indexOf(FILES[a]!.stage) - ORDER.indexOf(FILES[b]!.stage));
+  const names = Object.keys(FILES).filter((name) => ORDER.includes(FILES[name]!.stage) && !CHARACTERS.has(name)).sort((a, b) => ORDER.indexOf(FILES[a]!.stage) - ORDER.indexOf(FILES[b]!.stage));
   let world: World | null = null;
   let match: MatchView | null = null;
   let plaza: Plaza | null = null;
   let debug: DebugScene | null = null;
-  let held = false;
+  /** What has to be given back, and what of it is there. */
+  let held: string[] = [];
+  let files = new Map<string, Asset>();
   let visit = 0;
-  let files: ReadonlyMap<string, Asset> = new Map();
   const acquire = (wanted: readonly string[]) => Promise.all(wanted.map(async (name) => [name, await cache.acquire(name)] as const));
   /** Goes up with every walk, so that one that was called off does not begin after all. Odd while there is one. */
   let walk = 0;
@@ -53,7 +60,20 @@ export function openTable(stage: Stage, scene: string | null, changed: (percent:
     walk++;
     plaza?.dispose();
     plaza = null;
-    for (const name of PLAZA_FILES) cache.release(name);
+    for (const name of PLAZA_FILES) {
+      files.delete(name);
+      cache.release(name);
+    }
+  };
+
+  const bring = async (pieces: readonly string[]) => {
+    const mine = visit;
+    const wanted = pieces.map(fileOf).filter((name) => !held.includes(name));
+    held.push(...wanted);
+    const loaded = await acquire(wanted);
+    if (mine !== visit || loaded.length === 0) return null;
+    for (const [name, asset] of loaded) files.set(name, asset);
+    return loaded.every(([, { standIn }]) => !standIn);
   };
 
   const close = () => {
@@ -66,8 +86,9 @@ export function openTable(stage: Stage, scene: string | null, changed: (percent:
     debug = null;
     world?.dispose();
     world = null;
-    if (held) for (const name of names) cache.release(name);
-    held = false;
+    for (const name of held) cache.release(name);
+    held = [];
+    files = new Map();
   };
 
   return {
@@ -77,19 +98,21 @@ export function openTable(stage: Stage, scene: string | null, changed: (percent:
     get match() {
       return match;
     },
-    async open() {
+    async open(chosen) {
       const mine = ++visit;
       const now = (progress = new Progress(
         [...names.map((name) => ({ name, bytes: FILES[name]!.bytes, stage: FILES[name]!.stage })), { name: BUILD, bytes: 20_000, stage: 'surroundings' }],
         () => mine === visit && changed(now.percent, now.stage),
       ));
-      held = true;
+      held = [...names];
       const loaded = await acquire(names);
       if (mine !== visit) return null;
       files = new Map(loaded);
+      await bring(scene === null ? chosen() : scene === 'gallery' ? PIECES : PIECES.slice(0, 4));
+      if (mine !== visit) return null;
       const built = (world = new World(stage, files));
       if (scene === 'gallery') debug = gallery(stage, built, files);
-      if (scene === 'stress' || scene === 'houses') debug = stress(stage, built, files, scene === 'houses');
+      if (scene === 'stress' || scene === 'houses' || scene === 'landmarks') debug = stress(stage, built, files, scene);
       if (scene === null) match = new MatchView(stage, built, files);
       stage.onLevel = (level) => built.setQuality(level);
       if (scene !== 'gallery') stage.showTable(0);
@@ -110,6 +133,7 @@ export function openTable(stage: Stage, scene: string | null, changed: (percent:
       return [...files.values()].every(({ standIn }) => !standIn);
     },
     close,
+    bring,
     get plaza() {
       return plaza;
     },
@@ -122,7 +146,8 @@ export function openTable(stage: Stage, scene: string | null, changed: (percent:
         const [{ Plaza }, { default: rapier }] = await Promise.all([import('./plaza.ts'), import('@dimforge/rapier3d-compat')]);
         await rapier.init();
         if (mine !== walk) return null;
-        return (plaza = new Plaza(stage, world, new Map([...files, ...loaded]), rapier, visit()));
+        for (const [name, asset] of loaded) files.set(name, asset);
+        return (plaza = new Plaza(stage, world, files, rapier, visit()));
       } catch (error) {
         if (mine !== walk) return null; // nobody waits for it any longer
         throw error;

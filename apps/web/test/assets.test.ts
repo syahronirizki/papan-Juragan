@@ -88,8 +88,8 @@ describe.each(models)('%s', (name, model) => {
 });
 
 describe('the characters', () => {
-  test('there are eight to choose from, and each has a model', () => {
-    expect(PIECES).toEqual(['becak', 'pinisi', 'angkot', 'gerobak', 'ayam', 'kancil', 'ondel', 'komodo']);
+  test('there are sixteen to choose from, and each has a model', () => {
+    expect(PIECES).toHaveLength(16);
     expect(models.filter(([, { clips }]) => clips).map(([name]) => name)).toEqual([...PIECES]);
   });
 

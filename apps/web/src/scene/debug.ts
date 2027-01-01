@@ -55,17 +55,19 @@ export function gallery(stage: Stage, world: World, files: ReadonlyMap<string, A
   };
 }
 
-/** Four players, 26 tiles owned, 40 building levels, night, and dice in motion. With `houses` as much as Klasik can have: its larger board, all land owned, 12 hotels and 32 houses. */
-export function stress(stage: Stage, world: World, files: ReadonlyMap<string, Asset>, houses = false): DebugScene {
+/** Four players, 26 tiles owned, 40 building levels, night, and dice in motion. With `houses` as much as Klasik can have: its larger board, all land owned, 12 hotels and 32 houses. With `landmarks` as much as Normal can: something of every kind, and malls in all other cities. */
+export function stress(stage: Stage, world: World, files: ReadonlyMap<string, Asset>, scene = 'stress'): DebugScene {
+  const houses = scene === 'houses';
   if (houses) world.layOut(routeFor('klasik'));
   const cities: number[] = [];
   board.tiles.forEach((tile, index) => tile.type === 'city' && cities.push(index));
   const owned = [...cities, ...ring.filter((tile) => ['transport', 'utility'].includes(board.tiles[tile]!.type))].slice(0, houses ? 28 : 26);
   owned.forEach((tile, i) => world.setOwner(tile, i % 4));
   world.setHouses(houses);
-  let left = houses ? 92 : 40;
+  let left = scene === 'stress' ? 40 : Infinity;
+  const levels = { houses: [5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 4, 4, 4, 4, 4, 4, 3, 2, 2, 1], landmarks: [5, 3, 2, 1, ...cities.map(() => 4)] }[scene];
   cities.forEach((tile, i) => {
-    const level = Math.min(left, houses ? [5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 4, 4, 4, 4, 4, 4, 3, 2, 2, 1][i]! : [4, 3, 2, 1][i % 4]!);
+    const level = Math.min(left, levels?.[i] ?? 4 - (i % 4));
     left -= level;
     if (level) world.setLevel(tile, level);
   });

@@ -9,7 +9,7 @@ import { Tokens } from '../src/scene/tokens.ts';
 const CLIPS = { idle: 2.4, hop: 0.3, cheer: 1.4, slump: 1.2 };
 const never = new AbortController().signal;
 
-function table(count = 4, animated = true) {
+function table(count = 4, animated = true, missing = '') {
   const world = { group: new Group(), adopt: (object: Group) => void world.group.add(object), setBlob: () => undefined };
   const pieces = (['becak', 'pinisi', 'ayam', 'kancil'] as const).slice(0, count);
   const files = new Map(
@@ -19,6 +19,7 @@ function table(count = 4, animated = true) {
       return [`${piece}.glb`, { scene, clips, texture: null, standIn: false } as Asset];
     }),
   );
+  files.delete(`${missing}.glb`);
   const motion = new Motion();
   const tokens = new Tokens(world, files, motion, [...pieces]);
   const frame = (delta: number) => {
@@ -69,6 +70,16 @@ describe('a token whose file did not load', () => {
     tokens.act(0, 'cheer');
     const { x, z } = tokens.at(0);
     expect(tileAt(x, z)).toBe(3);
+  });
+});
+
+describe('a token whose character is still on its way', () => {
+  it('is a base that stands and moves like the others', async () => {
+    const { tokens, play } = table(2, true, 'pinisi');
+    tokens.place([0, 0]);
+    expect(tokens.list.map(({ model }) => model.children.length)).toEqual([1, 0]);
+    await play(tokens.walk(1, 3, never));
+    expect(tileAt(tokens.at(1).x, tokens.at(1).z)).toBe(3);
   });
 });
 

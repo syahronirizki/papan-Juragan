@@ -1,4 +1,4 @@
-// Choosing one of the eight characters in the lobby.
+// Choosing one of the sixteen characters in the lobby.
 import { PIECES } from '@juragan/protocol';
 import './debug';
 import { enter, heard, SEATS, snapshotOf } from './fake';
@@ -12,7 +12,7 @@ for (const [width, height] of [[320, 568], [360, 640], [640, 360], [390, 844], [
     const page = await newPlayer({ viewport: { width, height }, hasTouch: touch, isMobile: touch });
     await enter(page, lobby);
     const labels = page.locator('.pieces label');
-    await expect(labels).toHaveCount(8);
+    await expect(labels).toHaveCount(16);
     // Whole rows, and big enough for a thumb.
     const boxes = await labels.evaluateAll((all) => all.map((label) => label.getBoundingClientRect()).map(({ x, y, width, height }) => ({ x, y, width, height })));
     const rows = [...new Set(boxes.map(({ y }) => Math.round(y)))].map((top) => boxes.filter(({ y }) => Math.round(y) === top).length);
@@ -31,7 +31,7 @@ for (const [width, height] of [[320, 568], [360, 640], [640, 360], [390, 844], [
     }
   });
 
-test('with four in the room, all eight are in sight without scrolling, except on small phones', async ({ newPlayer }) => {
+test('with four in the room, all sixteen are in sight without scrolling, except on small phones', async ({ newPlayer }) => {
   for (const [width, height] of [[390, 844], [768, 1024], [1024, 768], [1366, 768]] as const) {
     const page = await newPlayer({ viewport: { width, height } });
     await enter(page, snapshotOf(null, { phase: 'lobby', mode: 'klasik', seats: SEATS }));

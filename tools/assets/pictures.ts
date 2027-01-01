@@ -1,12 +1,12 @@
 // Photographs every token for the interface, with a transparent background: once on black and once on white, and the
-// difference tells how much of each pixel is token. Run beside `npm run dev`: node tools/assets/pictures.ts [address]
+// difference tells how much of each pixel is token. Run beside `npm run dev`: node tools/assets/pictures.ts [address] [names]
 import { createMatch, publicView } from '@juragan/engine';
 import { PIECES } from '@juragan/protocol';
 import { chromium } from '@playwright/test';
 import { mkdir, writeFile } from 'node:fs/promises';
 import '../../e2e/debug.ts';
 
-const address = process.argv[2] ?? 'http://localhost:8788';
+const [address = 'http://localhost:8788', ...only] = process.argv.slice(2);
 const folder = new URL('../../apps/web/src/pictures/', import.meta.url);
 /** Three times as large as it is ever shown. */
 const SIZE = 160;
@@ -16,17 +16,20 @@ const browser = await chromium.launch({ args: process.platform === 'win32' ? ['-
 const page = await browser.newPage({ viewport: { width: SHOT, height: SHOT } });
 await page.goto(`${address}/?debug&quality=rendah`);
 await page.locator('canvas.ready').waitFor({ timeout: 60_000 });
+// Without the interface the view moves to the middle, which takes a moment.
+await page.evaluate(() => document.querySelectorAll<HTMLElement>('#app > *:not(canvas)').forEach(({ style }) => (style.display = 'none')));
+await page.waitForTimeout(2000);
 const darkroom = await browser.newPage();
 await mkdir(folder, { recursive: true });
 
 const match = publicView(createMatch({ mode: 'cepat', players: ['a', 'b'] }, () => 0));
-for (const piece of PIECES) {
+for (const piece of PIECES.filter((one) => only.length === 0 || only.includes(one))) {
   const shots: string[] = [];
   for (const paper of ['#000000', '#ffffff']) {
     await page.evaluate(
       async ({ match, piece, other, paper }) => {
         const { stage, table } = window.__juragan;
-        for (const element of document.querySelectorAll<HTMLElement>('#app > *:not(canvas)')) element.style.display = 'none';
+        await table.bring([piece, other]);
         table.match!.settle(match, { pieces: [piece, other], me: -1, dice: null }, false);
         table.match!.update = () => true; // or it marks whose turn it is
         const group = table.world!.group;

@@ -149,7 +149,7 @@ export class Plaza {
   /** Who is in the room, and with which token. */
   cast(guests: readonly Guest[]): void {
     const same = guests.length === this.#walkers.length && guests.every(({ id }, i) => id === this.#walkers[i]!.id);
-    if (same && this.#tokens && guests.every(({ piece }, i) => this.#tokens!.list[i]!.model === this.#files.get(`${piece}.glb`)!.scene)) return;
+    if (same && this.#tokens && guests.every(({ piece }, i) => this.#tokens!.list[i]!.model === this.#files.get(`${piece}.glb`)?.scene)) return;
     for (const walker of this.#walkers) if (!guests.some(({ id }) => id === walker.id)) this.#leave(walker);
     const before = this.#walkers;
     this.#walkers = guests.map(({ id }) => before.find((walker) => walker.id === id) ?? { id, trail: null, ground: 0, x: Infinity, y: 0, z: 0, turn: 0 });

@@ -112,6 +112,15 @@ function settle(played: boolean): void {
   );
 }
 
+/** The characters in the room. */
+export const chosen = (): Piece[] => (room.value?.seats ?? []).map(({ piece }) => piece);
+
+/** A character has arrived that was still missing on the board or on the Plaza. */
+export function recast(): void {
+  if (queue.idle) settle(true); // or it happens after the event that is being played
+  if (strolling.peek() && room.peek()) table?.plaza?.cast(room.peek()!.seats);
+}
+
 /** Connects the store to a freshly built scene, or lets go of it. Without a scene the match goes on, only unseen. */
 export function attach(to: Table | null): void {
   leavePlaza();

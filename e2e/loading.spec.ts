@@ -1,5 +1,9 @@
 // The game on a poor line: whatever breaks off is asked for again, and a visit downloads no more than it needs.
+import { PIECES, type Piece } from '@juragan/protocol';
+import './debug';
+import { enter, moment, SEATS, show, snapshotOf } from './fake';
 import { create, ready } from './play';
+import { publicView } from '@juragan/engine';
 import { expect, test } from './fixtures';
 
 const board = (page: import('@playwright/test').Page) => page.locator('canvas.ready');
@@ -63,6 +67,34 @@ test('AC-8.5 the board is whole although every file breaks off four times on its
   const models = times.filter(([url]) => url.endsWith('.glb'));
   expect(models.length).toBeGreaterThan(15);
   for (const [url, time] of models) expect(time, url).toBe(5);
+});
+
+test('AC-2.7 only the characters in the room are downloaded, and one that is late takes its place on the board', async ({ page }) => {
+  const asked: string[] = [];
+  const list = PIECES.join('|');
+  page.on('request', (request) => {
+    const piece = new RegExp(`/assets/(${list})-[^/]*\\.glb`).exec(request.url())?.[1];
+    if (piece) asked.push(piece);
+  });
+  const seats = (...pieces: Piece[]) => pieces.map((piece, i) => ({ ...SEATS[i]!, piece }));
+  await enter(page, snapshotOf(null, { phase: 'lobby', seats: seats('kapibara', 'robot') }));
+  await expect.poll(() => [...asked].sort()).toEqual(['kapibara', 'robot']);
+
+  // Somebody changes their mind just before the match, and the line is slow.
+  let go = () => {};
+  const held = new Promise<void>((resolve) => (go = resolve));
+  await page.route(/\/assets\/penyu-.*\.glb$/, async (route) => (await held, route.continue()));
+  await show(page, snapshotOf(null, { phase: 'lobby', seats: seats('kapibara', 'penyu') }));
+  const match = publicView(moment((state, me) => state.step.type === 'roll' && state.turn === me, 'cepat', 2));
+  await show(page, snapshotOf(match, { seats: seats('kapibara', 'penyu') }));
+  const figures = () =>
+    page.evaluate(() => [0, 1].map((seat) => window.__juragan.table.world!.group.getObjectByName(`token-${seat}`)?.children[1]?.children.length ?? -1));
+  await expect.poll(figures).toContain(0);
+  expect(Math.max(...(await figures()))).toBeGreaterThan(0);
+  go();
+  await expect.poll(async () => Math.min(...(await figures()))).toBeGreaterThan(0);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  expect([...new Set(asked)].sort()).toEqual(['kapibara', 'penyu', 'robot']);
 });
 
 test('AC-2.12 on a good line nothing is asked for twice, at most eight files are under way, and nobody downloads the physics engine before going to the Plaza', async ({ page, browserName }) => {

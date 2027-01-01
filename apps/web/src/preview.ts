@@ -51,7 +51,7 @@ export function gains(before: PublicState, next: PublicState, seat: Seat): { com
   const found = { complete: [] as string[], buildable: [] as string[] };
   for (const [region, tiles] of Object.entries(REGION_TILES)) {
     const [had, has] = [owned(before, seat, region), owned(next, seat, region)];
-    const needs = needsToBuild(next.mode, region);
+    const needs = next.players[seat]!.lapped ? 1 : needsToBuild(next.mode, region);
     if (has > had && has === tiles.length) {
       found.complete.push(region);
       if (rulesOf(next.mode).regionAsOne && tiles.every((tile) => !next.tiles[tile]!.mortgaged)) found.buildable.push(region);

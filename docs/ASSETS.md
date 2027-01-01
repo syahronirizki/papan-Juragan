@@ -6,7 +6,7 @@ Written by `npm run assets`; do not edit by hand. `npm run assets:check` tests t
 
 - Bagel Fat One and Plus Jakarta Sans, both under the SIL Open Font License 1.1, from the `@fontsource` packages.
 
-**Total download:** 1326.9 kB, and 1372.8 kB of sound once the board is there.
+**Total download:** 1674.2 kB, and 1372.8 kB of sound once the board is there.
 
 ## Models
 
@@ -29,6 +29,7 @@ GLB with Meshopt compression. 1 unit is 1 tile, forward is +z, and the origin is
 | `rumah3.glb` | 240 | 0.59 × 0.24 × 0.21 | 8.2 kB |  |
 | `rumah4.glb` | 320 | 0.79 × 0.24 × 0.21 | 10.0 kB |  |
 | `hotel.glb` | 790 | 0.66 × 0.67 × 0.43 | 26.9 kB |  |
+| `landmark.glb` | 1222 | 0.50 × 0.98 × 0.50 | 31.0 kB |  |
 | `die.glb` | 296 | 0.30 × 0.30 × 0.30 | 6.0 kB |  |
 | `coin.glb` | 280 | 0.15 × 0.02 × 0.15 | 7.4 kB |  |
 | `becak.glb` | 1712 | 0.27 × 0.33 × 0.44 | 36.8 kB | idle, hop, cheer, slump |
@@ -39,6 +40,14 @@ GLB with Meshopt compression. 1 unit is 1 tile, forward is +z, and the origin is
 | `kancil.glb` | 1572 | 0.14 × 0.38 × 0.37 | 38.6 kB | idle, hop, cheer, slump |
 | `ondel.glb` | 1734 | 0.25 × 0.51 × 0.24 | 53.9 kB | idle, hop, cheer, slump |
 | `komodo.glb` | 1682 | 0.30 × 0.21 × 0.54 | 42.4 kB | idle, hop, cheer, slump |
+| `kapibara.glb` | 1632 | 0.18 × 0.33 × 0.39 | 38.2 kB | idle, hop, cheer, slump |
+| `balok.glb` | 1328 | 0.30 × 0.43 × 0.15 | 32.1 kB | idle, hop, cheer, slump |
+| `robot.glb` | 1748 | 0.30 × 0.42 × 0.20 | 42.1 kB | idle, hop, cheer, slump |
+| `kucing.glb` | 1656 | 0.24 × 0.33 × 0.20 | 42.3 kB | idle, hop, cheer, slump |
+| `orangutan.glb` | 1732 | 0.35 × 0.35 × 0.20 | 42.3 kB | idle, hop, cheer, slump |
+| `badak.glb` | 1780 | 0.20 × 0.26 × 0.43 | 43.1 kB | idle, hop, cheer, slump |
+| `penyu.glb` | 1554 | 0.47 × 0.19 × 0.46 | 38.6 kB | idle, hop, cheer, slump |
+| `pocong.glb` | 1584 | 0.19 × 0.42 × 0.19 | 37.8 kB | idle, hop, cheer, slump |
 | `market.glb` | 492 | 0.82 × 0.62 × 0.82 | 9.1 kB |  |
 | `lantern.glb` | 172 | 0.08 × 0.10 × 0.07 | 5.8 kB |  |
 | `coffee.glb` | 1440 | 1.61 × 1.12 × 1.61 | 24.2 kB |  |

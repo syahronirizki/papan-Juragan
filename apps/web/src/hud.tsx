@@ -1,6 +1,6 @@
 // Everything around the board during a match: who plays, what to do now, and the deed of a tile.
 // What is offered comes from legalActions, so nothing here knows the rules.
-import { afterSale, buildingSale, CARDS, HOTEL, legalActions, mortgageValue, needsToBuild, netWorth, redeemPrice, REGION_TILES, REGIONS, rentAt, rentFor, routeOf, RULES, rulesOf, tileAhead, TILES, transferFee, waitingFor, whyNot } from '@juragan/engine';
+import { afterSale, buildingSale, CARDS, legalActions, mortgageValue, needsToBuild, netWorth, redeemPrice, REGION_TILES, REGIONS, rentAt, rentFor, routeOf, RULES, rulesOf, tileAhead, TILES, transferFee, waitingFor, whyNot } from '@juragan/engine';
 import type { CityTile, Goods, Move, Obstacle, Option, PublicState, Seat, TaxTile, Trade } from '@juragan/engine';
 import { EMOTE_GAP, EMOTES, type Emote } from '@juragan/protocol';
 import { Fragment, type ComponentChildren } from 'preact';
@@ -527,7 +527,7 @@ function obstacles(state: PublicState, me: Seat, tile: number, possible: Propert
   for (const kind of MANAGE) {
     const obstacle = whyNot(state, me, kind, tile);
     if (possible.includes(kind) || obstacle === 'other' || obstacle === 'bare' || (kind === 'mortgage' && obstacle === 'mortgaged')) continue;
-    const why = obstacle === null ? t('whyWait') : t(WHY[obstacle], {
+    const why = obstacle === null ? t('whyWait') : t(inMode(state.mode, WHY[obstacle]), {
       short: money(costOf(state, kind, tile) - state.players[me]!.cash),
       ...(region && { region: REGIONS[region]!.name, n: needsToBuild(state.mode, region), has: REGION_TILES[region]!.filter((one) => state.tiles[one]!.owner === me).length }),
     });
@@ -642,7 +642,7 @@ function Deed({ state, me, tile }: { state: PublicState; me: Seat; tile: number 
         {why.map((text) => (
           <p key={text}>{text}</p>
         ))}
-        {info.type === 'city' && maxLevel === HOTEL && <p>{stock(state)}</p>}
+        {info.type === 'city' && stock(state) && <p>{stock(state)}</p>}
       </div>
       <div class="tray">
         {kinds.map((kind) => (

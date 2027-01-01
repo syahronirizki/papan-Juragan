@@ -56,6 +56,9 @@ const glass = (glow = 1): Look => ({ color: '#86A9BA', rough: 0.25, window: glow
 /** Not every window is lit, and none twice as bright as the next: always the same for the same seat. */
 const lit = (seat: number): Look => glass([1, 0.75, 0.15, 0.9, 0.6, 1, 0.1, 0.85][(seat * 5 + (seat >> 2)) % 8]!);
 
+/** A box that stands on the ground, with sharp edges: 12 triangles, for what is thin or many. */
+const slat = (w: number, h: number, d: number) => new BoxGeometry(w, h, d).translate(0, h / 2, 0);
+
 // ---------------------------------------------------------------- Board
 
 /** An enamel plate: a rolled edge around a flat face. The face is painted in the shader, from its uv. */
@@ -272,6 +275,34 @@ function hotel(): Part {
 }
 
 // ---------------------------------------------------------------- Around the board
+
+/** A tower like a tumpeng, the cone of yellow rice for a feast: on a tray, in tiers of lit windows, with a cap of banana leaf and a chilli on top. */
+function landmark(): Part {
+  const rice: Look = { color: '#EDBE45', rough: 0.55 };
+  const part = new Part()
+    .add(drum(0.25, 0.235, 0.05, 24), ACCENT)
+    .add(drum(0.232, 0.232, 0.012, 24), ENAMEL, [0, 0.05, 0]);
+  const radius = (y: number) => 0.19 - (y - 0.06) * 0.2;
+  for (let tier = 0; tier < 4; tier++) {
+    const [low, high] = [0.06 + tier * 0.16, 0.06 + tier * 0.16 + 0.135];
+    part.add(drum(radius(high), radius(low), 0.135, 16, true), rice, [0, low, 0]);
+    part.add(drum(radius(high) + 0.022, radius(high) + 0.022, 0.025, 16), ACCENT, [0, high, 0]);
+    const windows = 10 - tier * 2;
+    for (let i = 0; i < windows; i++) {
+      const a = ((i + (tier % 2) / 2) / windows) * Math.PI * 2;
+      const r = radius(low + 0.06);
+      part.add(panel(0.036, 0.072, 0.006), lit(tier * 11 + i), [Math.sin(a) * r, low + 0.032, Math.cos(a) * r], [0, a, 0]);
+    }
+  }
+  // The side dishes: little domes around the foot.
+  for (let i = 0; i < 9; i++) {
+    const a = ((i + 0.5) / 9) * Math.PI * 2;
+    part.add(new SphereGeometry(0.026, 6, 3, 0, Math.PI * 2, 0, Math.PI / 2), [PANDAN, SAMBAL, WALL][i % 3]!, [Math.sin(a) * 0.208, 0.06, Math.cos(a) * 0.208]);
+  }
+  return part
+    .add(drum(0.006, radius(0.7) + 0.012, 0.2, 10), PANDAN, [0, 0.7, 0])
+    .add(ball(0.02, 0.05, 0.02, 7), SAMBAL, [0, 0.925, 0]);
+}
 
 function market(): Part {
   const part = new Part();
@@ -583,6 +614,236 @@ function komodo(): Record<string, Part> {
   return { body, head };
 }
 
+/** Calm whatever happens, with an orange on its head. */
+function kapibara(): Record<string, Part> {
+  const fur: Look = { color: '#A0714A', rough: 0.9 };
+  const dark: Look = { color: '#6E4729', rough: 0.9 };
+  const body = new Part()
+    .add(ball(0.09, 0.083, 0.135, 14), fur, [0, 0.112, -0.035])
+    .add(ball(0.072, 0.07, 0.07, 10), fur, [0, 0.135, 0.06]);
+  for (const x of [-0.048, 0.048]) for (const z of [-0.105, 0.055]) body.add(drum(0.026, 0.021, 0.06, 7), dark, [x, 0, z]).add(ball(0.025, 0.012, 0.032, 7), dark, [x, 0.011, z + 0.008]);
+  const head = new Part('paint', [0, 0.16, 0.085])
+    .add(ball(0.06, 0.058, 0.066, 12), fur, [0, 0.2, 0.105])
+    // The long square muzzle, nearly as high as the forehead.
+    .add(block(0.092, 0.1, 0.12, 0.022), fur, [0, 0.145, 0.157])
+    .add(block(0.066, 0.03, 0.05, 0.012), { color: '#84583A', rough: 0.9 }, [0, 0.2185, 0.1955])
+    .add(block(0.05, 0.004, 0.004, 0.001), dark, [0, 0.178, 0.2155])
+    .add(block(0.004, 0.036, 0.004, 0.001), dark, [0, 0.18, 0.2155])
+    .add(ball(0.034, 0.031, 0.034, 12), { color: '#F08A1D', rough: 0.55 }, [0, 0.284, 0.1])
+    .add(drum(0.003, 0.004, 0.014, 5), TIMBER, [0, 0.312, 0.1])
+    .add(ball(0.02, 0.004, 0.01, 6), PANDAN, [0.018, 0.322, 0.1], [0, 0.4, 0.35]);
+  for (const side of [-1, 1]) {
+    head.add(ball(0.013, 0.014, 0.009, 7), dark, [side * 0.047, 0.248, 0.07], [0, 0, -side * 0.5]);
+    // Eyes half shut, high up and far back.
+    head.add(ball(0.006, 0.008, 0.011, 7), INK, [side * 0.0535, 0.228, 0.126]).add(ball(0.008, 0.006, 0.014, 6), dark, [side * 0.0525, 0.236, 0.125]);
+    head.add(ball(0.006, 0.0035, 0.003, 5), INK, [side * 0.02, 0.2335, 0.2205], [0, 0, side * 0.5]);
+  }
+  return { body, head };
+}
+
+/** A child put together from toy blocks: an arch for legs, a painted block in a batik pattern, a wooden ball and a roof for a hat. */
+function balok(): Record<string, Part> {
+  const beech: Look = { color: '#E2B87C', rough: 0.6 };
+  const indigo: Look = { color: '#2C4A86', rough: 0.55 };
+  const gold: Look = { color: '#E8B23A', rough: 0.5 };
+  // The arch, as it is in every box of blocks.
+  const outline = new Shape();
+  outline.moveTo(-0.085, 0).lineTo(-0.085, 0.1).lineTo(0.085, 0.1).lineTo(0.085, 0).lineTo(0.036, 0);
+  outline.absarc(0, 0, 0.036, 0, Math.PI, false);
+  const arch = flat(new ExtrudeGeometry(outline, { depth: 0.1, bevelEnabled: false, curveSegments: 10 }).translate(0, 0, -0.05));
+  const body = new Part()
+    .add(arch, PANDAN)
+    .add(block(0.155, 0.13, 0.1, 0.012), indigo, [0, 0.1, 0])
+    .add(block(0.16, 0.018, 0.105, 0.004), gold, [0, 0.1, 0]);
+  // Kawung: four petals around a point, on both sides.
+  for (const side of [0, Math.PI])
+    for (const [x, y] of [[-0.045, 0.172], [0, 0.172], [0.045, 0.172], [-0.0225, 0.142], [0.0225, 0.142], [-0.0225, 0.205], [0.0225, 0.205]] as const)
+      for (let i = 0; i < 4; i++)
+        body.add(new CircleGeometry(0.0075, 5).scale(1.35, 0.7, 1).translate(0.0095, 0, 0).rotateZ(Math.PI / 4 + (i * Math.PI) / 2).translate(x, y, 0.0512), gold, [0, 0, 0], [0, side, 0]);
+  for (const side of [-1, 1]) {
+    body.add(drum(0.017, 0.017, 0.085, 9).translate(0, -0.085, 0), beech, [side * 0.09, 0.215, 0], [0, 0, side * 0.42]);
+    body.add(ball(0.023, 0.023, 0.023, 8), SAMBAL, [side * 0.128, 0.13, 0]);
+  }
+  const head = new Part('paint', [0, 0.235, 0])
+    .add(drum(0.022, 0.022, 0.02, 9), beech, [0, 0.228, 0])
+    .add(ball(0.066, 0.062, 0.062, 14), beech, [0, 0.302, 0])
+    .add(hip(0.18, 0.15, 0.085, 0.04), SAMBAL, [0, 0.344, 0])
+    .add(block(0.184, 0.012, 0.154, 0.004), gold, [0, 0.337, 0])
+    .add(ball(0.0075, 0.007, 0.006, 6), SAMBAL, [0, 0.294, 0.063])
+    .add(new TorusGeometry(0.02, 0.0028, 4, 8, Math.PI * 0.8).rotateZ(Math.PI * 1.1), INK, [0, 0.289, 0.0575], [0.2, 0, 0]);
+  for (const side of [-1, 1]) head.add(ball(0.0085, 0.011, 0.005, 7), INK, [side * 0.024, 0.308, 0.0575]).add(ball(0.011, 0.007, 0.004, 6), { color: '#E58A6A' }, [side * 0.039, 0.288, 0.0495]);
+  return { body, head };
+}
+
+/** A tin for kerupuk that learned to walk: the window shows what is left, the lid is its head, and bottle caps are its feet. */
+function robot(): Record<string, Part> {
+  const tin: Look = { color: '#C9402B', rough: 0.35 };
+  const cracker: Look = { color: '#F2DDB0', rough: 0.9 };
+  const body = new Part()
+    .add(drum(0.088, 0.088, 0.16, 18), tin, [0, 0.07, 0])
+    .add(drum(0.093, 0.093, 0.016, 18), LAMP, [0, 0.066, 0])
+    .add(drum(0.093, 0.093, 0.016, 18), LAMP, [0, 0.218, 0])
+    .add(drum(0.05, 0.05, 0.02, 16).rotateX(Math.PI / 2), STEEL, [0, 0.15, 0.072])
+    .add(drum(0.041, 0.041, 0.012, 16).rotateX(Math.PI / 2), glass(0.45), [0, 0.15, 0.085]);
+  for (const [x, y] of [[-0.016, 0.135], [0.017, 0.14], [0.001, 0.164]] as const) body.add(new TorusGeometry(0.012, 0.0055, 4, 8), cracker, [x, y, 0.099]);
+  for (const side of [-1, 1]) {
+    body.add(drum(0.011, 0.011, 0.055, 7), STEEL, [side * 0.04, 0.018, 0]).add(drum(0.03, 0.036, 0.02, 10), COBALT, [side * 0.04, 0, 0.012]);
+    body.add(along([[side * 0.082, 0.19, 0, 0.011], [side * 0.125, 0.185, 0.004, 0.011], [side * 0.138, 0.14, 0.02, 0.011], [side * 0.128, 0.11, 0.045, 0.011]], 8, 6), STEEL);
+    body.add(new TorusGeometry(0.018, 0.007, 5, 9, Math.PI * 1.45).rotateZ(Math.PI * 0.78), LAMP, [side * 0.126, 0.096, 0.056]);
+  }
+  const head = new Part('paint', [0, 0.235, 0])
+    .add(drum(0.03, 0.03, 0.022, 10), STEEL, [0, 0.232, 0])
+    .add(drum(0.07, 0.08, 0.075, 16), ENAMEL, [0, 0.252, 0])
+    .add(new SphereGeometry(0.07, 16, 5, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.55, 1), tin, [0, 0.327, 0])
+    .add(drum(0.004, 0.004, 0.045, 5), STEEL, [0, 0.362, 0])
+    .add(ball(0.013, 0.013, 0.013, 8), { ...LAMP, window: 1 }, [0, 0.412, 0])
+    .add(block(0.05, 0.008, 0.01, 0.003), INK, [0, 0.265, 0.075]);
+  for (const side of [-1, 1]) {
+    head.add(drum(0.021, 0.021, 0.014, 12).rotateX(Math.PI / 2), STEEL, [side * 0.028, 0.3, 0.064]).add(drum(0.015, 0.015, 0.006, 10).rotateX(Math.PI / 2), { color: '#FFE6A3', window: 0.9 }, [side * 0.028, 0.3, 0.077]);
+    head.add(ball(0.0065, 0.0065, 0.004, 6), INK, [side * 0.026, 0.3, 0.084]);
+    head.add(drum(0.014, 0.014, 0.014, 8).rotateZ(Math.PI / 2), LAMP, [side * 0.085 + 0.007, 0.29, 0]);
+  }
+  return { body, head };
+}
+
+/** The orange cat of every warung, who owns the place. */
+function kucing(): Record<string, Part> {
+  const fur: Look = { color: '#E88B2E', rough: 0.85 };
+  const stripe: Look = { color: '#B95F16', rough: 0.85 };
+  const white: Look = { color: '#FBF3E4', rough: 0.85 };
+  const body = new Part()
+    .add(ball(0.078, 0.095, 0.083, 11), fur, [0, 0.095, -0.025])
+    .add(ball(0.05, 0.07, 0.036, 8), white, [0, 0.108, 0.036])
+    .add(along([[0.03, 0.03, -0.09, 0.014], [0.1, 0.022, -0.085, 0.017], [0.128, 0.022, -0.01, 0.017], [0.095, 0.022, 0.06, 0.016]], 9, 6), fur)
+    .add(ball(0.019, 0.018, 0.024, 7), white, [0.09, 0.022, 0.068]);
+  for (const side of [-1, 1]) {
+    body.add(drum(0.018, 0.02, 0.1, 8), fur, [side * 0.03, 0, 0.046]).add(ball(0.022, 0.014, 0.028, 7), white, [side * 0.03, 0.013, 0.058]);
+    body.add(ball(0.03, 0.045, 0.05, 7), fur, [side * 0.062, 0.045, -0.01]);
+    for (const y of [0.1, 0.135]) body.add(ball(0.006, 0.008, 0.045, 6), stripe, [side * 0.0745, y, -0.035]);
+  }
+  const head = new Part('paint', [0, 0.19, 0])
+    .add(ball(0.074, 0.062, 0.062, 12), fur, [0, 0.24, 0.018])
+    .add(ball(0.032, 0.021, 0.02, 9), white, [0, 0.221, 0.07])
+    .add(ball(0.0075, 0.005, 0.005, 6), { color: '#D8617A' }, [0, 0.233, 0.0885]);
+  for (const x of [-0.019, 0, 0.019]) head.add(ball(0.0055, 0.007, 0.028, 6), stripe, [x, 0.295 - Math.abs(x) * 0.12, 0.022]);
+  for (const side of [-1, 1]) {
+    head.add(new ConeGeometry(0.027, 0.05, 4), fur, [side * 0.045, 0.304, 0.01], [0, Math.PI / 4, -side * 0.25]).add(new ConeGeometry(0.015, 0.032, 4), { color: '#E9A08F' }, [side * 0.044, 0.301, 0.0215], [0.1, Math.PI / 4, -side * 0.25]);
+    // Looks as if you owed rent.
+    head.add(ball(0.0145, 0.013, 0.007, 8), { color: '#BFD45A', rough: 0.3 }, [side * 0.03, 0.25, 0.071]).add(ball(0.005, 0.011, 0.004, 6), INK, [side * 0.029, 0.25, 0.0775]);
+    head.add(ball(0.0175, 0.0065, 0.009, 7), fur, [side * 0.03, 0.2615, 0.0715], [0, 0, side * 0.22]);
+    for (const y of [0.217, 0.227]) head.add(slat(0.045, 0.0018, 0.0018), white, [side * 0.052, y, 0.075], [0, side * 0.35, side * (y - 0.222) * 20]);
+  }
+  return { body, head };
+}
+
+/** Long arms, a fringe of red hair, and the wide cheeks of a grown male. */
+function orangutan(): Record<string, Part> {
+  const hair: Look = { color: '#B4521C', rough: 0.95 };
+  const light: Look = { color: '#D0702E', rough: 0.95 };
+  const skin: Look = { color: '#5B4138', rough: 0.8 };
+  const body = new Part().add(ball(0.09, 0.1, 0.078, 12), hair, [0, 0.1, -0.015]).add(ball(0.058, 0.065, 0.035, 9), light, [0, 0.108, 0.04]);
+  for (const side of [-1, 1]) {
+    body.add(along([[side * 0.065, 0.185, 0, 0.03], [side * 0.13, 0.155, 0.01, 0.031], [side * 0.145, 0.08, 0.035, 0.028], [side * 0.125, 0.025, 0.06, 0.02]], 8, 7), hair);
+    body.add(ball(0.023, 0.016, 0.03, 7), skin, [side * 0.122, 0.015, 0.072]);
+    body.add(ball(0.036, 0.035, 0.052, 8), hair, [side * 0.05, 0.035, 0.035]).add(ball(0.022, 0.014, 0.034, 7), skin, [side * 0.054, 0.014, 0.08]);
+  }
+  const head = new Part('paint', [0, 0.205, 0.01])
+    .add(ball(0.062, 0.062, 0.056, 12), hair, [0, 0.262, 0.01])
+    .add(ball(0.07, 0.05, 0.016, 12), skin, [0, 0.253, 0.051])
+    .add(ball(0.036, 0.028, 0.026, 10), { color: '#8A675A', rough: 0.8 }, [0, 0.232, 0.071])
+    .add(ball(0.02, 0.003, 0.004, 6), INK, [0, 0.226, 0.0965])
+    .add(ball(0.03, 0.03, 0.02, 8), light, [0, 0.196, 0.05]);
+  for (let i = 0; i < 5; i++) head.add(new ConeGeometry(0.013, 0.045, 5), i % 2 ? light : hair, [(i - 2) * 0.017, 0.326 - Math.abs(i - 2) * 0.006, 0.014], [0.25, 0, -(i - 2) * 0.28]);
+  for (const side of [-1, 1]) {
+    head.add(ball(0.011, 0.01, 0.006, 7), ENAMEL, [side * 0.021, 0.269, 0.0655]).add(ball(0.0065, 0.0075, 0.005, 6), INK, [side * 0.02, 0.269, 0.07]);
+    head.add(ball(0.003, 0.004, 0.003, 5), INK, [side * 0.007, 0.245, 0.0945]);
+  }
+  return { body, head };
+}
+
+/** The rhino of Java, with one horn and a hide that looks like armour. */
+function badak(): Record<string, Part> {
+  const hide: Look = { color: '#8B9199', rough: 0.9 };
+  const fold: Look = { color: '#717780', rough: 0.9 };
+  const horn: Look = { color: '#EFE6D2', rough: 0.5 };
+  const body = new Part()
+    .add(ball(0.095, 0.085, 0.145, 12), hide, [0, 0.155, -0.035])
+    .add(ball(0.1, 0.09, 0.05, 11), fold, [0, 0.16, 0.035])
+    .add(ball(0.099, 0.089, 0.05, 11), fold, [0, 0.157, -0.105])
+    .add(ball(0.101, 0.086, 0.062, 11), hide, [0, 0.16, -0.035])
+    .add(drum(0.004, 0.007, 0.06, 5).translate(0, -0.06, 0), fold, [0, 0.17, -0.178], [0.35, 0, 0]);
+  for (const x of [-0.055, 0.055])
+    for (const z of [-0.115, 0.045]) {
+      body.add(drum(0.032, 0.028, 0.1, 7), hide, [x, 0, z]);
+      for (const toe of [-1, 0, 1]) body.add(ball(0.009, 0.009, 0.007, 5), horn, [x + toe * 0.015, 0.009, z + 0.027 - Math.abs(toe) * 0.004]);
+    }
+  const head = new Part('paint', [0, 0.17, 0.07])
+    .add(ball(0.06, 0.06, 0.06, 11), hide, [0, 0.172, 0.088])
+    .add(ball(0.045, 0.042, 0.072, 11), hide, [0, 0.148, 0.15], [0.3, 0, 0])
+    .add(ball(0.036, 0.026, 0.026, 9), fold, [0, 0.13, 0.2])
+    .add(new ConeGeometry(0.019, 0.085, 8), horn, [0, 0.212, 0.196], [-0.3, 0, 0]);
+  for (const side of [-1, 1]) {
+    head.add(ball(0.016, 0.03, 0.009, 7), fold, [side * 0.045, 0.236, 0.075], [0, 0, -side * 0.35]);
+    head.add(ball(0.007, 0.009, 0.009, 6), INK, [side * 0.043, 0.177, 0.145]).add(ball(0.005, 0.005, 0.003, 5), INK, [side * 0.017, 0.138, 0.2235]);
+  }
+  return { body, head };
+}
+
+/** A sea turtle on its way to the beach. */
+function penyu(): Record<string, Part> {
+  const skin: Look = { color: '#7FB77A', rough: 0.7 };
+  const spot: Look = { color: '#4E8A57', rough: 0.7 };
+  const shell: Look = { color: '#8A5A2E', rough: 0.5 };
+  const plate: Look = { color: '#B98240', rough: 0.45 };
+  const body = new Part()
+    .add(new SphereGeometry(1, 16, 7, 0, Math.PI * 2, 0, Math.PI / 2).scale(0.13, 0.105, 0.155), shell, [0, 0.07, -0.01])
+    .add(drum(1, 0.9, 0.022, 18).scale(0.138, 1, 0.163), plate, [0, 0.055, -0.01])
+    .add(drum(0.85, 0.6, 0.058, 14).scale(0.13, 1, 0.155), { color: '#EBD9A4', rough: 0.7 }, [0, 0, -0.01])
+    .add(new ConeGeometry(0.014, 0.05, 5).rotateX(-Math.PI / 2), skin, [0, 0.05, -0.185]);
+  // Six-sided plates on the shell: one on top, six around it.
+  const scute = (around: number, down: number, size: number) => {
+    const [x, y, z] = [Math.sin(down) * Math.sin(around) * 0.13, Math.cos(down) * 0.105, Math.sin(down) * Math.cos(around) * 0.155];
+    body.add(drum(size * 0.72, size, 0.008, 6), plate, [x, 0.066 + y, z - 0.01], [Math.cos(around) * down * 0.85, 0, -Math.sin(around) * down * 0.85]);
+  };
+  scute(0, 0, 0.042);
+  for (let i = 0; i < 6; i++) scute((i / 6) * Math.PI * 2, 0.86, 0.036);
+  for (const side of [-1, 1]) {
+    body.add(ball(0.082, 0.012, 0.034, 9), skin, [side * 0.165, 0.04, 0.068], [0, side * 0.55, side * -0.2]).add(ball(0.045, 0.006, 0.016, 7), spot, [side * 0.17, 0.05, 0.068], [0, side * 0.55, side * -0.2]);
+    body.add(ball(0.045, 0.011, 0.026, 8), skin, [side * 0.105, 0.032, -0.135], [0, side * -0.7, side * -0.15]);
+  }
+  const head = new Part('paint', [0, 0.085, 0.13])
+    .add(along([[0, 0.07, 0.11, 0.02], [0, 0.088, 0.145, 0.029], [0, 0.118, 0.18, 0.029], [0, 0.13, 0.2, 0.02]], 6, 8), skin)
+    .add(ball(0.045, 0.042, 0.05, 12), skin, [0, 0.142, 0.205])
+    .add(ball(0.022, 0.006, 0.02, 7), spot, [0, 0.182, 0.2])
+    .add(ball(0.023, 0.003, 0.005, 6), INK, [0, 0.129, 0.25]);
+  for (const side of [-1, 1]) head.add(ball(0.012, 0.014, 0.01, 8), ENAMEL, [side * 0.031, 0.154, 0.2335]).add(ball(0.007, 0.0095, 0.006, 6), INK, [side * 0.033, 0.154, 0.2415]);
+  return { body, head };
+}
+
+/** The ghost from the graveyard, wrapped in white and tied at both ends. It has always hopped. */
+function pocong(): Record<string, Part> {
+  const sheetWhite: Look = { color: '#F4F1E8', rough: 0.9 };
+  const shade: Look = { color: '#D9D4C6', rough: 0.9 };
+  const rope: Look = { color: '#B99A63', rough: 0.9 };
+  const turned = (points: [number, number][]) => new LatheGeometry(points.map(([x, y]) => new Vector2(x, y)), 14);
+  const body = new Part()
+    .add(turned([[0, 0], [0.062, 0], [0.07, 0.014], [0.05, 0.036], [0.066, 0.06], [0.086, 0.12], [0.092, 0.18], [0.08, 0.235], [0, 0.24]]), sheetWhite)
+    .add(new TorusGeometry(0.052, 0.008, 4, 12).rotateX(Math.PI / 2), rope, [0, 0.037, 0])
+    .add(new TorusGeometry(0.088, 0.007, 4, 14).rotateX(Math.PI / 2), rope, [0, 0.14, 0]);
+  // Folds of the cloth, wound upwards.
+  for (let i = 0; i < 4; i++) body.add(new TorusGeometry(0.086 - Math.abs(i - 2) * 0.004, 0.004, 3, 10, Math.PI * 1.1).rotateX(Math.PI / 2), shade, [0, 0.108 + i * 0.03, 0], [0.16, i * 1.9, 0.1]);
+  const head = new Part('paint', [0, 0.235, 0])
+    .add(turned([[0, 0.222], [0.07, 0.226], [0.082, 0.262], [0.08, 0.305], [0.056, 0.345], [0.021, 0.368], [0.024, 0.385], [0.045, 0.418], [0.03, 0.424], [0, 0.404]]), sheetWhite)
+    .add(new TorusGeometry(0.023, 0.0075, 5, 12).rotateX(Math.PI / 2), rope, [0, 0.371, 0])
+    .add(ball(0.056, 0.05, 0.02, 12), { color: '#B9C7A2', rough: 0.8 }, [0, 0.288, 0.066])
+    .add(ball(0.0125, 0.014, 0.005, 8), INK, [0, 0.262, 0.0835]);
+  for (const side of [-1, 1]) {
+    head.add(ball(0.0155, 0.018, 0.007, 8), INK, [side * 0.022, 0.296, 0.0815]).add(ball(0.0045, 0.005, 0.003, 5), ENAMEL, [side * 0.022 + 0.004, 0.302, 0.0885]);
+    head.add(ball(0.009, 0.006, 0.004, 6), { color: '#DE8F86' }, [side * 0.038, 0.273, 0.079]);
+  }
+  return { body, head };
+}
+
 /** `sway`: boats and carts rock while waiting. `spin`: wheels roll in a hop; heads nod instead. */
 function clips({ sway = 0, spin = false }): NonNullable<Model['clips']> {
   const nod = (angle: number, seconds: number): Turns => [[0, 0, 0, 0], [seconds / 2, angle, 0, 0], [seconds, 0, 0, 0]];
@@ -622,8 +883,6 @@ const token = (parts: Record<string, Part>, moves: Parameters<typeof clips>[0]):
 
 /** The Plaza has units of its own, in which the physics works. Here everything is in tiles. */
 const u = (units: number) => units / PLAZA_UNITS;
-/** A box that stands on the ground, with sharp edges: 12 triangles, for what is thin or many. */
-const slat = (w: number, h: number, d: number) => new BoxGeometry(w, h, d).translate(0, h / 2, 0);
 
 /** The square itself: grass with paved paths, a ring around the tree. The top of the paving is at 0.06. */
 function alun(): Part {
@@ -789,6 +1048,7 @@ export const MODELS: Record<string, Model> = {
   rumah3: { stage: 'buildings', maxTriangles: 900, parts: { rumah3: rumah(3) } },
   rumah4: { stage: 'buildings', maxTriangles: 1200, parts: { rumah4: rumah(4) } },
   hotel: { stage: 'buildings', maxTriangles: 1500, parts: { hotel: hotel() } },
+  landmark: { stage: 'buildings', maxTriangles: 1800, parts: { landmark: landmark() } },
   die: { stage: 'tokens', maxTriangles: 320, parts: { die: die() }, centred: true },
   coin: { stage: 'tokens', maxTriangles: 300, parts: { coin: coin() } },
   becak: token(becak(), { sway: 0.015, spin: true }),
@@ -799,6 +1059,14 @@ export const MODELS: Record<string, Model> = {
   kancil: token(kancil(), {}),
   ondel: token(ondel(), {}),
   komodo: token(komodo(), {}),
+  kapibara: token(kapibara(), {}),
+  balok: token(balok(), {}),
+  robot: token(robot(), {}),
+  kucing: token(kucing(), {}),
+  orangutan: token(orangutan(), {}),
+  badak: token(badak(), {}),
+  penyu: token(penyu(), {}),
+  pocong: token(pocong(), {}),
   market: { stage: 'surroundings', maxTriangles: 700, parts: { market: market() } },
   lantern: { stage: 'surroundings', maxTriangles: 200, parts: { lantern: lantern() } },
   coffee: { stage: 'surroundings', maxTriangles: 2000, parts: coffee() },

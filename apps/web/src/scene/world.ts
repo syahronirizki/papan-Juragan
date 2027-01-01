@@ -51,11 +51,11 @@ const LETTERED = lettered(board.tiles);
 const TRAY = 10.3;
 const SEA = 7.85;
 /**
- * What stands on a tile, by level: shops, or in Klasik one to four houses and a hotel. `feet` is how high the foot of a
+ * What stands on a tile, by level: shops and in Normal a Landmark above them, or in Klasik one to four houses and a hotel. `feet` is how high the foot of a
  * flag is in each. The pole goes through the roof, so that the cloth is just above it.
  */
 const BUILDINGS = {
-  shops: { names: ['warung', 'ruko', 'pasar', 'mal'], feet: [0, 0.17, 0.22, 0.42] },
+  shops: { names: ['warung', 'ruko', 'pasar', 'mal', 'landmark'], feet: [0, 0.17, 0.22, 0.42, 0.62] },
   houses: { names: ['rumah1', 'rumah2', 'rumah3', 'rumah4', 'hotel'], feet: [0.1, 0.1, 0.1, 0.1, 0.3] },
 } as const;
 type Style = keyof typeof BUILDINGS;

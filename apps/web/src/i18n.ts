@@ -36,6 +36,14 @@ const id = {
   kancil: 'Kancil',
   ondel: 'Ondel-ondel',
   komodo: 'Komodo',
+  kapibara: 'Kapibara',
+  balok: 'Balok',
+  robot: 'Robot kaleng',
+  kucing: 'Kucing oren',
+  orangutan: 'Orang utan',
+  badak: 'Badak',
+  penyu: 'Penyu',
+  pocong: 'Pocong',
   length: 'Lama main',
   cepat: 'Cepat',
   normal: 'Normal',
@@ -246,6 +254,7 @@ const id = {
   hintBuy: 'Kalau tidak kamu beli, petak ini dilelang dan semua orang boleh menawar.',
   hintAuction: 'Tawaran tertinggi menang. Waktu mulai lagi setiap ada tawaran baru.',
   hintBuild: 'Kamu punya dua kota di satu wilayah, jadi bisa membangun. Sewanya naik banyak.',
+  hintBuildNormal: 'Kamu punya dua kota di satu wilayah, atau sudah lewat Gajian, jadi bisa membangun. Sewanya naik banyak.',
   hintBuildKlasik: 'Kamu punya seluruh wilayah, jadi bisa membangun. Sewanya naik banyak.',
   hintTrade: 'Kurang satu kota lagi untuk seluruh wilayah, dan pemiliknya pemain lain. Tawarkan sesuatu lewat Tukar.',
   hintDebt: 'Kalau waktunya habis, yang termurah dijual lebih dulu. Lebih baik pilih sendiri.',
@@ -317,6 +326,7 @@ const id = {
   level3: 'Pasar',
   level4: 'Mal',
   level5: 'Hotel',
+  level5Normal: 'Landmark',
   level1Klasik: '1 rumah',
   level2Klasik: '2 rumah',
   level3Klasik: '3 rumah',
@@ -327,6 +337,7 @@ const id = {
   // ---- Why something on a deed is not possible, after its name and a colon
   whyFull: 'sudah paling tinggi.',
   whyRegion: 'perlu {n} kota di {region}, kamu punya {has}.',
+  whyRegionNormal: 'perlu {n} kota di {region}, atau lewat Gajian dulu.',
   whyMortgaged: 'kota ini digadaikan, jadi tebus dulu.',
   whyRegionMortgaged: 'ada kota di {region} yang digadaikan.',
   whyEven: 'kota lain di {region} lebih dulu.',
@@ -427,6 +438,7 @@ const id = {
   helpBuyText: 'Petak yang belum ada pemiliknya boleh dibeli. Kalau tidak, petak itu dilelang mulai {start}, dan semua orang boleh ikut.',
   helpBuild: 'Membangun',
   helpBuildText: 'Dengan dua kota di satu wilayah kamu bisa membangun: warung, ruko, pasar, mal. Bangun merata, dan punya seluruh wilayah membuat sewa lebih mahal.',
+  helpBuildTextNormal: 'Setelah sekali lewat Gajian kamu boleh membangun di semua kotamu: warung, ruko, pasar, mal, lalu Landmark. Sebelum itu perlu dua kota di satu wilayah, dan bangunnya merata. Punya seluruh wilayah membuat sewa lebih mahal.',
   helpBuildTextKlasik: 'Kamu bisa membangun kalau seluruh wilayah milikmu dan tidak ada yang digadaikan: sampai empat rumah di tiap kota, lalu sebuah hotel. Bangun merata. Bank punya {houses} rumah dan {hotels} hotel. Kalau habis, tunggu sampai ada yang dijual. Selama tanahnya masih kosong, sewa di wilayah itu dua kali lipat.',
   helpTrade: 'Tukar-menukar',
   helpTradeText: 'Di giliranmu, tawarkan petak, uang atau kartu Jalan Tikus sampai 3 kali. Kota yang ada bangunannya tidak bisa ditukar.',
@@ -528,6 +540,14 @@ const en: Record<TextKey, string> = {
   kancil: 'Mouse-deer',
   ondel: 'Ondel-ondel giant',
   komodo: 'Komodo dragon',
+  kapibara: 'Capybara',
+  balok: 'Toy-block kid',
+  robot: 'Tin robot',
+  kucing: 'Orange cat',
+  orangutan: 'Orangutan',
+  badak: 'Rhino',
+  penyu: 'Sea turtle',
+  pocong: 'Pocong ghost',
   length: 'Length',
   cepat: 'Quick',
   normal: 'Normal',
@@ -729,6 +749,7 @@ const en: Record<TextKey, string> = {
   hintBuy: 'If you do not buy it, this tile is auctioned and everybody may bid.',
   hintAuction: 'The highest bid wins. The clock starts again with every new bid.',
   hintBuild: 'You own two cities in one region, so you can build. Rent goes up a lot.',
+  hintBuildNormal: 'You own two cities in one region, or have passed Payday, so you can build. Rent goes up a lot.',
   hintBuildKlasik: 'You own a whole region, so you can build. Rent goes up a lot.',
   hintTrade: 'You lack one city for a whole region, and another player owns it. Offer something for it with Trade.',
   hintDebt: 'When the time is up, the cheapest things are sold first. Better choose yourself.',
@@ -798,6 +819,7 @@ const en: Record<TextKey, string> = {
   level3: 'Market',
   level4: 'Mall',
   level5: 'Hotel',
+  level5Normal: 'Landmark',
   level1Klasik: '1 house',
   level2Klasik: '2 houses',
   level3Klasik: '3 houses',
@@ -807,6 +829,7 @@ const en: Record<TextKey, string> = {
   deedText: 'What the deed says',
   whyFull: 'as high as it gets.',
   whyRegion: 'takes {n} cities in {region}, you own {has}.',
+  whyRegionNormal: 'takes {n} cities in {region}, or passing Payday first.',
   whyMortgaged: 'this city is mortgaged, so redeem it first.',
   whyRegionMortgaged: 'a city in {region} is mortgaged.',
   whyEven: 'another city in {region} comes first.',
@@ -902,6 +925,7 @@ const en: Record<TextKey, string> = {
   helpBuyText: 'You may buy a tile that nobody owns. If you do not, it is auctioned from {start}, and everybody may join in.',
   helpBuild: 'Building',
   helpBuildText: 'With two cities in one region you can build: food stall, shophouse, market, mall. Build evenly. Owning the whole region makes rent higher still.',
+  helpBuildTextNormal: 'Once you have passed Payday you can build in every city you own: food stall, shophouse, market, mall, then a Landmark. Before that it takes two cities in one region, and you build evenly. Owning the whole region makes rent higher still.',
   helpBuildTextKlasik: 'You can build when a whole region is yours and none of it is mortgaged: up to four houses in each city, then a hotel. Build evenly. The bank has {houses} houses and {hotels} hotels. When they run out, wait until somebody sells one. While the land is bare, rent in that region is doubled.',
   helpTrade: 'Trading',
   helpTradeText: 'On your turn, offer tiles, cash or Shortcut cards up to 3 times. A city with buildings cannot be traded.',
@@ -975,8 +999,11 @@ export const language = computed(() => settings.value.language);
 export const t = (key: TextKey, values: Record<string, string | number> = {}): string =>
   dictionary[language.value][key].replace(/\{(\w+)\}/g, (_, name: string) => String(values[name]));
 
-/** Klasik has a text of its own wherever its rules differ. */
-export const inMode = (mode: ModeId, key: TextKey): TextKey => (mode === 'klasik' && `${key}Klasik` in id ? (`${key}Klasik` as TextKey) : key);
+/** A mode has a text of its own wherever its rules differ. */
+export function inMode(mode: ModeId, key: TextKey): TextKey {
+  const own = `${key}${mode[0]!.toUpperCase()}${mode.slice(1)}`;
+  return own in id ? (own as TextKey) : key;
+}
 
 /** What stands on a city. */
 export const levelName = (mode: ModeId, level: number): string => t(inMode(mode, `level${level}` as TextKey));

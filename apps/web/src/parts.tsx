@@ -18,10 +18,18 @@ import kancil from './pictures/kancil.webp';
 import pinisi from './pictures/pinisi.webp';
 import komodo from './pictures/komodo.webp';
 import ondel from './pictures/ondel.webp';
+import badak from './pictures/badak.webp';
+import balok from './pictures/balok.webp';
+import kapibara from './pictures/kapibara.webp';
+import kucing from './pictures/kucing.webp';
+import orangutan from './pictures/orangutan.webp';
+import penyu from './pictures/penyu.webp';
+import pocong from './pictures/pocong.webp';
+import robot from './pictures/robot.webp';
 
 // ---------------------------------------------------------------- Who and what
 
-const PICTURES: Record<Piece, string> = { becak, pinisi, angkot, gerobak, ayam, kancil, ondel, komodo };
+const PICTURES: Record<Piece, string> = { becak, pinisi, angkot, gerobak, ayam, kancil, ondel, komodo, kapibara, balok, robot, kucing, orangutan, badak, penyu, pocong };
 export const Picture = ({ piece }: { piece: Piece }) => <img src={PICTURES[piece]} alt="" width={160} height={160} draggable={false} />;
 
 /** By seat, the same as on the tiles they own: see the face of a plate in scene/materials.ts. */

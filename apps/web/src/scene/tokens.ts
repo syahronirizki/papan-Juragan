@@ -55,7 +55,8 @@ export class Tokens {
     this.#world = world;
     this.#motion = motion;
     this.list = pieces.map((piece, seat) => {
-      const { scene: model, clips } = files.get(`${piece}.glb`)!;
+      // Until the file is there, the token is a base in the colour of the player.
+      const { scene: model, clips } = files.get(`${piece}.glb`) ?? { scene: new Group(), clips: [] };
       const base = new Mesh(dyed(new CylinderGeometry(0.18, 0.2, 0.025, 28).translate(0, 0.0125, 0), PLAYER_COLORS[seat]!));
       model.position.set(0, 0.025, 0);
       const root = new Group().add(base, model);

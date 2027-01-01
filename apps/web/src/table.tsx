@@ -5,7 +5,7 @@ import { t, type TextKey } from './i18n';
 import { listenPointers } from './input';
 import { onPanels } from './panels';
 import { bringPart } from './patient';
-import { attach, room, shown } from './room';
+import { attach, chosen, recast, room, shown } from './room';
 import type { StageName } from './scene/assets';
 import type { MatchView } from './scene/match';
 import type { LevelName } from './scene/quality';
@@ -96,19 +96,27 @@ function mount(canvas: HTMLCanvasElement): () => void {
     await bringPart('scene');
     const [{ Stage }, { openTable }, { LEVELS }] = await Promise.all([import('./scene/stage'), import('./scene/open'), import('./scene/quality')]);
     if (gone) return;
-    const chosen = wanted ?? quality.value;
-    const own = (stage = new Stage(canvas, () => calm.value, chosen in LEVELS ? (chosen as LevelName) : undefined));
+    const level = wanted ?? quality.value;
+    const own = (stage = new Stage(canvas, () => calm.value, level in LEVELS ? (level as LevelName) : undefined));
     const table = openTable(own, debugScene, (percent, name) => (loading.value = { percent, stage: name }));
+    /** Characters come when somebody chooses them, so the match hardly ever begins without one. */
+    const bring = async () => {
+      const complete = await table.bring(chosen());
+      if (gone || complete === null) return;
+      recast();
+      if (!complete) trouble.value = 'missing';
+    };
     const open = async () => {
       trouble.value = null;
       loading.value = { percent: 0, stage: 'board' };
-      const complete = await table.open();
+      const complete = await table.open(chosen);
       if (gone || complete === null) return;
       match = table.match;
       if (match) match.onAway = () => (pointed.value = null);
       attach(table);
       loading.value = null;
       if (!complete) trouble.value = 'missing';
+      await bring();
     };
     const reopen = () => {
       attach((match = null));
@@ -130,8 +138,12 @@ function mount(canvas: HTMLCanvasElement): () => void {
       if (!first) own.choose(level === 'auto' ? null : level);
       first = false;
     });
+    const rest = effect(() => {
+      if (chosen().length > 0 && match) bring().catch(fail);
+    });
     free = () => {
       listening.abort();
+      rest();
       onPanels(null);
       forget();
       attach((match = null));
