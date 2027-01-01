@@ -30,7 +30,7 @@ No criterion of `spec/acceptance.md` may get worse. No new packages without aski
 | 1.0.10 | The classic board with 40 tiles for Klasik, with two utilities and the choice at the income tax | live since 2026-12-31 |
 | 1.0.11 | The game loads on a poor line: nothing is asked for only once, and a first visit downloads about 3 MB instead of 5 | live since 2027-01-01 |
 | 1.0.12 | Giving up without leaving: a button "Menyerah", and the room stays open for the results and a rematch | live since 2027-01-01 |
-| 1.0.13 | Every press counts, also in an auction where somebody else was quicker, and the results stay until one has read them | approved on 2027-01-01, being built |
+| 1.0.13 | Every press counts, also in an auction where somebody else was quicker, and the results stay until one has read them | built on 2027-01-01, not released yet |
 
 ### 1.0.1
 
@@ -498,6 +498,8 @@ The server changes, so it is released first, and then the page. The rules, the n
 Looked at and left out: pressing "Tambah bot" twice adds two bots, and pressing "Mulai main" twice shows "Langkah itu tidak bisa sekarang." for about a second at the start of the match.
 
 **Done when** tests that fail today show all three on a slowed line, and the measurement above, repeated, loses no "Mundur" while the auction is open.
+
+Built on 2027-01-01. Repeated with both servers side by side, no "Mundur" was lost with the new one in 229 presses, and 215 of 464 with the one of 1.0.12. The numbers, the proof and what came out differently are under "Patch 1.0.13" in `docs/STATUS.md`.
 
 ## Later, or not at all
 
