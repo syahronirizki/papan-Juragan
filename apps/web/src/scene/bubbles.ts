@@ -67,6 +67,8 @@ export class Bubbles {
       const sprite = new Sprite(new SpriteMaterial({ map: texture, depthTest: false, depthWrite: false, sizeAttenuation: false, fog: false, toneMapped: false }));
       sprite.center.set(0.5, 0);
       sprite.renderOrder = 10;
+      sprite.visible = false; // until it has a place
+      sprite.name = place === 0 ? 'sign' : 'bubble';
       this.#group.add(sprite);
       this.#bubbles[place] = bubble = { seat, sprite, canvas, texture, time: 0, left: 0, place: null, spot: new Vector3() };
     }
@@ -119,16 +121,35 @@ export class Bubbles {
     }
   }
 
-  /** Tokens often share a tile, so a bubble stands on top of those it would cover, or hangs below where there is no room. */
+  /**
+   * Tokens often share a tile, so a bubble stands on top of those it would cover. Where there is no room for that the sign
+   * gives way, because the panel says the same, and without a sign the bubble hangs below the others.
+   */
   #stack(last: number, wide: number, unit: number, highest: number): void {
+    const { spot, canvas } = this.#bubbles[last]!;
+    const sign = this.#bubbles[0];
+    const from = spot.y;
+    let up = true;
+    for (let other; (other = this.#covered(last, wide, unit)); ) {
+      spot.y = up ? other.spot.y + other.canvas.height * unit : other.spot.y - canvas.height * unit;
+      if (!up || spot.y <= highest) continue;
+      spot.y = from;
+      if (sign?.sprite.visible) {
+        sign.left = 0;
+        sign.sprite.visible = false;
+      } else up = false;
+    }
+  }
+
+  /** The first of the bubbles before this one that it would cover. */
+  #covered(last: number, wide: number, unit: number): Bubble | null {
     const { spot, canvas } = this.#bubbles[last]!;
     for (let i = 0; i < last; i++) {
       const other = this.#bubbles[i];
       if (!other?.sprite.visible || Math.abs(other.spot.x - spot.x) >= (wide * (1 + other.canvas.width / canvas.width)) / 2) continue;
-      const top = other.spot.y + other.canvas.height * unit;
-      const tall = canvas.height * unit;
-      if (spot.y < top && spot.y + tall > other.spot.y) spot.y = top <= highest ? top : other.spot.y - tall;
+      if (spot.y < other.spot.y + other.canvas.height * unit && spot.y + canvas.height * unit > other.spot.y + 1e-6) return other;
     }
+    return null;
   }
 
   clear(): void {

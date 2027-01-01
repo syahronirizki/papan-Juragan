@@ -82,24 +82,33 @@ for (const [width, height] of [[360, 640], [640, 360], [768, 1024], [1366, 768]]
       await play(page, one);
       await expect.poll(async () => (await boxes(page)).length, where).toBe(1);
       await still(page);
-      const { token, free } = await page.evaluate((seat) => {
-        const { stage, table } = window.__juragan;
-        const root = table.world!.group.getObjectByName(`token-${seat}`)!;
-        const at = (up: number) => {
-          const point = root.position.clone();
-          point.y += up;
-          point.project(stage.camera);
-          return { x: ((point.x + 1) / 2) * innerWidth, y: ((1 - point.y) / 2) * innerHeight };
-        };
-        return { token: { foot: at(0), head: at(0.5) }, free: stage.area };
-      }, one.move.seat);
-      const [box] = await boxes(page);
+      const free = await page.evaluate(() => window.__juragan.stage.area);
+      const [box] = await boxes(page, one.move.seat);
       if (!box) continue; // it has been up for long enough
       looked++;
-      expect(box.bottom, `${where}: above the head`).toBeLessThanOrEqual(token.head.y + 2);
+      expect(box.bottom, `${where}: above the head`).toBeLessThanOrEqual(box.head.y + 2);
       expect(box.top, `${where}: in sight`).toBeGreaterThanOrEqual(free.top - 2);
-      expect(box.left).toBeLessThan(token.foot.x);
-      expect(box.right).toBeGreaterThan(token.foot.x);
+      expect(box.left).toBeLessThan(box.foot.x);
+      expect(box.right).toBeGreaterThan(box.foot.x);
     }
     expect(looked).toBeGreaterThanOrEqual(3);
   });
+
+test('on a phone the sign gives way when people have a lot to say, and nobody\'s words are covered', async ({ newPlayer }) => {
+  const page = await newPlayer({ viewport: { width: 360, height: 640 }, hasTouch: true, isMobile: true });
+  await enter(page, snapshotOf(MOVES[0]!.before, { mode: 'normal' }));
+  await settled(page);
+  // The longest sign, after the first lap.
+  const first = MOVES.find(({ move, before, events }) => move.to < move.from && !before.players[move.seat]!.lapped && !events.some(({ type }) => type === 'cardDrawn'))!;
+  await play(page, first);
+  await expect.poll(async () => (await boxes(page)).length).toBe(1);
+  for (const seat of ['s1', 's2', 's3']) await say(page, { t: 'chat', seat, text: 'Wah, mahal banget sewanya! Boleh tukar Padang sama Medan ga?' });
+  await page.waitForTimeout(600); // while they open they are a little too large for a moment
+  for (let i = 0; i < 15; i++) {
+    const seen = await boxes(page);
+    for (const [k, a] of seen.entries())
+      for (const b of seen.slice(k + 1)) expect(a.right <= b.left + 1 || b.right <= a.left + 1 || a.bottom <= b.top + 1 || b.bottom <= a.top + 1, JSON.stringify(seen)).toBe(true);
+    expect(seen.length).toBeGreaterThanOrEqual(3);
+    await page.waitForTimeout(100);
+  }
+});
