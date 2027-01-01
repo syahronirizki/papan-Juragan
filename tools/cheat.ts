@@ -175,6 +175,8 @@ for (const [cheat, honest] of [[ani, budi], [budi, ani]] as const) {
     'dice of their own': { type: 'roll', dice: [6, 6] },
     'a seat that is not theirs': { type: 'roll', seat: 1 - seat },
     'the end of the turn': { type: 'endTurn' },
+    'giving up for the other one': { type: 'giveUp', seat: 1 - seat },
+    'giving up to somebody': { type: 'giveUp', to: seat },
     'buying from afar': { type: 'buy' },
     'a flight': { type: 'fly', tile: 0 },
     'booking a flight': { type: 'bookFlight' },
@@ -200,7 +202,7 @@ for (const [cheat, honest] of [[ani, budi], [budi, ani]] as const) {
     'paying a tenth of what they say they have': { type: 'taxShare', amount: 0 },
   };
   for (const [name, one] of Object.entries(MOVES)) await attempt(`${who}: ${name}`, cheat, honest, move(one));
-  if (!mine) await attempt(`${who}: a throw`, cheat, honest, move({ type: 'roll' }));
+  if (!mine) for (const [name, type] of [['a throw', 'roll'], ['giving up', 'giveUp']] as const) await attempt(`${who}: ${name}`, cheat, honest, move({ type }));
   await attempt(`${who}: an old revision`, cheat, honest, { ...move({ type: 'roll' }), revision: Math.max(match.revision - 1, 0) + 5 });
   await attempt(`${who}: the state itself`, cheat, honest, { t: 'snapshot', snapshot: { ...cheat.room, match: { ...match, pot: 9999 } } });
   await attempt(`${who}: a walk on the Plaza with coins`, cheat, honest, { t: 'plazaMove', at: { x: 0, y: 0, z: 0, turn: 0 }, crates: [] }, { t: 'plazaMove', at: { x: 0, y: 0, z: 0, turn: 0 }, crates: [], coins: 99 });

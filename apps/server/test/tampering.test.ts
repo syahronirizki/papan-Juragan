@@ -14,6 +14,8 @@ describe('a modified client', () => {
       { ...action, move: { type: 'roll' }, seat: 1 },
       { ...action, move: { type: 'roll', cash: 99999 } },
       { ...action, move: { type: 'setCash', amount: 99999 } },
+      { ...action, move: { type: 'giveUp', seat: 1 } },
+      { ...action, move: { type: 'giveUp', to: 0 } },
       { ...action, move: { type: 'bid', amount: 10.5 } },
       { ...action, move: { type: 'bid', amount: -10 } },
       { ...action, move: { type: 'bid', amount: '10' } },
@@ -52,6 +54,7 @@ describe('a modified client', () => {
       return code;
     };
     expect(await refused(other, { type: 'roll' }, 0)).toBe('illegalMove');
+    expect(await refused(other, { type: 'giveUp' }, 0)).toBe('illegalMove');
     expect(await refused(turn, { type: 'buy' }, 0)).toBe('illegalMove');
     expect(await refused(turn, { type: 'endTurn' }, 0)).toBe('illegalMove');
     expect(await refused(turn, { type: 'build', tile: 1 }, 0)).toBe('illegalMove');

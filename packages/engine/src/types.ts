@@ -75,6 +75,8 @@ export interface Player {
   flight: boolean;
   /** Order of going bankrupt, from 1. null while solvent. */
   out: number | null;
+  /** Out by their own choice. */
+  gaveUp?: true;
 }
 
 export interface TileState {
@@ -168,8 +170,8 @@ type SimpleMove =
   | { type: 'fly' | 'build' | 'sell' | 'mortgage' | 'redeem' | 'freeBuild'; tile: number }
   | { type: 'buy' | 'decline' | 'pass' | 'bookFlight' | 'skipFlight' | 'taxFixed' | 'taxShare' }
   | { type: 'acceptTrade' | 'rejectTrade' | 'cancelTrade' | 'settleDebt' };
-/** What a player can ask for. */
-export type Move = SimpleMove | { type: 'bid'; amount: number } | { type: 'offerTrade'; to: Seat; give: Goods; get: Goods };
+/** What a player can ask for. Giving up is not among the options, so that no bot and no clock ever picks it: see `mayGiveUp`. */
+export type Move = SimpleMove | { type: 'giveUp' } | { type: 'bid'; amount: number } | { type: 'offerTrade'; to: Seat; give: Goods; get: Goods };
 export type Action = Move & { seat: Seat };
 
 /** What a player may ask for now. Bids and trades are described by their limits instead of listed one by one. */
@@ -205,7 +207,7 @@ export type GameEvent =
   | { type: 'mortgaged' | 'redeemed'; seat: Seat; tile: number; amount: number }
   | { type: 'tradeOffered' | 'tradeAccepted' | 'tradeRejected' | 'tradeCancelled'; trade: Trade }
   | ({ type: 'debtStarted' } & Debt)
-  | { type: 'bankrupt'; seat: Seat; to: Seat | null; cash: number; tiles: number[] }
+  | { type: 'bankrupt'; seat: Seat; to: Seat | null; cash: number; tiles: number[]; gaveUp?: true }
   | { type: 'matchEnded'; reason: 'lastStanding' | 'roundCap'; ranking: Standing[] };
 
 export type Result =

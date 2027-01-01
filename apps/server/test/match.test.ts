@@ -260,6 +260,73 @@ it('a bankrupt player stays and watches', async () => {
   expect((await turn.next('error')).code).toMatch(/illegalMove|stale/);
 });
 
+describe('giving up', () => {
+  /** A bot may be the first to roll. */
+  const yourTurn = (room: Stub, { index }: Player) => edit(room, ({ match }) => void Object.assign(match!, { turn: index, step: { type: 'roll' } }));
+
+  it('ends a match of two at once, and both play the rematch in the same room', async () => {
+    const { room, ani, turn, other } = await startMatch();
+    await turn.act({ type: 'giveUp' });
+    for (const player of [turn, other]) {
+      await player.until('results', () => player.view.phase === 'results');
+      expect(player.view.match!.step).toMatchObject({ type: 'over', reason: 'lastStanding' });
+      expect(player.view.match!.players[turn.index]).toMatchObject({ out: 1, gaveUp: true });
+      expect(player.view.match!.players[other.index]!.gaveUp).toBeUndefined();
+    }
+    turn.send({ t: 'rematch' });
+    await turn.until('lobby', () => turn.view.phase === 'lobby');
+    expect((await read(room)).seats.map(({ id, bot }) => [id, bot]).sort()).toEqual([[turn.seat, false], [other.seat, false]].sort());
+    other.send({ t: 'setReady', ready: true });
+    await ani.until('both ready', () => ani.view.seats.every(({ ready }) => ready));
+    ani.send({ t: 'start' });
+    await turn.until('another match', () => turn.view.phase === 'playing');
+    expect(turn.view.match!.players.every(({ out, gaveUp }) => out === null && gaveUp === undefined)).toBe(true);
+  });
+
+  it('with others in the match one stays and watches, and comes back to it after a reload', async () => {
+    const { room, turn, other } = await startMatch(1);
+    await yourTurn(room, turn);
+    const told = other.next('events');
+    await turn.act({ type: 'giveUp' });
+    expect((await told).events[0]).toMatchObject({ type: 'bankrupt', seat: turn.index, to: null, gaveUp: true });
+    expect(turn.view.phase).toBe('playing');
+    turn.send({ t: 'emote', emote: 'aduh' });
+    expect(await other.next('emote')).toMatchObject({ seat: turn.seat });
+    turn.socket.close(1000);
+    const back = await join(room, 'Ani', turn.token);
+    expect(back.seat).toBe(turn.seat);
+    expect(back.view.match!.players[turn.index]).toMatchObject({ out: 1, gaveUp: true });
+    expect(back.view.payments).toContainEqual(expect.objectContaining({ type: 'bankrupt', seat: turn.index, gaveUp: true }));
+  });
+
+  it('against bots the host can go straight to the results afterwards', async () => {
+    const room = await newRoom();
+    const ani = await join(room, 'Ani');
+    for (let i = 0; i < 2; i++) ani.send({ t: 'addBot' });
+    await ani.until('three seats', () => ani.view.seats.length === 3);
+    ani.send({ t: 'start' });
+    await ani.until('playing', () => ani.view.phase === 'playing');
+    await yourTurn(room, ani);
+    await ani.act({ type: 'giveUp' });
+    ani.send({ t: 'finish' });
+    await ani.until('results', () => ani.view.phase === 'results');
+    expect(ani.view.match!.step).toMatchObject({ type: 'over', ranking: { 2: { seat: ani.index } } });
+  });
+
+  it('waits until a pause is over', async () => {
+    const { ani, turn } = await startMatch();
+    ani.send({ t: 'pause' });
+    await turn.until('paused', () => turn.view.phase === 'paused');
+    const giveUp = { t: 'action', id: 'a', revision: 0, move: { type: 'giveUp' } } as const;
+    turn.send(giveUp);
+    expect(await turn.next('error')).toEqual({ t: 'error', code: 'notAllowed', id: 'a' });
+    ani.send({ t: 'resume' });
+    await turn.until('playing', () => turn.view.phase === 'playing');
+    await turn.act({ type: 'giveUp' });
+    await turn.until('results', () => turn.view.phase === 'results');
+  });
+});
+
 describe('once only bots are left', () => {
   /** Makes this player bankrupt, the way it happens in a match. */
   async function ruin(room: Stub, player: Player, heir: number): Promise<void> {

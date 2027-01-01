@@ -276,7 +276,12 @@ export function defaultMove(state: PublicState, seat: Seat): Move | null {
   return legalActions(state, seat).findLast((option) => SAFE.has(option.type)) as Move;
 }
 
+/** Whenever the match waits for this player alone. In an auction they can pass, and an offer is answered first. */
+export const mayGiveUp = (state: PublicState, seat: Seat): boolean =>
+  state.step.type !== 'auction' && state.step.type !== 'trade' && waitingFor(state).includes(seat);
+
 export function isLegal(state: PublicState, { seat, ...move }: Action): boolean {
+  if (move.type === 'giveUp') return mayGiveUp(state, seat);
   return legalActions(state, seat).some((option) => allows(state, option, move));
 }
 

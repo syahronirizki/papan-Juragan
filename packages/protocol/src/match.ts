@@ -20,7 +20,7 @@ export const moveSchema = z.discriminatedUnion('type', [
   z.strictObject({
     type: z.literal([
       'roll', 'payJam', 'usePass', 'endTurn', 'buy', 'decline', 'pass', 'bookFlight', 'skipFlight',
-      'acceptTrade', 'rejectTrade', 'cancelTrade', 'settleDebt', 'taxFixed', 'taxShare',
+      'acceptTrade', 'rejectTrade', 'cancelTrade', 'settleDebt', 'taxFixed', 'taxShare', 'giveUp',
     ]),
   }),
   z.strictObject({ type: z.literal(['fly', 'build', 'sell', 'mortgage', 'redeem', 'freeBuild']), tile }),
@@ -79,6 +79,7 @@ export const matchSchema = z.object({
       passes: z.array(z.string()),
       flight: z.boolean(),
       out: whole.nullable(),
+      gaveUp: z.literal(true).optional(),
     }),
   ),
   tiles: z.array(z.object({ owner: seat.nullable(), level: whole, mortgaged: z.boolean(), feePaid: z.literal(true).optional() })),
@@ -115,6 +116,6 @@ export const eventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('jamLeft'), seat, how: z.enum(['fee', 'pass', 'doubles']) }),
   z.object({ type: z.literal(['built', 'sold']), seat, tile, level: whole, amount: whole }),
   z.object({ type: z.literal(['tradeOffered', 'tradeAccepted', 'tradeRejected', 'tradeCancelled']), trade }),
-  z.object({ type: z.literal('bankrupt'), seat, to: seat.nullable(), cash: whole, tiles: z.array(tile) }),
+  z.object({ type: z.literal('bankrupt'), seat, to: seat.nullable(), cash: whole, tiles: z.array(tile), gaveUp: z.literal(true).optional() }),
   z.object({ type: z.literal('matchEnded'), ...ending }),
 ]) satisfies z.ZodType<GameEvent>;

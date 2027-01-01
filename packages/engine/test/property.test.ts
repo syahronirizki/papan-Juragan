@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createMatch, hotelsLeft, housesLeft, legalActions, reduce, rulesOf, TILES, waitingFor } from '../src/index.ts';
+import { createMatch, hotelsLeft, housesLeft, legalActions, mayGiveUp, reduce, rulesOf, TILES, waitingFor } from '../src/index.ts';
 import type { Action, GameEvent, Goods, MatchState, ModeId, Move, Option, Rolls } from '../src/index.ts';
 import { seeded } from './helpers.ts';
 
@@ -71,7 +71,8 @@ function randomMatch(seed: number): { start: MatchState; end: MatchState; action
     const seats = waitingFor(state);
     const seat = seats[rolls(seats.length)]!;
     const options = legalActions(state, seat);
-    const action = { ...anyMove(options[rolls(options.length)]!, rolls), seat };
+    const move: Move = mayGiveUp(state, seat) && rolls(300) === 0 ? { type: 'giveUp' } : anyMove(options[rolls(options.length)]!, rolls);
+    const action = { ...move, seat };
     // Every action gets its own numbers, so the list can be replayed.
     const result = reduce(state, action, seeded(seed * 10_000 + actions.length));
     if (!result.ok) {
@@ -91,8 +92,14 @@ function randomMatch(seed: number): { start: MatchState; end: MatchState; action
 describe('random legal play', () => {
   it('only changes the total through the bank, and never breaks the state', () => {
     let finished = 0;
-    for (let seed = 0; seed < 120; seed++) if (randomMatch(seed).end.step.type === 'over') finished++;
+    const gaveUp = new Set<ModeId>();
+    for (let seed = 0; seed < 120; seed++) {
+      const { end, actions } = randomMatch(seed);
+      if (end.step.type === 'over') finished++;
+      if (actions.some(({ type }) => type === 'giveUp')) gaveUp.add(end.mode);
+    }
     expect(finished).toBeGreaterThan(20);
+    expect(gaveUp.size).toBe(4); // it happened in every mode
   }, 60_000);
 
   it('replays to the identical state from the same seed and actions', () => {

@@ -196,6 +196,9 @@ function apply(g: Game, action: Action, rolls: Rolls): void {
     }
     case 'settleDebt':
       return settle(g, seat);
+    case 'giveUp':
+      bankrupt(g, seat, s.step.type === 'debt' ? s.debts[0]!.to : null, true);
+      return solventSeats(s).length === 1 ? finish(g, 'lastStanding') : advance(g);
 
     case 'offerTrade': {
       const trade: Trade = { from: seat, to: action.to, give: action.give, get: action.get };
@@ -512,14 +515,14 @@ function cheapest(s: MatchState, seat: Seat, type: 'sell' | 'mortgage') {
     .sort((a, b) => cost(a.tile) - cost(b.tile))[0];
 }
 
-function bankrupt(g: Game, seat: Seat, to: Seat | null): void {
+function bankrupt(g: Game, seat: Seat, to: Seat | null, gaveUp = false): void {
   const { s } = g;
   const player = s.players[seat]!;
   const full = rulesOf(s.mode).fullBankruptcy;
   const tiles = s.tiles.flatMap(({ owner }, index) => (owner === seat ? [index] : []));
   if (full) for (const index of tiles) if (s.tiles[index]!.level > 0) sellDown(g, seat, index, 0);
   const fee = to === null ? 0 : transferFee(s, tiles);
-  g.events.push({ type: 'bankrupt', seat, to, cash: player.cash, tiles });
+  g.events.push({ type: 'bankrupt', seat, to, cash: player.cash, tiles, ...(gaveUp && { gaveUp }) });
   if (to === null) toBank(s, player.cash);
   else s.players[to]!.cash += player.cash;
   for (const index of tiles) {
@@ -529,7 +532,7 @@ function bankrupt(g: Game, seat: Seat, to: Seat | null): void {
   if (full && to !== null) s.players[to]!.passes.push(...player.passes);
   else player.passes.forEach((id) => returnPass(s, id));
   const out = s.players.filter((other) => other.out !== null).length + 1;
-  Object.assign(player, { cash: 0, jam: 0, passes: [], flight: false, out } satisfies Partial<Player>);
+  Object.assign(player, { cash: 0, jam: 0, passes: [], flight: false, out, ...(gaveUp && { gaveUp }) } satisfies Partial<Player>);
   s.debts = s.debts.filter((debt) => debt.seat !== seat && debt.to !== seat);
   if (fee > 0) s.debts = [{ seat: to!, to: null, amount: fee, reason: 'interest' }, ...s.debts];
   if (full && to === null && tiles.length > 0) s.sale = [...(s.sale ?? []), ...tiles];
