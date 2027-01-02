@@ -939,6 +939,10 @@ input[type='checkbox'],
   line-height: 1.1;
 }
 
+.owes {
+  font-weight: 700;
+}
+
 .plate.turn {
   background: var(--lamp);
 }
@@ -1122,7 +1126,7 @@ input[type='checkbox'],
 
 .facts {
   display: grid;
-  grid-template-columns: minmax(0, max-content) 1fr;
+  grid-template-columns: minmax(0, max-content) minmax(max-content, 1fr); /* a rent stays on one line */
   gap: 1rem;
 }
 

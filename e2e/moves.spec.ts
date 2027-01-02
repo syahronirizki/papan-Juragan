@@ -45,7 +45,9 @@ const MOVES: Record<Move['type'], (state: PublicState, me: number) => Move[]> = 
   acceptTrade: plain('acceptTrade'),
   rejectTrade: plain('rejectTrade'),
   cancelTrade: plain('cancelTrade'),
-  settleDebt: plain('settleDebt'),
+  settleDebt: (state, me) => (plain('mortgage')(state, me).length > 0 ? plain('settleDebt')(state, me) : []), // with nothing to sell, borrowing takes its place
+  borrow: plain('borrow'),
+  repay: plain('repay'),
   endTurn: plain('endTurn'),
   // With something to take away.
   giveUp: (state, me) => (mayGiveUp(state, me) && state.tiles.some(({ owner, level }) => owner === me && level > 0) ? [{ type: 'giveUp' }] : []),

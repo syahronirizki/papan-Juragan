@@ -97,7 +97,8 @@ export async function press(page: Page, move: Move, hands: Hands = 'mouse'): Pro
       if (cash) await write(page, page.locator(`#${side}-cash`), String(cash), hands);
     }
   }
-  const button = page.locator(`button[data-move=${move.type}]`);
+  // With nothing left to sell, the large button for the loan does the same, and is the only one.
+  const button = page.locator(move.type === 'settleDebt' ? 'button[data-move=settleDebt], button.main[data-move=borrow]' : `button[data-move=${move.type}]`);
   await expect(button).not.toHaveAttribute('aria-disabled');
   if (hands !== 'keyboard') return use(page, button, hands);
   if (move.type === 'bid') return page.keyboard.press('Enter');

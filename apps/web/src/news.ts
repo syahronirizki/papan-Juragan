@@ -39,7 +39,10 @@ export function sentence(event: GameEvent | Said, { me, mode, name }: Reader): s
     }
     case 'tokenMoved':
       return say('stopped', { tile: at(event.to) });
+    case 'received':
+      return event.loan ? say('borrowed', { total: money(event.loan) }) : say('received');
     case 'paid':
+      if (event.loan !== undefined) return say(event.loan > 0 ? 'paidLoan' : 'paidLoanOff', { left: money(event.loan) });
       if (event.dice) return say('paidRentDice', { whom: whom(event.to!), times: event.amount / event.dice, dice: event.dice });
       return event.to === null ? say(PAID[event.reason]) : say(event.reason === 'rent' ? 'paidRent' : 'paidPlayer', { whom: whom(event.to) });
     case 'auctionEnded':

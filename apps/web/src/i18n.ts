@@ -204,6 +204,13 @@ const id = {
   debtText: 'Uangmu kurang {short}. Jual bangunan atau gadaikan petak.',
   debtOther: '{name} harus membayar {cost} dan sedang mencari uang.',
   settleDebt: 'Jual otomatis',
+  borrow: 'Pinjam {cost}',
+  repay: 'Lunasi {cost}',
+  owes: 'utang {cost}',
+  loanOr: 'Atau pinjam {cost} dari bank dan kembalikan {total}.',
+  loanOnly: 'Uangmu kurang {short} dan tidak ada yang bisa dijual. Pinjam dari bank, lalu kembalikan {total}.',
+  loanOpen: 'Pinjamanmu belum lunas, jadi bank tidak meminjamkan lagi.',
+  loanMost: 'Bank meminjamkan paling banyak {most}.',
   raise: 'Jual atau gadai',
   build: 'Bangun',
   sell: 'Jual',
@@ -445,7 +452,7 @@ const id = {
   // ---- How to play
   help: 'Cara main',
   helpGoal: 'Tujuan',
-  helpGoalText: 'Jadi yang paling kaya saat putaran terakhir selesai, atau jadi satu-satunya yang belum bangkrut. Kekayaan adalah uang, harga petak dan bangunanmu. Ketuk seorang pemain untuk melihat kekayaannya.',
+  helpGoalText: 'Jadi yang paling kaya saat putaran terakhir selesai, atau jadi satu-satunya yang belum bangkrut. Kekayaan adalah uang, harga petak dan bangunanmu, dikurangi utangmu. Ketuk seorang pemain untuk melihat kekayaannya.',
   helpGoalTextKlasik: 'Jadi satu-satunya yang belum bangkrut. Tidak ada batas putaran. Ketuk seorang pemain untuk melihat kekayaannya: uang, harga petak dan bangunan.',
   helpTurn: 'Giliranmu',
   helpTurnText: 'Lempar dua dadu dan maju. Dadu kembar berarti melempar lagi, tapi tiga kali berturut-turut membawamu ke Macet. Lewat Gajian memberi {salary}.',
@@ -462,6 +469,8 @@ const id = {
   helpDebt: 'Kurang uang',
   helpDebtText: 'Jual bangunan setengah harga, atau gadaikan petak. Petak yang digadaikan tidak memberi sewa sampai ditebus.',
   helpDebtTextKlasik: 'Jual bangunan setengah harga, atau gadaikan petak. Selama ada bangunan di sebuah wilayah, kota-kotanya tidak bisa digadaikan. Petak yang digadaikan tidak memberi sewa sampai ditebus. Yang bangkrut menyerahkan semuanya kepada pemain yang harus ia bayar. Kalau itu bank, petaknya dilelang satu per satu.',
+  helpLoan: 'Pinjam bank',
+  helpLoanText: 'Kalau uangmu kurang, kamu juga bisa meminjam kekurangannya dari bank, sampai {most}. Kamu mengembalikan {rate}% lebih banyak: {part} dari setiap gaji masuk ke bank sampai lunas, atau tekan Lunasi di giliranmu. Sebelum lunas, kamu tidak bisa meminjam lagi. Yang bangkrut membayar bank lebih dulu.',
   helpPlaces: 'Petak khusus',
   helpPlacesText: 'Pajak dan denda masuk ke kas Pasar Malam, dan yang berhenti di sana mengambil semuanya. Dari Bandara kamu bisa terbang di giliran berikutnya.',
   helpPlacesTextKlasik: 'Sewa listrik dan air tergantung dadu: {one} kali jumlahnya, atau {both} kali kalau pemiliknya punya dua-duanya. Di Pajak Penghasilan kamu memilih {cost} atau {share}% dari semua milikmu. Pajak dan denda masuk ke bank, dan Pasar Malam tempat istirahat. Kalau dadu membawamu ke Macet, kamu cuma lewat. Bandara mengirimmu langsung ke Macet, dan di sana kamu bisa mencoba {tries} kali melempar dadu kembar.',
@@ -486,6 +495,9 @@ const id = {
   won: '{who} memenangkan {tile}, {cost}.',
   drew: '{who} mengambil kartu: {text}',
   received: '{who} menerima {cost}.',
+  borrowed: '{who} meminjam {cost} dari bank dan harus mengembalikan {total}.',
+  paidLoan: '{who} mengembalikan {cost} ke bank, sisa utang {left}.',
+  paidLoanOff: '{who} mengembalikan {cost} ke bank. Utang lunas.',
   paidRent: '{who} membayar sewa {cost} ke {whom}.',
   paidRentDice: '{who} membayar sewa {cost} ke {whom}, {times} × {dice}.',
   paidPlayer: '{who} membayar {cost} ke {whom}.',
@@ -719,6 +731,13 @@ const en: Record<TextKey, string> = {
   debtText: 'You are {short} short. Sell buildings or mortgage tiles.',
   debtOther: '{name} has to pay {cost} and is raising the money.',
   settleDebt: 'Sell for me',
+  borrow: 'Borrow {cost}',
+  repay: 'Pay off {cost}',
+  owes: 'owes {cost}',
+  loanOr: 'Or borrow {cost} from the bank and pay back {total}.',
+  loanOnly: 'You are {short} short, with nothing to sell. Borrow from the bank, and pay back {total}.',
+  loanOpen: 'Your loan is not paid off yet, so the bank lends nothing more.',
+  loanMost: 'The bank lends {most} at most.',
   raise: 'Sell or mortgage',
   build: 'Build',
   sell: 'Sell',
@@ -948,7 +967,7 @@ const en: Record<TextKey, string> = {
 
   help: 'How to play',
   helpGoal: 'Goal',
-  helpGoalText: 'Be the richest when the last round ends, or the only one who is not bankrupt. Your worth is your cash, the price of your tiles and your buildings. Tap a player to see theirs.',
+  helpGoalText: 'Be the richest when the last round ends, or the only one who is not bankrupt. Your worth is your cash, the price of your tiles and your buildings, minus what you owe. Tap a player to see theirs.',
   helpGoalTextKlasik: 'Be the only one who is not bankrupt. There is no limit of rounds. Tap a player to see what they are worth: cash, the price of tiles and buildings.',
   helpTurn: 'Your turn',
   helpTurnText: 'Roll two dice and move on. Doubles mean another roll, but three in a row take you to the Jam. Passing Payday gives {salary}.',
@@ -965,6 +984,8 @@ const en: Record<TextKey, string> = {
   helpDebt: 'Short of cash',
   helpDebtText: 'Sell buildings for half their cost, or mortgage tiles. A mortgaged tile earns no rent until you redeem it.',
   helpDebtTextKlasik: 'Sell buildings for half their cost, or mortgage tiles. While a region has a building, none of its cities can be mortgaged. A mortgaged tile earns no rent until you redeem it. Whoever goes bankrupt hands everything to the player they had to pay. If that was the bank, the tiles are auctioned one by one.',
+  helpLoan: 'Bank loan',
+  helpLoanText: 'When you are short of cash you can also borrow what is missing from the bank, up to {most}. You pay back {rate}% more: {part} of every payday goes to the bank until it is paid off, or press Pay off on your turn. Until then you cannot borrow again. Whoever goes bankrupt pays the bank first.',
   helpPlaces: 'Special tiles',
   helpPlacesText: 'Taxes and fines go into the pot at Pasar Malam, and whoever stops there takes it all. From Bandara you can fly on your next turn.',
   helpPlacesTextKlasik: 'Rent for power and water depends on the dice: {one} times what they show, or {both} times when the owner has both. At Pajak Penghasilan you choose between {cost} and {share}% of everything you own. Taxes and fines go to the bank, and Pasar Malam is a place to rest. If the dice bring you to the Jam, you are only passing by. Bandara sends you straight to the Jam, where you have {tries} tries to roll doubles.',
@@ -988,6 +1009,9 @@ const en: Record<TextKey, string> = {
   won: '{who} won {tile} for {cost}.',
   drew: '{who} drew a card: {text}',
   received: '{who} received {cost}.',
+  borrowed: '{who} borrowed {cost} from the bank, to be paid back as {total}.',
+  paidLoan: '{who} paid {cost} back to the bank, {left} still to go.',
+  paidLoanOff: '{who} paid {cost} back to the bank. The loan is paid off.',
   paidRent: '{who} paid {cost} rent to {whom}.',
   paidRentDice: '{who} paid {cost} rent to {whom}, {times} × {dice}.',
   paidPlayer: '{who} paid {cost} to {whom}.',
@@ -1041,7 +1065,7 @@ export function inMode(mode: ModeId, key: TextKey): TextKey {
 export const levelName = (mode: ModeId, level: number): string => t(inMode(mode, `level${level}` as TextKey));
 
 /** Money is kept in millions of rupiah. */
-export const money = (millions: number): string => t('money', { n: millions.toLocaleString(language.value) });
+export const money = (millions: number): string => (millions < 0 ? '−' : '') + t('money', { n: Math.abs(millions).toLocaleString(language.value) });
 
 effect(() => {
   if (globalThis.document) document.documentElement.lang = language.value;

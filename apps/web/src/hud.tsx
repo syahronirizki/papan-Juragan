@@ -1,6 +1,6 @@
 // Everything around the board during a match: who plays, what to do now, and the deed of a tile.
 // What is offered comes from legalActions, so nothing here knows the rules.
-import { afterSale, buildingSale, CARDS, legalActions, mortgageValue, needsToBuild, netWorth, redeemPrice, REGION_TILES, REGIONS, rentAt, rentFor, routeOf, RULES, rulesOf, tileAhead, TILES, transferFee, waitingFor, whyNot } from '@juragan/engine';
+import { afterSale, buildingSale, CARDS, legalActions, loanFor, mortgageValue, needsToBuild, netWorth, redeemPrice, REGION_TILES, REGIONS, rentAt, rentFor, routeOf, RULES, rulesOf, tileAhead, TILES, toRepay, transferFee, waitingFor, whyNot } from '@juragan/engine';
 import type { CityTile, Goods, Move, Obstacle, Option, PublicState, Seat, TaxTile, Trade } from '@juragan/engine';
 import { CHAT_LENGTH, chatSchema, EMOTE_GAP, EMOTES, type ClientMessageInput, type Emote } from '@juragan/protocol';
 import { Fragment, type ComponentChildren } from 'preact';
@@ -166,7 +166,7 @@ function Players({ state, me }: { state: PublicState; me: Seat }) {
   const active = state.step.type === 'over' ? -1 : state.turn;
   return (
     <ul class="players" ref={panel} aria-label={t('seats')}>
-      {state.players.map(({ id, cash, out, gaveUp, jam }, seat) => {
+      {state.players.map(({ id, cash, out, gaveUp, jam, loan }, seat) => {
         const { name, piece, bot, sharp, connected, standIn } = seatInfo(state, seat);
         const note = out !== null ? t(gaveUp ? 'gaveUp' : 'bankrupt') : standIn ? t('standIn') : !bot && !connected ? t('away') : jam > 0 ? t('stuck') : bot ? t(sharp ? 'sharp' : 'bot') : null;
         return (
@@ -185,6 +185,7 @@ function Players({ state, me }: { state: PublicState; me: Seat }) {
               {seat === first && <p class="spoken">{t('leads')}</p>}
               <Cash amount={cash} />
               {out === null && <p class="worth">{t('worthAll', { cost: money(netWorth(state, seat)) })}</p>}
+              {loan && <p class="note owes">{t('owes', { cost: money(loan) })}</p>}
               {out === null && <Regions state={state} seat={seat} />}
               {note && <p class="note">{note}</p>}
             </div>
@@ -268,6 +269,18 @@ interface Now {
   tile?: number;
 }
 
+/** How to get the cash that is missing: from what one owns, or from the bank. */
+function shortOf(state: PublicState, me: Seat, short: string): string[] {
+  const loan = loanFor(state, me);
+  const most = rulesOf(state.mode).loanLimit;
+  const numbers = { short, cost: money(loan), total: money(toRepay(loan)), most: money(most) };
+  if (!canRaise(legalActions(state, me))) return [t('loanOnly', numbers)];
+  const bank = loan > 0 ? 'loanOr' : state.players[me]!.loan ? 'loanOpen' : 'loanMost';
+  return [t('debtText', numbers), ...(most > 0 ? [t(bank, numbers)] : [])];
+}
+
+const canRaise = (options: Option[]): boolean => options.some(({ type }) => type === 'sell' || type === 'mortgage');
+
 function describe(state: PublicState, me: Seat): Now {
   const { step } = state;
   const mine = waitingFor(state).includes(me);
@@ -302,7 +315,7 @@ function describe(state: PublicState, me: Seat): Now {
       const { seat, amount, dice } = state.debts[0]!;
       const cost = money(amount);
       if (seat !== me) return { title: t('turn', { name: name(state.turn) }), lines: [t('debtOther', { name: name(seat), cost })] };
-      return { title: t('debtTitle', { cost }), lines: [...(dice ? [t('rentDice', { times: amount / dice, dice })] : []), t('debtText', { short: money(amount - player!.cash) })] };
+      return { title: t('debtTitle', { cost }), lines: [...(dice ? [t('rentDice', { times: amount / dice, dice })] : []), ...shortOf(state, me, money(amount - player!.cash))] };
     }
     default: {
       if (player && player.out !== null) return { title: t('turn', { name: name(state.turn) }), lines: [t(player.gaveUp ? 'outOfGameGaveUp' : 'outOfGame'), ...latest(state).slice(-1), ...landText(state, me)] };
@@ -364,6 +377,8 @@ function Controls({ state, me, options, busy }: { state: PublicState; me: Seat; 
     if (type === 'buy') return t('buy', { cost: money(price && 'price' in price ? price.price : 0) });
     if (type === 'bookFlight') return t('bookFlight', { cost: money(RULES.flightCost) });
     if (type === 'payJam') return t('payJam', { cost: money(RULES.jamFee) });
+    if (type === 'borrow') return t('borrow', { cost: money(loanFor(state, me)) });
+    if (type === 'repay') return t('repay', { cost: money(state.players[me]!.loan ?? 0) });
     return step.type === 'tax' ? t(type, taxNumbers(TILES[step.tile] as TaxTile)) : t(type);
   };
   const bid = options.find((option) => option.type === 'bid');
@@ -382,6 +397,8 @@ function Controls({ state, me, options, busy }: { state: PublicState; me: Seat; 
     instead = <Second move="roll" busy={busy} onPress={() => act({ type: 'roll' })}>{t('rollInstead')}</Second>;
   } else if (can('freeBuild')) {
     main = <Main busy={busy} timed onPress={() => startProperty('freeBuild')}>{t('pickCity')}</Main>;
+  } else if (can('borrow') && managed.length === 0) {
+    main = <Main move="borrow" busy={busy} timed onPress={() => act({ type: 'borrow' })}>{label('borrow')}</Main>;
   } else if (can('settleDebt')) {
     main = <Main busy={busy} timed onPress={() => startProperty(managed[0]!)}>{t('raise')}</Main>;
     instead = <Second move="settleDebt" busy={busy} onPress={() => act({ type: 'settleDebt' })}>{t('settleDebt')}</Second>;
@@ -402,7 +419,7 @@ function Controls({ state, me, options, busy }: { state: PublicState; me: Seat; 
             {label(refusal)}
           </Second>
         )}
-        {(['payJam', 'usePass'] as const).map((type) => can(type) && (
+        {(['payJam', 'usePass', 'repay', ...(managed.length > 0 ? (['borrow'] as const) : [])] as const).map((type) => can(type) && (
           <Second key={type} move={type} busy={busy} onPress={() => act({ type })}>
             {label(type)}
           </Second>
@@ -426,7 +443,7 @@ function Controls({ state, me, options, busy }: { state: PublicState; me: Seat; 
 // ---------------------------------------------------------------- Hints in the first match
 
 const HINTS: { id: string; text: TextKey; fits(state: PublicState, options: Option[], me: Seat): boolean }[] = [
-  { id: 'debt', text: 'hintDebt', fits: (_, options) => options.some(({ type }) => type === 'settleDebt') },
+  { id: 'debt', text: 'hintDebt', fits: (state, options) => state.step.type === 'debt' && canRaise(options) },
   { id: 'auction', text: 'hintAuction', fits: (_, options) => options.some(({ type }) => type === 'bid') },
   { id: 'buy', text: 'hintBuy', fits: (_, options) => options.some(({ type }) => type === 'buy') },
   { id: 'build', text: 'hintBuild', fits: (_, options) => options.some(({ type }) => type === 'build') },

@@ -12,6 +12,8 @@ const kindsOf = (state: PublicState, me: number) => new Set(legalActions(state, 
 const bare = (state: PublicState, me: number, count: number) =>
   Object.values(REGION_TILES).filter((region) => mine(state, me, region).length === count && mine(state, me, region).every((tile) => state.tiles[tile]!.level === 0 && !state.tiles[tile]!.mortgaged));
 const ending = (state: PublicState, me: number) => state.turn === me && state.step.type === 'end';
+/** From then on one may build as unevenly as one likes, and the page stays on the same city. */
+const lapped = (state: PublicState, me: number) => state.players[me]!.lapped === true;
 const withCash = (state: MatchState, me: number, cash: number): MatchState => ({ ...state, players: state.players.map((player, seat) => (seat === me ? { ...player, cash } : player)) });
 
 async function begin(page: Page, state: MatchState): Promise<void> {
@@ -37,7 +39,7 @@ for (const [hands, width, height] of [['mouse', 1366, 768], ['touch', 360, 800],
   test.describe(`${hands} ${width}x${height}`, () => {
     test.use({ viewport: { width, height }, hasTouch: hands === 'touch', isMobile: hands === 'touch' });
     test('four buildings in one region take six presses at most', async ({ page }) => {
-      let state = moment((s, me) => ending(s, me) && bare(s, me, 2).length > 0 && kindsOf(s, me).has('build'), 'normal');
+      let state = moment((s, me) => ending(s, me) && !lapped(s, me) && bare(s, me, 2).length > 0 && kindsOf(s, me).has('build'), 'normal');
       const me = meIn(state);
       state = withCash(state, me, 2000);
       const cities = mine(state, me, bare(state, me, 2).at(-1)!);

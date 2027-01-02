@@ -158,7 +158,7 @@ export class MatchView {
         return this.#pay(MIDDLE, this.#overToken(event.seat), event.amount, signal, hear);
       case 'paid':
         if (event.reason === 'rent' && event.amount >= BIG_RENT) rig.jolt();
-        return this.#pay(this.#overToken(event.seat), event.to === null ? this.#overTile(MARKET) : this.#overToken(event.to), event.amount, signal, hear);
+        return this.#pay(this.#overToken(event.seat), event.to !== null ? this.#overToken(event.to) : event.loan === undefined ? this.#overTile(MARKET) : MIDDLE, event.amount, signal, hear);
       case 'potCollected':
         tokens.act(event.seat, 'cheer');
         await this.#pay(this.#overTile(MARKET), this.#overToken(event.seat), event.amount, signal, hear);

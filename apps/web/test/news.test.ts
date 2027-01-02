@@ -2,6 +2,7 @@ import { createMatch, earned, isPayment, playOut, publicView, type GameEvent, ty
 import { afterEach, describe, expect, it } from 'vitest';
 import { seeded } from '../../../packages/engine/test/helpers';
 import { byTurn, landing, payment, sentence } from '../src/news';
+import { money } from '../src/i18n';
 import { change } from '../src/settings';
 
 const NAMES = ['Ani', 'Budi', 'Citra', 'Dewi'];
@@ -87,6 +88,19 @@ describe('what happened, in a sentence', () => {
     expect([...told].flatMap(([type, text]) => (text === null ? [type] : []))).toEqual(SILENT);
   });
 
+  it('tells a loan from other money of the bank, and says what is left of it', () => {
+    const borrowed: GameEvent = { type: 'received', seat: 0, amount: 250, loan: 300 };
+    const back = (loan: number): GameEvent => ({ type: 'paid', seat: 0, to: null, amount: 100, reason: 'interest', loan });
+    expect(tell(borrowed)).toBe('Kamu meminjam Rp250\u00a0jt dari bank dan harus mengembalikan Rp300\u00a0jt.');
+    expect(tell(back(200), 1)).toBe('Ani mengembalikan Rp100\u00a0jt ke bank, sisa utang Rp200\u00a0jt.');
+    expect(tell(back(0))).toBe('Kamu mengembalikan Rp100\u00a0jt ke bank. Utang lunas.');
+    expect(tell({ type: 'received', seat: 0, amount: 50 })).toBe('Kamu menerima Rp50\u00a0jt.');
+    change({ language: 'en' });
+    expect(tell(borrowed)).toBe('You borrowed Rp250m from the bank, to be paid back as Rp300m.');
+    expect(tell(back(200), 1)).toBe('Ani paid Rp100m back to the bank, Rp200m still to go.');
+    expect(tell(back(0))).toBe('You paid Rp100m back to the bank. The loan is paid off.');
+  });
+
   it('repeats what players said, as they wrote it', () => {
     const said = { type: 'said', seat: 1, text: 'Ini {cost} $& <b>ya</b>' } as const;
     expect(sentence(said, reader())).toBe('Budi: Ini {cost} $& <b>ya</b>');
@@ -121,6 +135,15 @@ describe('Klasik in a sentence', () => {
   });
   it('names the interest on mortgaged land', () => {
     expect(tell({ type: 'paid', seat: 0, to: null, amount: 12, reason: 'interest' }, 0, 'klasik')).toBe('Kamu membayar bunga gadai Rp12\u00a0jt.');
+  });
+});
+
+describe('an amount', () => {
+  afterEach(() => change({ language: 'id' }));
+  it('has its sign in front when somebody owes more than they own', () => {
+    expect([money(1200), money(0), money(-1295)]).toEqual(['Rp1.200\u00a0jt', 'Rp0\u00a0jt', '−Rp1.295\u00a0jt']);
+    change({ language: 'en' });
+    expect(money(-1295)).toBe('−Rp1,295m');
   });
 });
 

@@ -33,7 +33,7 @@ for (const language of ['id', 'en'] as const) {
       else await sheet.getByRole('radio', { name }).check();
       await expect(sheet.getByRole('heading', { level: 2 })).toHaveText(id ? `Kekayaan ${name}` : `Net worth of ${name}`);
       const { cash, land, buildings } = worthOf(LATE, seat);
-      await expect(sheet.getByTestId('worth')).toHaveText(cost(cash + land + buildings));
+      await expect(sheet.getByTestId('worth')).toHaveText(cost(netWorth(LATE, seat)));
       await expect(sheet).toContainText(id ? `Urutan ${order.indexOf(seat) + 1} dari 4` : `Place ${order.indexOf(seat) + 1} of 4`);
       await expect(sheet).toContainText(id ? `uang ${cost(cash)}, tanah ${cost(land)}, bangunan ${cost(buildings)}` : `cash ${cost(cash)}, land ${cost(land)}, buildings ${cost(buildings)}`);
       const rows = sheet.getByRole('listitem');

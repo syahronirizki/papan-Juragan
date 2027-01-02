@@ -244,6 +244,12 @@ export function Lobby() {
 
 // ---------------------------------------------------------------- Results
 
+/** What the worth of somebody is made of. */
+function worthText(state: PublicState, seat: Seat): string {
+  const { cash, land, buildings, loan } = worthOf(state, seat);
+  return [t('worthCash', { cost: money(cash) }), t('worthLand', { cost: money(land) }), t('worthBuildings', { cost: money(buildings) }), ...(loan > 0 ? [t('owes', { cost: money(loan) })] : [])].join(', ');
+}
+
 export function Results({ state }: { state: PublicState }) {
   if (state.step.type !== 'over') return null;
   const { ranking, reason } = state.step;
@@ -256,7 +262,6 @@ export function Results({ state }: { state: PublicState }) {
       <p>{reason === 'roundCap' ? t('endedCap', { n: state.cap ?? state.round }) : t('endedLast')}</p>
       <ol class="ranking">
         {ranking.map(({ seat, netWorth }, place) => {
-          const { cash, land, buildings } = worthOf(state, seat);
           const { out, gaveUp } = state.players[seat]!;
           return (
             <li key={seat} class={`plate ${place === 0 ? 'turn' : ''}`} style={{ '--rim': PLAYER_COLORS[seat] }}>
@@ -264,7 +269,7 @@ export function Results({ state }: { state: PublicState }) {
               <Picture piece={seatInfo(state, seat).piece} />
               <div>
                 <p class="name">{name(seat)}</p>
-                <small>{out !== null ? t(gaveUp ? 'gaveUp' : 'bankrupt') : [t('worthCash', { cost: money(cash) }), t('worthLand', { cost: money(land) }), t('worthBuildings', { cost: money(buildings) })].join(', ')}</small>
+                <small>{out !== null ? t(gaveUp ? 'gaveUp' : 'bankrupt') : worthText(state, seat)}</small>
               </div>
               <b class="cash" data-testid="worth">
                 {money(netWorth)}
@@ -343,7 +348,7 @@ export function HistorySheet({ state }: { state: PublicState }) {
                     text && (
                       <li key={id}>
                         {text}
-                        {cash !== 0 && <b class={cash > 0 ? 'gain' : 'loss'}>{`${cash > 0 ? '+' : '−'}${money(Math.abs(cash))}`}</b>}
+                        {cash !== 0 && <b class={cash > 0 ? 'gain' : 'loss'}>{(cash > 0 ? '+' : '') + money(cash)}</b>}
                       </li>
                     )
                   );
@@ -371,7 +376,6 @@ export function showPlayer(seat: Seat): void {
 export function PlayerSheet({ state }: { state: PublicState }) {
   const seat = looked.value;
   const { out, gaveUp, passes } = state.players[seat]!;
-  const { cash, land, buildings } = worthOf(state, seat);
   const title = t('worthOf', { name: nameOf(state, seat) });
   const owned = holdings(state, seat);
   const showTile = (tile: number) => {
@@ -397,10 +401,10 @@ export function PlayerSheet({ state }: { state: PublicState }) {
       <div class="say grouped" tabIndex={0} role="region" aria-label={title}>
         <div class="result standing">
           <p>
-            <b data-testid="worth">{money(cash + land + buildings)}</b>
+            <b data-testid="worth">{money(netWorth(state, seat))}</b>
             <span>{out === null ? t('place', { n: placeOf(state, seat), of: state.players.length }) : t(gaveUp ? 'gaveUp' : 'bankrupt')}</span>
           </p>
-          <p>{[t('worthCash', { cost: money(cash) }), t('worthLand', { cost: money(land) }), t('worthBuildings', { cost: money(buildings) })].join(', ')}</p>
+          <p>{worthText(state, seat)}</p>
           {passes.length > 0 && <p>{t('passCount', { n: passes.length })}</p>}
         </div>
         {owned.length === 0 && <p>{t('noOwned')}</p>}
@@ -677,18 +681,19 @@ export function ControlsSheet() {
 
 // ---------------------------------------------------------------- How to play
 
-const CHAPTERS = ['helpGoal', 'helpTurn', 'helpBuy', 'helpBuild', 'helpTrade', 'helpDebt', 'helpPlaces', 'helpLight'] as const;
+const CHAPTERS = ['helpGoal', 'helpTurn', 'helpBuy', 'helpBuild', 'helpTrade', 'helpDebt', 'helpLoan', 'helpPlaces', 'helpLight'] as const;
 
 export function HelpSheet() {
   const mode = room.value?.mode ?? 'normal';
-  const { salary, auctionStart, jamTurns, houseStock, hotelStock } = rulesOf(mode);
+  const { salary, auctionStart, jamTurns, houseStock, hotelStock, loanLimit, loanRate, loanHold } = rulesOf(mode);
   const incomeTax = TILES.find((tile) => tile.type === 'tax' && tile.share) as TaxTile;
   const [oneUtility, bothUtilities] = RULES.utilityRent;
-  const numbers = { ...taxNumbers(incomeTax), one: oneUtility!, both: bothUtilities!, salary: money(salary), start: money(auctionStart), tries: jamTurns, houses: houseStock, hotels: hotelStock };
+  const numbers = { ...taxNumbers(incomeTax), one: oneUtility!, both: bothUtilities!, salary: money(salary), start: money(auctionStart), tries: jamTurns, houses: houseStock, hotels: hotelStock, most: money(loanLimit), rate: Math.round(loanRate * 100), part: money(salary * loanHold) };
+  const chapters = CHAPTERS.filter((chapter) => chapter !== 'helpLoan' || loanLimit > 0);
   return (
     <Sheet title={t('help')} name="help">
       <div class="say" tabIndex={0} role="region" aria-label={t('help')}>
-        {[...CHAPTERS, ...(room.value?.match || mode === 'klasik' ? [] : (['helpKlasik'] as const))].map((chapter) => (
+        {[...chapters, ...(room.value?.match || mode === 'klasik' ? [] : (['helpKlasik'] as const))].map((chapter) => (
           <section key={chapter}>
             <h3>{t(chapter)}</h3>
             <p>{t(inMode(mode, `${chapter}Text`), numbers)}</p>

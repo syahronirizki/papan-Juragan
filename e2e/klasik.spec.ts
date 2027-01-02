@@ -59,9 +59,11 @@ test('the page that explains the game says what holds in the mode being played',
   expect(klasik).toContain('cuma lewat');
   expect(klasik).not.toContain('dua kota');
   expect(klasik).not.toContain('terbang di giliran');
+  expect(klasik).not.toContain('Pinjam bank');
   await show(page, snapshotOf(publicView(moment(({ step }) => step.type === 'roll', 'normal')), { mode: 'normal' }));
   const normal = await help();
-  expect(normal).toContain('Rp150');
+  expect(normal).toContain('Rp200');
+  expect(normal).toContain('Pinjam bank');
   expect(normal).toContain('dua kota');
   expect(normal).not.toContain('cuma lewat');
 });

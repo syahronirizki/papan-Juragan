@@ -226,9 +226,9 @@ test('the others read it as it happens, and the results tell it from a bankruptc
   await settled(page, match.revision);
   await expect(page.getByRole('log')).toContainText(`${name} menyerah.`);
   await expect(page.locator('.players li').nth(seat)).toContainText('menyerah');
-  const over = ending(1);
+  let over = ending(1);
+  for (let seed = 2; solvent(over.match!) !== 3; seed++) over = ending(seed);
   const [out] = over.match!.players.flatMap((player, i) => (player.out === null ? [] : [i]));
-  expect(solvent(over.match!)).toBe(3);
   await show(page, { ...over, match: { ...over.match!, players: over.match!.players.map((player, i) => (i === out ? { ...player, gaveUp: true as const } : player)) } });
   const results = page.getByTestId('results');
   await expect(results.getByText('menyerah', { exact: true })).toHaveCount(1);

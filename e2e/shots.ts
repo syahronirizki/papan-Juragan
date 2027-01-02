@@ -14,6 +14,11 @@ const MOMENTS: Record<string, PublicState> = Object.fromEntries(
     end: (s: PublicState, me: number) => mine(s, me) && s.step.type === 'end' && can(s, me, 'build') && can(s, me, 'sell') && can(s, me, 'mortgage') && s.round >= 6,
     jam: (s: PublicState, me: number) => mine(s, me) && s.step.type === 'roll' && s.players[me]!.jam > 0 && can(s, me, 'build'),
     debt: (s: PublicState, me: number) => can(s, me, 'settleDebt'),
+    loan: (s: PublicState, me: number) => can(s, me, 'borrow') && can(s, me, 'sell') && can(s, me, 'mortgage'),
+    /** Nothing left to sell. */
+    saved: (s: PublicState, me: number) => can(s, me, 'borrow') && !can(s, me, 'sell') && !can(s, me, 'mortgage'),
+    /** A building, land, a trade and the loan: the most buttons there are. */
+    owing: (s: PublicState, me: number) => mine(s, me) && s.step.type === 'end' && can(s, me, 'repay') && can(s, me, 'sell') && s.players.filter(({ loan }) => loan).length > 1,
     flight: (s: PublicState, me: number) => mine(s, me) && can(s, me, 'fly'),
     last: (s: PublicState, me: number) => mine(s, me) && s.step.type === 'roll' && s.round === s.cap && s.doubles === 0 && !s.players[me]!.jam && !s.players[me]!.flight,
     lost: (s: PublicState, me: number) => s.players[me]!.out !== null && s.step.type === 'roll' && s.round >= 9 && s.players.filter(({ out }) => out === null).length > 1,
@@ -142,6 +147,9 @@ export const SHOTS: Record<string, Shot> = {
   end: { snapshot: playing('end') },
   jam: { snapshot: playing('jam') },
   debt: { snapshot: playing('debt') },
+  loan: { snapshot: playing('loan') },
+  saved: { snapshot: playing('saved') },
+  owing: { snapshot: playing('owing') },
   flight: { snapshot: playing('flight') },
   others: { snapshot: playing('others') },
   last: { snapshot: playing('last') },
