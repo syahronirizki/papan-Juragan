@@ -35,6 +35,7 @@ No criterion of `spec/acceptance.md` may get worse. No new packages without aski
 | 1.0.15 | The buttons are in their place after turning the phone, and two fingers on a panel no longer enlarge the page during a match | live since 2027-01-02 |
 | 1.0.16 | The page keeps its normal size when the phone goes from lying to upright, also when it was opened from the home screen | live since 2027-01-02 |
 | 1.0.17 | Gaji is 200, and who cannot pay may borrow from the bank | live since 2027-01-02 |
+| 1.0.18 | A dead connection is noticed within seconds, and a move that takes long says so | approved on 2027-01-02, being built |
 
 ### 1.0.1
 
@@ -595,6 +596,29 @@ Built on 2027-01-02, with three choices the plan left open:
 - With nothing left to sell or mortgage, borrowing is the large button and there is no "Jual otomatis".
 - The panel says why the bank lends nothing: because the last loan is still open, or because more than 600 is missing. In the second case one can sell something first and borrow the rest.
 - Whoever gives up pays the bank first as well, like somebody who goes bankrupt.
+
+### 1.0.18
+
+Nobody reported a problem with 1.0.17 and Roni named no wishes, so this started with the slow line of his laptop, on which three tests of the live site are still open.
+
+Measured before the plan, on 2027-01-02:
+
+| What | Result |
+|---|---|
+| The connection dies without a word, and then somebody presses "Lempar dadu" | The move counted after 16, 24 and 29 seconds, in three simulated tries. A turn lasts 45 seconds, an auction 15 |
+| The same with a limit of 5 seconds, as a trial | 5.4 to 5.6 seconds, in three tries |
+| Answers of the live server on the slow line | 953 pings: half within 0.2 to 0.3 seconds, 9 of 10 within 0.7 to 0.9, the longest 5.4 |
+| WebKit: a dialog opened and closed by keyboard while the board loads | The focus was lost in 80 of 115 tries when it closed at once, in 10 of 25 after 0.1 seconds, and in none of 82 from 0.15 seconds on |
+
+1. **A dead connection is noticed sooner.** After every move the page asks for a sign of life. Without one in 6 seconds it connects again and sends the move again, and the server does it once at most. Whoever only watches waits at most 16 seconds instead of 30. A bid is sent again as well when somebody else has bid in the meantime; until now it was dropped without a word.
+2. **A move that takes long says so:** "Masih mengirim…" after 1.5 seconds without an answer.
+3. **Safari:** the keyboard focus is back on its button after a dialog, however quickly it was closed.
+
+Left out, and why: the closed hint that comes back in WebKit did not show in 8 tries, so the cause is still unknown and it stays under "Open items". Music only when it is needed would save up to 840 kB, but on a slow line the night and the results would get theirs late.
+
+Only the page changes. The server, the rules, the PRD and the packages stay as they are.
+
+**Done when** each part has a test that fails today, and the usual checks pass.
 
 ## Later, or not at all
 
