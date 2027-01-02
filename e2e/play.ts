@@ -141,10 +141,18 @@ export async function join(page: Page, room: string, hands: Hands = 'mouse'): Pr
   await use(page, page.getByRole('button', { name: 'Masuk', exact: true }), hands);
 }
 
-/** Two people in one match that has started. */
-export async function pair(ani: Page, budi: Page, { speed = 1, hands = 'mouse' as Hands } = {}): Promise<void> {
+/** Two people in one match that has started. A new room plays Normal, and Cepat stands just before it. */
+export async function pair(ani: Page, budi: Page, { speed = 1, hands = 'mouse' as Hands, mode = 'normal' as 'cepat' | 'normal' } = {}): Promise<void> {
   await Promise.all([open(ani, 'Ani', { speed, hands }), open(budi, 'Budi', { speed, hands })]);
-  await join(budi, await create(ani, 0, hands), hands);
+  const room = await create(ani, 0, hands);
+  if (mode === 'cepat') {
+    if (hands === 'keyboard') {
+      await reach(ani, ani.locator('[name=mode]:checked'));
+      await ani.keyboard.press('ArrowUp');
+    } else await use(ani, ani.getByRole('radio', { name: /^Cepat/ }), hands);
+  }
+  await expect(ani.locator(`[name=mode][value=${mode}]`)).toBeChecked();
+  await join(budi, room, hands);
   await use(budi, budi.getByRole('button', { name: 'Siap', exact: true }), hands);
   await expect(ani.getByRole('listitem').filter({ hasText: 'Budi' })).toContainText(/(?<!belum )siap/);
   await use(ani, ani.getByRole('button', { name: 'Mulai main' }), hands);

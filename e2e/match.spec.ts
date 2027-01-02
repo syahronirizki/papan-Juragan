@@ -24,13 +24,14 @@ const DEVICES: Record<Hands, BrowserContextOptions> = {
   touch: { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true },
 };
 
-for (const hands of ['mouse', 'keyboard', 'touch'] as const)
-test(`AC-5.8 AC-3.1 AC-11.1 AC-11.9 two browsers go from the menu to the results of a Cepat match by ${hands}, and the board always shows what the server says`, async ({ newPlayer }) => {
+for (const [mode, hands] of [['cepat', 'mouse'], ['cepat', 'keyboard'], ['cepat', 'touch'], ['normal', 'mouse']] as const)
+test(`AC-5.8 AC-3.1 AC-11.1 AC-11.9 two browsers go from the menu to the results of a ${mode === 'cepat' ? 'Cepat' : 'Normal'} match by ${hands}, and the board always shows what the server says`, async ({ newPlayer }) => {
   test.setTimeout(300_000);
   const [ani, budi] = [await newPlayer(DEVICES[hands]), await newPlayer(DEVICES[hands])];
-  await pair(ani, budi, { speed: 25, hands });
+  await pair(ani, budi, { speed: 25, hands, mode });
   const pages: Page[] = [];
   let { state, me } = await settled(ani);
+  expect(state.mode).toBe(mode);
   pages[me] = ani;
   pages[1 - me] = budi;
   const done = new Set<string>();
@@ -49,7 +50,12 @@ test(`AC-5.8 AC-3.1 AC-11.1 AC-11.9 two browsers go from the menu to the results
     done.add(move.type);
     moves++;
     const before = state;
-    const [first, second] = await Promise.all(pages.map((page) => settled(page, before.revision + 1)));
+    let [first, second] = await Promise.all(pages.map((page) => settled(page, before.revision + 1)));
+    // On a slow line the time of an auction can run out after one page was read and before the other.
+    while (first!.state.revision !== second!.state.revision) {
+      const latest = Math.max(first!.state.revision, second!.state.revision);
+      [first, second] = await Promise.all(pages.map((page) => settled(page, latest)));
+    }
     state = first!.state;
     expect(second!.state).toEqual(state);
     for (const { position } of state.players) seen.add(position);
