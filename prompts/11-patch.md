@@ -32,7 +32,7 @@ No criterion of `spec/acceptance.md` may get worse. No new packages without aski
 | 1.0.12 | Giving up without leaving: a button "Menyerah", and the room stays open for the results and a rematch | live since 2027-01-01 |
 | 1.0.13 | Every press counts, also in an auction where somebody else was quicker, and the results stay until one has read them | live since 2027-01-01 |
 | 1.0.14 | Eight new characters, a note where one lands, building in every city of one's own after a lap in Normal, and messages in one's own words | live since 2027-01-01 |
-| 1.0.15 | The buttons are in their place after turning the phone, and two fingers on a panel no longer enlarge the page during a match | approved on 2027-01-02, being built |
+| 1.0.15 | The buttons are in their place after turning the phone, and two fingers on a panel no longer enlarge the page during a match | built on 2027-01-02, waits for a try on Roni's phone |
 
 ### 1.0.1
 
@@ -539,6 +539,8 @@ Simulated on the same day: on a page of normal size every button on all screens 
 The page changes. The server, the rules, the PRD and the packages stay as they are.
 
 **Done when** each part has tests that fail today, every button is after turning exactly where it is on a page that was opened that way, the usual checks pass, and Roni has tried it on his own phone before the release.
+
+Built on 2027-01-02. The proof and what was found on the way are under "Patch 1.0.15" in `docs/STATUS.md`.
 
 ## Later, or not at all
 
