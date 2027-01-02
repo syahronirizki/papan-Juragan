@@ -96,7 +96,7 @@ test.describe('in the middle of a turn', () => {
   async function match(newPlayer: () => Promise<Page>): Promise<{ mine: Page; other: Page; pages: Page[]; state: PublicState }> {
     const [ani, budi] = [await newPlayer(), await newPlayer()];
     await pair(ani, budi);
-    const { state, me } = await settled(ani);
+    const [{ state, me }] = await Promise.all([settled(ani), settled(budi)]); // on a slow line the match reaches one of them later
     const pages = me === 0 ? [ani, budi] : [budi, ani];
     await Promise.all(pages.map((page) => page.evaluate(() => void ((window as unknown as { mark: number }).mark = 1))));
     return { mine: pages[state.turn]!, other: pages[1 - state.turn]!, pages, state };

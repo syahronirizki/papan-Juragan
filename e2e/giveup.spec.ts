@@ -53,7 +53,9 @@ for (const hands of ['mouse', 'keyboard', 'touch'] as Hands[]) {
     await expect(winner.getByTestId('results')).toContainText(`Mau main lagi: ${names[0]}.`);
     await use(winner, winner.getByRole('button', { name: 'Main lagi' }), hands);
     await expect(winner.getByTestId('lobby').getByRole('listitem')).toHaveCount(2);
-    await use(pages[0], pages[0].getByRole('button', { name: 'Mulai main' }), hands);
+    const start = pages[0].getByRole('button', { name: 'Mulai main' });
+    await expect(start).not.toHaveAttribute('aria-disabled'); // the host may hear a moment later that the other one is ready
+    await use(pages[0], start, hands);
     for (const page of pages) {
       const { state } = await settled(page);
       expect(state.players.map(({ out, gaveUp }) => [out, gaveUp])).toEqual([[null, undefined], [null, undefined]]);
