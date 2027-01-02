@@ -35,7 +35,7 @@ No criterion of `spec/acceptance.md` may get worse. No new packages without aski
 | 1.0.15 | The buttons are in their place after turning the phone, and two fingers on a panel no longer enlarge the page during a match | live since 2027-01-02 |
 | 1.0.16 | The page keeps its normal size when the phone goes from lying to upright, also when it was opened from the home screen | live since 2027-01-02 |
 | 1.0.17 | Gaji is 200, and who cannot pay may borrow from the bank | live since 2027-01-02 |
-| 1.0.18 | A dead connection is noticed within seconds, and a move that takes long says so | built on 2027-01-03, not released yet |
+| 1.0.18 | A dead connection is noticed within seconds, and a move that takes long says so | live since 2027-01-03 |
 
 ### 1.0.1
 
