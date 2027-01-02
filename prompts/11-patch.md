@@ -34,7 +34,7 @@ No criterion of `spec/acceptance.md` may get worse. No new packages without aski
 | 1.0.14 | Eight new characters, a note where one lands, building in every city of one's own after a lap in Normal, and messages in one's own words | live since 2027-01-01 |
 | 1.0.15 | The buttons are in their place after turning the phone, and two fingers on a panel no longer enlarge the page during a match | live since 2027-01-02 |
 | 1.0.16 | The page keeps its normal size when the phone goes from lying to upright, also when it was opened from the home screen | live since 2027-01-02 |
-| 1.0.17 | Gaji is 200, and who cannot pay may borrow from the bank | built on 2027-01-02, waits for the release |
+| 1.0.17 | Gaji is 200, and who cannot pay may borrow from the bank | live since 2027-01-02 |
 
 ### 1.0.1
 
