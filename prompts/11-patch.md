@@ -33,6 +33,7 @@ No criterion of `spec/acceptance.md` may get worse. No new packages without aski
 | 1.0.13 | Every press counts, also in an auction where somebody else was quicker, and the results stay until one has read them | live since 2027-01-01 |
 | 1.0.14 | Eight new characters, a note where one lands, building in every city of one's own after a lap in Normal, and messages in one's own words | live since 2027-01-01 |
 | 1.0.15 | The buttons are in their place after turning the phone, and two fingers on a panel no longer enlarge the page during a match | live since 2027-01-02 |
+| 1.0.16 | The page keeps its normal size when the phone goes from lying to upright, also when it was opened from the home screen | approved on 2027-01-02, being built |
 
 ### 1.0.1
 
@@ -541,6 +542,22 @@ The page changes. The server, the rules, the PRD and the packages stay as they a
 **Done when** each part has tests that fail today, every button is after turning exactly where it is on a page that was opened that way, the usual checks pass, and Roni has tried it on his own phone before the release.
 
 Built on 2027-01-02, tried by Roni on his own phone and released the same day. The proof and what was found on the way are under "Patch 1.0.15" in `docs/STATUS.md`.
+
+### 1.0.16
+
+Roni reported on 2027-01-02 that the buttons are still not in their place when the phone goes from lying to upright. Asked about it, he said that everything gets **smaller**, that it stays so, and that he opens the game on an iPhone from the icon on the home screen. 1.0.15 was made for a page that gets larger, and does nothing when it gets smaller, so it did not repair what he had seen.
+
+Simulated on the same day: when the browser takes the page for wider than the upright screen, it shows it at 0.46 of its size, and "Lempar dadu" is 26 pixels high instead of 56. Others report the same from iPhones. An app on the home screen of an iPhone cannot be run on this computer, so this is not proved yet. Found on the way: a lobby that was enlarged stays enlarged when the match begins, and since 1.0.15 two fingers cannot undo that.
+
+1. **Never smaller than normal.** The page may not shrink any more.
+2. **Looking on after a turn.** For two seconds after every turn the page corrects its size and place. 1.0.15 looked once, too early.
+3. **No empty strip.** If the measurements from Roni's phone show that the page is too short after turning, it takes its real height again.
+4. **Every match and the Plaza begin at the normal size**, also when the lobby was enlarged.
+5. **Roni tries it from his home screen before the release.** The version for that shows its measurements in a corner. The live game never does.
+
+The page changes. The server, the rules, the PRD and the packages stay as they are.
+
+**Done when** each part has tests that fail today, the usual checks pass, and Roni has tried it from the icon on his home screen.
 
 ## Later, or not at all
 
