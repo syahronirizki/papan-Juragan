@@ -32,6 +32,7 @@ No criterion of `spec/acceptance.md` may get worse. No new packages without aski
 | 1.0.12 | Giving up without leaving: a button "Menyerah", and the room stays open for the results and a rematch | live since 2027-01-01 |
 | 1.0.13 | Every press counts, also in an auction where somebody else was quicker, and the results stay until one has read them | live since 2027-01-01 |
 | 1.0.14 | Eight new characters, a note where one lands, building in every city of one's own after a lap in Normal, and messages in one's own words | live since 2027-01-01 |
+| 1.0.15 | The buttons are in their place after turning the phone, and two fingers on a panel no longer enlarge the page during a match | approved on 2027-01-02, being built |
 
 ### 1.0.1
 
@@ -525,6 +526,19 @@ The PRD changes in sections 3, 4, 5.5 and 7; Roni approved that with the plan. T
 **Done when** each part has tests that fail today, the usual checks pass, the cheating client gets nowhere with messages and with building, and Roni has seen pictures of all eight characters.
 
 Built on 2027-01-01. With the real code four players end up with a bankruptcy in 72% of the matches of Normal. The numbers, the proof and what came out differently are under "Patch 1.0.14" in `docs/STATUS.md`.
+
+### 1.0.15
+
+Roni reported on 2027-01-02, after his match with 1.0.14, that the buttons were not in their place when the phone went from lying to upright.
+
+Simulated on the same day: on a page of normal size every button on all screens is where it belongs after turning, also when the page sleeps meanwhile, in full screen, while writing and after several quick turns. It goes wrong when the page is enlarged. Two fingers that touch a panel enlarge the whole page, also when one of them is on the board. The page then stays enlarged while the phone turns, and 11 or 12 buttons are off the screen, "Lempar dadu" among them. Two fingers on the board do not bring it back, because there they move the camera. Whether that is what happened on his phone is not proved yet.
+
+1. **Turning the phone puts everything back in place.** In both directions the page returns to its normal size.
+2. **Two fingers no longer enlarge the page during a match or on the Plaza.** On the board they bring the camera closer as before. In the menu, in the lobby and in dialogs the page can still be enlarged, for whoever needs larger text.
+
+The page changes. The server, the rules, the PRD and the packages stay as they are.
+
+**Done when** each part has tests that fail today, every button is after turning exactly where it is on a page that was opened that way, the usual checks pass, and Roni has tried it on his own phone before the release.
 
 ## Later, or not at all
 
