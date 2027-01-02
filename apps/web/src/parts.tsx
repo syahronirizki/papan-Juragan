@@ -262,10 +262,14 @@ export function Sheet({ title, name, timed = false, children }: { title: string;
   // Before anything is drawn, or a key pressed right away would still go to the page behind it.
   useLayoutEffect(() => {
     const element = dialog.current!;
+    const before = document.activeElement;
     element.showModal();
     return () => {
       gone.current = true;
       element.close();
+      // After a dialog that was open for only a moment, WebKit still takes the page behind it for blocked and does not put
+      // the focus back. Asked for a width, it works that out again.
+      if (document.activeElement === document.body && before instanceof HTMLElement && before.offsetWidth > 0) before.focus();
     };
   }, []);
   return (
