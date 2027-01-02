@@ -34,6 +34,7 @@ No criterion of `spec/acceptance.md` may get worse. No new packages without aski
 | 1.0.14 | Eight new characters, a note where one lands, building in every city of one's own after a lap in Normal, and messages in one's own words | live since 2027-01-01 |
 | 1.0.15 | The buttons are in their place after turning the phone, and two fingers on a panel no longer enlarge the page during a match | live since 2027-01-02 |
 | 1.0.16 | The page keeps its normal size when the phone goes from lying to upright, also when it was opened from the home screen | live since 2027-01-02 |
+| 1.0.17 | Gaji is 200, and who cannot pay may borrow from the bank | approved on 2027-01-02, being built |
 
 ### 1.0.1
 
@@ -558,6 +559,36 @@ Simulated on the same day: when the browser takes the page for wider than the up
 The page changes. The server, the rules, the PRD and the packages stay as they are.
 
 **Done when** each part has tests that fail today, the usual checks pass, and Roni has tried it from the icon on his home screen.
+
+### 1.0.17
+
+Roni asked on 2027-01-02 for a higher salary, because land is not cheap, and for a loan from the bank, "Pinjam Bank", against going bankrupt too easily, with rules that keep the game balanced.
+
+Measured before the plan, with the bots of the game on a copy of the rules, 1,000 to 3,000 matches for each figure: a higher salary alone hardly prevents a bankruptcy. In Normal with four players 73% of matches have one today, 72% with 200 and 71% with 250, because the money goes into buildings and the rents rise as well. The loan does it.
+
+1. **Gaji is 200** instead of 150 in Cepat, Normal and Tuntas.
+2. **Pinjam Bank**, in the same three modes:
+   - Only for whoever cannot pay something, next to selling and mortgaging. It is exactly what is missing, rounded up to 10, and at most 600. One loan at a time.
+   - It costs 20% once: whoever borrows 250 owes 300.
+   - Half of every Gaji goes to the bank until it is paid. On one's own turn "Lunasi" pays the rest at once.
+   - What one owes is taken off the net worth.
+   - Whoever goes bankrupt pays the bank first, as far as the cash goes.
+   - When the time runs out the server borrows only if selling and mortgaging everything is not enough.
+3. **Everybody sees it:** on the player's card, in the list of payments and in "Cara main". Bots use it too.
+
+| Normal | Matches with a bankruptcy | Out before half of the rounds, in 100 matches |
+|---|---|---|
+| 2 players | 26% to 22% | 6 to 3 |
+| 3 players | 57% to 46% | 15 to 7 |
+| 4 players | 73% to 63% | 21 to 9 |
+
+Left out, and why: borrowing whenever one likes. With four equal players the one who does it wins 32 of 100 matches instead of 25, so everybody would have to. A ban on building during the loan changes nothing in the figures. Whoever spends everything because the bank will help wins 1 to 4 more matches in 100 than the same player does without loans.
+
+Ideas that Roni did not choose: 100 more at Gajian for the poorest player, 25 more with every lap up to 300, and double for stopping exactly on Gajian.
+
+The rules, the server and the page change, and section 3 of the PRD with them. Klasik stays as it is: it pays 200 already, and the classic rules know no loan. No new packages. A match that runs during the release goes on with the new rules.
+
+**Done when** each part has tests that fail today, the usual checks pass, among them the cheating client with the loan and the old page with the new server, and the figures above hold in `npm run sim`.
 
 ## Later, or not at all
 
