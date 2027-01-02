@@ -53,6 +53,7 @@ function upTo(scale: number): void {
 }
 let turning: ReturnType<typeof setTimeout> | undefined;
 matchMedia('(orientation: portrait)').addEventListener('change', () => {
+  if (visualViewport!.scale <= 1) return; // whoever has enlarged nothing is never kept from it
   upTo(1);
   clearTimeout(turning);
   turning = setTimeout(upTo, 500, 5); // as far as browsers go by themselves

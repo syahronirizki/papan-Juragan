@@ -106,6 +106,21 @@ test('once the phone has turned, two fingers can enlarge the lobby again', async
   }
 });
 
+test('turning a page of normal size never forbids to enlarge it, not even for a moment', async ({ newPlayer }) => {
+  const page = await phone(newPlayer, 'lobby', LYING);
+  await page.evaluate(() => {
+    const meta = document.querySelector('meta[name=viewport]')!;
+    const limits: string[] = [];
+    Object.assign(window, { limits });
+    new MutationObserver(() => limits.push(meta.getAttribute('content')!)).observe(meta, { attributes: true });
+  });
+  for (const size of [UPRIGHT, LYING]) {
+    await turn(page, size);
+    await page.waitForTimeout(700);
+  }
+  expect(await page.evaluate(() => (window as unknown as { limits: string[] }).limits)).toEqual([]);
+});
+
 // ---------------------------------------------------------------- Turning
 
 for (const name of ['menu', 'lobby', 'plaza', 'roll', 'auction', 'trade', 'pause'])
