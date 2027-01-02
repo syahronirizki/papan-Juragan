@@ -34,7 +34,7 @@ No criterion of `spec/acceptance.md` may get worse. No new packages without aski
 | 1.0.14 | Eight new characters, a note where one lands, building in every city of one's own after a lap in Normal, and messages in one's own words | live since 2027-01-01 |
 | 1.0.15 | The buttons are in their place after turning the phone, and two fingers on a panel no longer enlarge the page during a match | live since 2027-01-02 |
 | 1.0.16 | The page keeps its normal size when the phone goes from lying to upright, also when it was opened from the home screen | live since 2027-01-02 |
-| 1.0.17 | Gaji is 200, and who cannot pay may borrow from the bank | approved on 2027-01-02, being built |
+| 1.0.17 | Gaji is 200, and who cannot pay may borrow from the bank | built on 2027-01-02, waits for the release |
 
 ### 1.0.1
 
@@ -589,6 +589,12 @@ Ideas that Roni did not choose: 100 more at Gajian for the poorest player, 25 mo
 The rules, the server and the page change, and section 3 of the PRD with them. Klasik stays as it is: it pays 200 already, and the classic rules know no loan. No new packages. A match that runs during the release goes on with the new rules.
 
 **Done when** each part has tests that fail today, the usual checks pass, among them the cheating client with the loan and the old page with the new server, and the figures above hold in `npm run sim`.
+
+Built on 2027-01-02, with three choices the plan left open:
+
+- With nothing left to sell or mortgage, borrowing is the large button and there is no "Jual otomatis".
+- The panel says why the bank lends nothing: because the last loan is still open, or because more than 600 is missing. In the second case one can sell something first and borrow the rest.
+- Whoever gives up pays the bank first as well, like somebody who goes bankrupt.
 
 ## Later, or not at all
 

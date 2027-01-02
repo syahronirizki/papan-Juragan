@@ -33,7 +33,7 @@ Numbers come from `spec/board.json`. Money is in juta rupiah, shown as `Rp60 jt`
 **Setup.** Seat order is random. Each player starts with 1,200 plus 20 per seat position (0, 20, 40, 60), which offsets the first-player advantage. Each player is dealt 2 random cities priced 280 or less.
 
 **A turn.**
-1. Roll two dice and move clockwise. Passing or landing on Gajian by moving forward pays 150. Card moves backwards never pay.
+1. Roll two dice and move clockwise. Passing or landing on Gajian by moving forward pays 200, until patch 1.0.17 it was 150. Card moves backwards never pay.
 2. Resolve the tile.
 3. Doubles give another roll. A third double in the same turn sends you to Macet without moving.
 4. Before ending the turn you may build, sell, mortgage, redeem and offer trades.
@@ -66,6 +66,15 @@ Numbers come from `spec/board.json`. Money is in juta rupiah, shown as `Rp60 jt`
 
 **Debt.** If you cannot pay, you have 60 seconds to sell buildings (50% of cost) or mortgage (50% of price; redeem at 55%). When the time runs out the server sells and mortgages for you, cheapest first. If that is still not enough you are bankrupt. Debt to a player: your cash and tiles go to them, buildings removed, mortgages kept. Debt to the bank: tiles become unowned and unmortgaged. Bankrupt players stay as spectators.
 
+**Pinjam Bank.** Since patch 1.0.17 whoever cannot pay something may also borrow from the bank, but not in Klasik.
+- The bank lends exactly what is missing, rounded up to 10, and at most 600. It lends only for something that has to be paid, and nobody has more than one loan at a time.
+- It costs 20% once: whoever borrows 250 owes 300.
+- Half of every salary goes to the bank until the loan is paid. Whoever has enough cash can pay the rest at once, on their own turn.
+- What somebody owes is taken off their net worth, and everybody can see it.
+- When the time runs out the server borrows only if nothing is left to sell or mortgage. Whoever could not even pay with the loan is bankrupt.
+- Whoever goes bankrupt or gives up pays the bank first, as far as the cash goes. The rest of the loan is gone.
+- The money comes from the bank and goes back to it, never into the pot.
+
 **Giving up.** Since patch 1.0.12 a player can give up from the menu whenever the match waits for them, but not during an auction, an open offer or a pause. It is the same as going bankrupt: the land goes to the bank, which auctions it in Klasik, or to the player they owe at that moment. They stay in the room, can watch, see the results and play the rematch. Whoever gives up later gets the better place. With two players the match ends at once. Bots never give up, and nobody does because their time ran out. Leaving is something else: then a bot goes on in their place, and they cannot come back.
 
 **End.** Last solvent player wins, or the highest net worth when the round cap is reached. Net worth is cash, plus tile price (half if mortgaged), plus building cost. Ties go to the player with more cash, then to the later seat.
@@ -80,7 +89,8 @@ Numbers come from `spec/board.json`. Money is in juta rupiah, shown as `Rp60 jt`
 | Land at the start | two cities each | none |
 | Cash at the start | 1,200, and 20 more for each later seat | 1,500 for everybody |
 | Who starts | drawn | everybody rolls, the highest starts, equal ones roll again |
-| Passing Gajian | 150 | 200 |
+| Passing Gajian | 200, until patch 1.0.17 150 | 200 |
+| Pinjam Bank | up to 600 for whoever cannot pay | none |
 | Building | from two cities of a region on | only with the whole region, and nothing of it mortgaged |
 | Buildings | Warung, Ruko, Pasar, Mal | one to four houses, then a hotel. It costs as much as a house and sends its four houses back to the bank |
 | How many there are | no limit | 32 houses and 12 hotels. When they are gone, one waits until some come back |
@@ -121,6 +131,8 @@ Numbers come from `spec/board.json`. Money is in juta rupiah, shown as `Rp60 jt`
 | Cepat | 2 / 3 / 4 | 18 / 14 / 12 | 42 / 49 / 56 | 11 / 13 / 15 | 7 / 14 / 20% | 4p: 28, 26, 24, 22 |
 | Normal | 2 / 3 / 4 | 30 / 24 / 20 | 65 / 78 / 88 | 17 / 21 / 23 | 26 / 49 / 56% | 4p: 28, 26, 24, 23 |
 | Tuntas | 2 / 3 / 4 | 60 | 96 / 123 / 156 | 26 / 33 / 42 | 83 / 97 / 96% | 4p: 26, 26, 26, 22 |
+
+These figures are from before patch 1.0.17, with a salary of 150. The script does not know the loan. With the bots of the game, the salary of 200 and the loan, 3 / 6 / 10% of matches in Cepat have a bankruptcy, 21 / 46 / 63% in Normal and 80 / 99 / 100% in Tuntas. Matches of Cepat and Normal last at most a minute longer than before, and those of Tuntas one to four minutes.
 
 The simulated bots do not trade with each other, so real matches may swing more. The script does not know the rule for Normal from patch 1.0.14 either; with the bots of the game that rule changes the length by at most a minute, see "Patch 1.0.14" in `docs/STATUS.md`. Klasik is not in this table, because the script does not know its rules. It was measured with the bots of the game, see "Match statistics" in `docs/STATUS.md`.
 

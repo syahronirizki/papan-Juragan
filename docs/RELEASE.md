@@ -104,8 +104,9 @@ npx wrangler pages deployment list --project-name papan-juragan
    npx wrangler rollback VERSION_ID -c apps/server/wrangler.jsonc
    ```
 
-Ten limits:
+Eleven limits:
 
+- A server from before patch 1.0.17 does not know the loan from the bank. Whoever presses "Pinjam" or "Lunasi" then is told that their page is out of date, Gajian pays 150 although the page says 200, and a loan that is still open is neither paid back nor taken off the net worth. So both have to go back. If only the page goes back, or somebody still has the old one open, the match goes on: "Jual otomatis" sells everything there first and borrows what is still missing, and nobody sees there who owes what. The last version before it is `9ea19ebd-6aaf-49f9-8d6f-3f62dde3902e`.
 - A server from before patch 1.0.14 does not know the eight new characters, messages in one's own words, the six new ready ones, or the rule for Normal that one lap is enough to build. Whoever picks such a character or sends such a message then is told that their page is out of date. In Normal the page offers to build where the server answers "Langkah itu tidak bisa sekarang.", so for Normal both have to go back. If only the page goes back, or somebody still has the old one open, it cannot read a room with a new character in it or a message in one's own words, and asks to be loaded again. Without those a match goes on, but in Normal the old page does not offer what one may build after a lap, and a Landmark is an empty tile there that the list calls "Hotel". The last version before it is `7f78154d-4957-4709-ae10-9788917add06`.
 - A server from before patch 1.0.13 refuses a press in an auction when somebody else was quicker. Nothing breaks: the page says that somebody bid first, or offers "Mundur" again. When two people press "Main lagi", the second one reads "Langkah itu tidak bisa sekarang." and has to press "Siap" in the lobby. The last version before it is `bd5f5c21-5f16-42fd-b497-fa1d319731b1`.
 - A server from before patch 1.0.12 does not know the button "Menyerah". Whoever presses it then is told that their page is out of date. The last version before it is `0c690141-9af8-4341-8a74-0fe7cd303633`.
