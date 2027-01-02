@@ -1,5 +1,7 @@
-// Turning a phone, also when two fingers have enlarged the page before.
+// Turning a phone, whatever size its browser gives the page while it turns.
+import { publicView } from '@juragan/engine';
 import type { Locator, Page } from '@playwright/test';
+import { moment, show, snapshotOf } from './fake';
 import { expect, test } from './fixtures';
 import { visit } from './shots';
 
@@ -9,6 +11,8 @@ test.skip(({ browserName }) => browserName !== 'chromium', 'only Chromium can pr
 const [UPRIGHT, LYING] = [{ width: 390, height: 664 }, { width: 844, height: 342 }];
 type Size = typeof UPRIGHT;
 const NOTCH = { left: 47, right: 47, bottom: 21 };
+/** So long the page looks on after a turn, and a little more. */
+const TURNED = 2300;
 
 async function phone(newPlayer: (options: object) => Promise<Page>, name: string, size: Size): Promise<Page> {
   const page = await newPlayer({ viewport: size, hasTouch: true, isMobile: true });
@@ -116,12 +120,84 @@ test('turning a page of normal size never forbids to enlarge it, not even for a 
   });
   for (const size of [UPRIGHT, LYING]) {
     await turn(page, size);
-    await page.waitForTimeout(700);
+    await page.waitForTimeout(TURNED);
   }
   expect(await page.evaluate(() => (window as unknown as { limits: string[] }).limits)).toEqual([]);
 });
 
+// ---------------------------------------------------------------- A match begins
+
+const size = (page: Page, scale: number) => page.context().newCDPSession(page).then((session) => session.send('Emulation.setPageScaleFactor', { pageScaleFactor: scale }));
+
+test('a lobby that was enlarged leads into a match and onto the Plaza of normal size', async ({ newPlayer }) => {
+  const roll = publicView(moment((state, me) => state.turn === me && state.step.type === 'roll'));
+  for (const go of [
+    async (page: Page) => show(page, snapshotOf(roll)).then(() => page.locator('.now').waitFor()),
+    async (page: Page) => page.getByRole('button', { name: 'Ke alun-alun' }).press('Enter').then(() => page.locator('.jump').waitFor()),
+  ]) {
+    const page = await phone(newPlayer, 'lobby', UPRIGHT);
+    await size(page, 1.6);
+    await expect.poll(() => enlarged(page)).toBeCloseTo(1.6);
+    await go(page);
+    await expect.poll(() => enlarged(page)).toBe(1);
+    await page.context().close();
+  }
+});
+
+test('a dialog that was enlarged over a match leaves the match at its normal size', async ({ newPlayer }) => {
+  const page = await phone(newPlayer, 'pause', UPRIGHT);
+  await page.waitForTimeout(TURNED); // the match has only just begun
+  await size(page, 1.6);
+  await page.waitForTimeout(500);
+  expect(await enlarged(page), 'while it is open').toBeCloseTo(1.6);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('dialog')).toHaveCount(0);
+  await expect.poll(() => enlarged(page)).toBe(1);
+});
+
 // ---------------------------------------------------------------- Turning
+
+/** What browsers of phones do to a page that turns, and when after the signal. An iPhone does the second to an app on its home screen. */
+const WHIMS: Record<string, [after: number, (page: Page) => Promise<unknown>]> = {
+  'it is enlarged at once': [50, (page) => size(page, 1.6)],
+  'it is enlarged when the phone has nearly turned': [900, (page) => size(page, 1.6)],
+  'it stays as wide as it was, and is shown smaller': [300, (page) => page.evaluate(() => {
+    document.querySelector<HTMLMetaElement>('meta[name=viewport]')!.content = 'width=900, viewport-fit=cover';
+    document.body.style.minHeight = '9px';
+  })],
+  'something on it is wider than the screen': [0, (page) => page.evaluate(() => {
+    for (const { style } of [document.documentElement, document.body]) style.overflow = 'visible';
+    Object.assign(document.body.appendChild(document.createElement('hr')).style, { width: '900px', margin: '0' });
+  })],
+  'it is scrolled by the height of the bar at the top': [300, (page) => page.evaluate(() => {
+    document.documentElement.style.height = '2000px';
+    scrollTo(0, 47);
+  })],
+};
+for (const [whim, [after, act]] of Object.entries(WHIMS))
+  test(`AC-9.7 the page has its normal size and place after turning, although ${whim}`, async ({ newPlayer }) => {
+    const now = (page: Page) => page.evaluate(() => {
+      const { top, width, height } = document.querySelector('.now .main')!.getBoundingClientRect();
+      const { scale, offsetLeft, offsetTop } = visualViewport!;
+      return { scale, left: offsetLeft, top: Math.round(top - offsetTop), width: Math.round(width * scale), height: Math.round(height * scale), scrolled: scrollY };
+    });
+    for (const [from, to] of [[LYING, UPRIGHT], [UPRIGHT, LYING]] as const) {
+      const right = await phone(newPlayer, 'roll', to);
+      await right.waitForTimeout(500);
+      const expected = await now(right);
+      await right.context().close();
+      const page = await phone(newPlayer, 'roll', from);
+      if (!after) await act(page);
+      await turn(page, to);
+      if (after) {
+        await page.waitForTimeout(after);
+        await act(page);
+      }
+      await page.waitForTimeout(TURNED - after);
+      expect(await now(page), to === UPRIGHT ? 'lying to upright' : 'upright to lying').toEqual(expected);
+      await page.context().close();
+    }
+  });
 
 for (const name of ['menu', 'lobby', 'plaza', 'roll', 'auction', 'trade', 'pause'])
   test(`AC-9.7 after turning, everything on "${name}" is where it is on a page that was opened that way`, async ({ newPlayer }) => {
@@ -143,7 +219,7 @@ for (const name of ['menu', 'lobby', 'plaza', 'roll', 'auction', 'trade', 'pause
         await expect.poll(() => places(page), `enlarged ${scale} times, then ${to === UPRIGHT ? 'upright' : 'lying'}`).toEqual(found[to.width]);
       }
       // And once the phone has turned, it can be enlarged again.
-      await page.waitForTimeout(700);
+      await page.waitForTimeout(TURNED);
       await session.send('Emulation.setPageScaleFactor', { pageScaleFactor: 1.5 });
       await expect.poll(() => enlarged(page)).toBe(1.5);
       await page.waitForTimeout(700);
