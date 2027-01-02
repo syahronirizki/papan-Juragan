@@ -245,7 +245,7 @@ function playBot(w: Work): void {
 // ---------------------------------------------------------------- The match
 
 /** These do not start a new decision, so they do not add time. */
-const KEEPS_CLOCK = new Set<Move['type']>(['build', 'sell', 'mortgage', 'redeem', 'payJam', 'usePass', 'pass']);
+const KEEPS_CLOCK = new Set<Move['type']>(['build', 'sell', 'mortgage', 'redeem', 'repay', 'payJam', 'usePass', 'pass']);
 
 /** Lets the engine judge a move. Returns false, and changes nothing, when it is not allowed. */
 function act(w: Work, seat: number, move: Move): boolean {

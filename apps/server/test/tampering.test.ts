@@ -16,6 +16,8 @@ describe('a modified client', () => {
       { ...action, move: { type: 'setCash', amount: 99999 } },
       { ...action, move: { type: 'giveUp', seat: 1 } },
       { ...action, move: { type: 'giveUp', to: 0 } },
+      { ...action, move: { type: 'borrow', amount: 600 } },
+      { ...action, move: { type: 'repay', amount: 0 } },
       { ...action, move: { type: 'bid', amount: 10.5 } },
       { ...action, move: { type: 'bid', amount: -10 } },
       { ...action, move: { type: 'bid', amount: '10' } },
@@ -57,6 +59,8 @@ describe('a modified client', () => {
     expect(await refused(other, { type: 'giveUp' }, 0)).toBe('illegalMove');
     expect(await refused(turn, { type: 'buy' }, 0)).toBe('illegalMove');
     expect(await refused(turn, { type: 'endTurn' }, 0)).toBe('illegalMove');
+    expect(await refused(turn, { type: 'borrow' }, 0)).toBe('illegalMove'); // nothing to pay
+    expect(await refused(turn, { type: 'repay' }, 0)).toBe('illegalMove'); // nothing borrowed
     expect(await refused(turn, { type: 'build', tile: 1 }, 0)).toBe('illegalMove');
     expect(await refused(turn, { type: 'bid', amount: 999_999 }, 0)).toBe('illegalMove');
     const snapshot = turn.next('snapshot');

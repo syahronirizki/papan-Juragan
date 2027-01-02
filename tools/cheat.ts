@@ -214,6 +214,10 @@ for (const [cheat, honest] of [[ani, budi], [budi, ani]] as const) {
     'leaving a jam without being in one': { type: 'payJam' },
     'a card they do not have': { type: 'usePass' },
     'paying no debt': { type: 'settleDebt' },
+    'borrowing without a debt': { type: 'borrow' },
+    'borrowing as much as they like': { type: 'borrow', amount: 600 },
+    'paying back what they never borrowed': { type: 'repay' },
+    'paying back nothing': { type: 'repay', amount: 0 },
     'answering a tax that nobody asked for': { type: 'taxFixed' },
     'paying a tenth of what they say they have': { type: 'taxShare', amount: 0 },
   };

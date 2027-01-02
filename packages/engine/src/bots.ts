@@ -75,9 +75,10 @@ export function chooseMove(view: PublicState, seat: Seat, style: BotStyle, rolls
       return { type: accepts(view, seat, step.trade, style) ? 'acceptTrade' : 'rejectTrade' };
 
     case 'debt': {
-      // Settling sells buildings first, for half of what they cost. A mortgage can be paid back.
+      // Settling sells buildings first, for half of what they cost. A mortgage can be paid back, and so can a loan.
       const [cheapest] = style === 'sharp' ? options.flatMap((option) => (option.type === 'mortgage' ? [option.tile] : [])).sort((a, b) => priceOf(a) - priceOf(b)) : [];
-      return cheapest === undefined ? { type: 'settleDebt' } : { type: 'mortgage', tile: cheapest };
+      if (cheapest !== undefined) return { type: 'mortgage', tile: cheapest };
+      return { type: has('borrow') && has('sell') ? 'borrow' : 'settleDebt' };
     }
 
     case 'roll': {
@@ -89,6 +90,7 @@ export function chooseMove(view: PublicState, seat: Seat, style: BotStyle, rolls
     }
 
     case 'end': {
+      if (has('repay') && cash - view.players[seat]!.loan! >= reserve * 1.5) return { type: 'repay' };
       const redeemable = tilesFor('redeem').find((index) => cash - redeemPrice(view, index) >= reserve * 2);
       if (redeemable !== undefined) return { type: 'redeem', tile: redeemable };
       const buildable = tilesFor('build').findLast((index) => {

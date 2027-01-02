@@ -248,7 +248,7 @@ it('a bankrupt player stays and watches', async () => {
   await edit(room, ({ match }) => {
     match!.players[turn.index]!.cash = 0;
     match!.tiles.forEach((tile) => tile.owner === turn.index && (tile.owner = other.index));
-    match!.debts = [{ seat: turn.index, to: null, amount: 100, reason: 'tax' }];
+    match!.debts = [{ seat: turn.index, to: null, amount: 1000, reason: 'tax' }];
     match!.step = { type: 'debt' };
   });
   await turn.act({ type: 'settleDebt' });
@@ -410,7 +410,7 @@ describe('once only bots are left', () => {
       match!.turn = player.index;
       match!.players[player.index]!.cash = 0;
       match!.tiles.forEach((tile) => tile.owner === player.index && (tile.owner = heir));
-      match!.debts = [{ seat: player.index, to: null, amount: 100, reason: 'tax' }];
+      match!.debts = [{ seat: player.index, to: null, amount: 1000, reason: 'tax' }];
       match!.step = { type: 'debt' };
     });
     await player.act({ type: 'settleDebt' });

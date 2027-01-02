@@ -41,6 +41,17 @@ export function bankruptcyOutlook(state: PublicState, seat: Seat): number {
   }, state.players[seat]!.cash);
 }
 
+/** What the bank lends this player now: exactly what is missing for the debt the match waits for, rounded up to ten. 0 when it lends nothing. */
+export function loanFor(state: PublicState, seat: Seat): number {
+  const { cash, loan } = state.players[seat]!;
+  const debt = state.debts[0];
+  if (state.step.type !== 'debt' || debt?.seat !== seat || loan) return 0;
+  const missing = Math.ceil((debt.amount - cash) / 10) * 10;
+  return missing <= rulesOf(state.mode).loanLimit ? missing : 0;
+}
+/** What has to be paid back after borrowing this much. */
+export const toRepay = (amount: number): number => Math.round(amount * (1 + RULES.loanRate));
+
 // ---------------------------------------------------------------- Houses and hotels
 
 export const rentAt = (tile: CityTile, level: number): number => (level === HOTEL ? tile.hotel : tile.rent[level]!);
@@ -95,10 +106,13 @@ export interface Worth {
   land: number;
   /** Everything built, at what it cost. */
   buildings: number;
+  /** Owed to the bank, and taken off. */
+  loan: number;
 }
 
 export function worthOf(state: PublicState, seat: Seat): Worth {
-  const worth = { cash: state.players[seat]!.cash, land: 0, buildings: 0 };
+  const { cash, loan = 0 } = state.players[seat]!;
+  const worth = { cash, land: 0, buildings: 0, loan };
   state.tiles.forEach(({ owner, level, mortgaged }, index) => {
     const tile = TILES[index]!;
     if (owner !== seat || !('price' in tile)) return;
@@ -118,8 +132,8 @@ export function taxFor(state: PublicState, seat: Seat, answer: 'taxFixed' | 'tax
 }
 
 export function netWorth(state: PublicState, seat: Seat): number {
-  const { cash, land, buildings } = worthOf(state, seat);
-  return cash + land + buildings;
+  const { cash, land, buildings, loan } = worthOf(state, seat);
+  return cash + land + buildings - loan;
 }
 
 /** Best first. Bankrupt players come last, the first to go at the very end. */
@@ -201,10 +215,12 @@ function tradable(state: PublicState, seat: Seat): Goods {
 
 /** What a player may do besides rolling or ending the turn. */
 function management(state: PublicState, seat: Seat): Option[] {
-  const options = [
+  const { cash, loan } = state.players[seat]!;
+  const options: Option[] = [
     ...forTiles(state, 'build', (index) => whyNot(state, seat, 'build', index) === null),
     ...sales(state, seat),
     ...forTiles(state, 'redeem', (index) => whyNot(state, seat, 'redeem', index) === null),
+    ...(loan && cash >= loan ? [{ type: 'repay' } as const] : []),
   ];
   if (state.offers < OFFERS_PER_TURN) {
     const partners = solventSeats(state).flatMap((other) => (other === seat ? [] : [{ seat: other, ...tradable(state, other) }]));
@@ -247,7 +263,7 @@ export function legalActions(state: PublicState, seat: Seat): Option[] {
     case 'trade':
       return [{ type: 'acceptTrade' }, { type: 'rejectTrade' }];
     case 'debt':
-      return [...sales(state, seat), { type: 'settleDebt' }];
+      return [...sales(state, seat), ...(loanFor(state, seat) > 0 ? [{ type: 'borrow' } as const] : []), { type: 'settleDebt' }];
     case 'end':
       return [{ type: 'endTurn' }, ...management(state, seat)];
     case 'over':

@@ -161,7 +161,7 @@ describe('the sharp bot', () => {
     expect(choose(state, 0, 'sharp')).toEqual({ type: 'decline' });
   });
 
-  it('mortgages before it sells a building', () => {
+  it('mortgages before it borrows, and borrows before it sells a building', () => {
     const start = blank();
     own(start, 0, 'kupang', 'labuan-bajo', 'padang');
     tile(start, 'kupang').level = 1;
@@ -169,6 +169,8 @@ describe('the sharp bot', () => {
     const { state } = landOn(start, 'pajak-parkir');
     expect(choose(state, 0, 'sharp')).toEqual({ type: 'mortgage', tile: at('labuan-bajo') });
     for (const id of ['labuan-bajo', 'padang']) tile(state, id).mortgaged = true;
+    expect(choose(state, 0, 'sharp')).toEqual({ type: 'borrow' });
+    state.players[0]!.loan = 50;
     expect(choose(state, 0, 'sharp')).toEqual({ type: 'settleDebt' });
   });
 

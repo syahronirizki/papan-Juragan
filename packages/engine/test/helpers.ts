@@ -1,5 +1,5 @@
-import { expect } from 'vitest';
-import { createMatch, DECKS, reduce, routeOf, tileAhead, tileIndex } from '../src/index.ts';
+import { afterEach, beforeEach, expect } from 'vitest';
+import { createMatch, DECKS, reduce, routeOf, rulesOf, tileAhead, tileIndex } from '../src/index.ts';
 import type { GameEvent, MatchState, ModeId, Move, Rolls, Seat } from '../src/index.ts';
 
 /** Repeatable random numbers (mulberry32). */
@@ -22,6 +22,14 @@ export function dice(...values: number[]): Rolls {
   };
 }
 const noDice = dice();
+
+/** For tests about going bankrupt: the bank of Normal lends nothing while they run, so nobody is saved. loan.test.ts has the loans. */
+export function noLoans(): void {
+  const rules = rulesOf('normal');
+  const { loanLimit } = rules;
+  beforeEach(() => void (rules.loanLimit = 0));
+  afterEach(() => void (rules.loanLimit = loanLimit));
+}
 
 /** A started match with nothing owned, 1,200 cash each and the decks in file order. */
 export function blank(players = 2, mode: ModeId = 'normal'): MatchState {

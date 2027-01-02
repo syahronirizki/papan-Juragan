@@ -76,6 +76,36 @@ describe('deadlines', () => {
     expect((await news).events.map(({ type }) => type)).toEqual(['mortgaged', 'paid']);
   });
 
+  it('debt: when the time runs out the server borrows what sales do not bring in', async () => {
+    const { room, turn } = await startMatch(1);
+    await edit(room, ({ match }) => {
+      match!.players[turn.index]!.cash = 0;
+      match!.tiles.forEach((tile) => tile.owner === turn.index && (tile.owner = null));
+      match!.debts = [{ seat: turn.index, to: null, amount: 250, reason: 'tax' }];
+      match!.step = { type: 'debt' };
+    });
+    const news = turn.next('events');
+    await expire(room);
+    expect((await news).events).toEqual([
+      { type: 'received', seat: turn.index, amount: 250, loan: 300 },
+      { type: 'paid', seat: turn.index, to: null, amount: 250, reason: 'tax' },
+    ]);
+    await turn.until('saved', () => turn.view.match!.players[turn.index]!.loan === 300);
+    expect(turn.view.match!.players[turn.index]!.out).toBeNull();
+  });
+
+  it('turn: paying back a loan gives no more time', async () => {
+    const { room, turn } = await startMatch();
+    await edit(room, ({ match, timers }) => {
+      match!.players[turn.index]!.loan = 300;
+      timers.forEach((timer) => timer.kind === 'clock' && (timer.at -= 20_000));
+    });
+    const { at } = (await read(room)).timers.find(({ kind }) => kind === 'clock')!;
+    await turn.act({ type: 'repay' });
+    expect(turn.view.match!.players[turn.index]!.loan).toBeUndefined();
+    expect((await read(room)).timers.find(({ kind }) => kind === 'clock')!.at).toBe(at);
+  });
+
   it('bots think for 0.8 to 1.6 seconds', async () => {
     const room = await newRoom();
     const ani = await join(room, 'Ani');

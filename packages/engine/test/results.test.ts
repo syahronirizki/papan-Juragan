@@ -11,15 +11,15 @@ describe('what a player is worth', () => {
     own(state, 0, 'kupang', 'labuan-bajo', 'dermaga-merak', 'sorong');
     tile(state, 'kupang').level = 2;
     tile(state, 'sorong').mortgaged = true;
-    expect(worthOf(state, 0)).toEqual({ cash: 1200, land: 60 + 80 + 180 + 55, buildings: 2 * 30 });
-    expect(worthOf(state, 1)).toEqual({ cash: 1200, land: 0, buildings: 0 });
+    expect(worthOf(state, 0)).toEqual({ cash: 1200, land: 60 + 80 + 180 + 55, buildings: 2 * 30, loan: 0 });
+    expect(worthOf(state, 1)).toEqual({ cash: 1200, land: 0, buildings: 0, loan: 0 });
   });
 
   it('adds up at any moment of a match', () => {
     playOut(createMatch({ mode: 'cepat', players: ['a', 'b', 'c'] }, seeded(5)), ['bold', 'careful', 'bold'], seeded(6), (state) => {
       state.players.forEach((_, seat) => {
-        const { cash, land, buildings } = worthOf(state, seat);
-        expect(cash + land + buildings).toBe(netWorth(state, seat));
+        const { cash, land, buildings, loan } = worthOf(state, seat);
+        expect(cash + land + buildings - loan).toBe(netWorth(state, seat));
       });
     });
   });

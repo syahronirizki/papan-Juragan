@@ -66,10 +66,10 @@ describe('rolling and moving', () => {
     expect(state.revision).toBe(1);
   });
 
-  it('pays 150 for passing Gajian and for landing on it', () => {
-    expect(landOn(blank(), 'kabar-2').events).toContainEqual({ type: 'salaryPaid', seat: 0, amount: 150 });
+  it('pays 200 for passing Gajian and for landing on it', () => {
+    expect(landOn(blank(), 'kabar-2').events).toContainEqual({ type: 'salaryPaid', seat: 0, amount: 200 });
     const landed = landOn(blank(), 'gajian');
-    expect(landed.state.players[0]).toMatchObject({ position: 0, cash: 1350 });
+    expect(landed.state.players[0]).toMatchObject({ position: 0, cash: 1400 });
     expect(landed.state.step).toEqual({ type: 'end' });
   });
 
@@ -237,7 +237,7 @@ describe('Bandara', () => {
     refuse(flying(), 0, { type: 'fly', tile: 36 });
     refuse(blank(), 0, { type: 'fly', tile: 5 });
     const { state, events } = play(flying(), 0, { type: 'fly', tile: tileIndex('kupang') });
-    expect(state.players[0]).toMatchObject({ position: 1, cash: 1350, flight: false });
+    expect(state.players[0]).toMatchObject({ position: 1, cash: 1400, flight: false });
     expect(events[0]).toEqual({ type: 'tokenMoved', seat: 0, from: 27, to: 1, steps: 10, by: 'flight' });
     expect(play(state, 0, { type: 'buy' }).state.step).toEqual({ type: 'end' });
     expect(play(flying(), 0, { type: 'fly', tile: tileIndex('jakarta') }).state.players[0]!.cash).toBe(1200);
@@ -291,7 +291,7 @@ describe('cards', () => {
   it('advance to a tile and resolve it, with salary when passing Gajian', () => {
     expect(draw('k07').state).toMatchObject({ step: { type: 'buy', tile: tileIndex('surabaya') }, players: [{ cash: 1200 }, {}] });
     expect(draw('k01').state.step).toEqual({ type: 'airport' });
-    expect(draw('r07').state.players[0]).toMatchObject({ position: 0, cash: 1350 });
+    expect(draw('r07').state.players[0]).toMatchObject({ position: 0, cash: 1400 });
     expect(draw('k09').state.step).toEqual({ type: 'buy', tile: tileIndex('stasiun-tugu') });
     expect(draw('r12').state.step).toEqual({ type: 'buy', tile: tileIndex('manado') });
   });
@@ -301,7 +301,7 @@ describe('cards', () => {
     const start = blank();
     nextCard(start, 'k02');
     const { state, events } = landOn(start, 'kabar-2'); // rolls past Gajian once, then goes back over it
-    expect(state.players[0]).toMatchObject({ position: tileIndex('jakarta'), cash: 1350 });
+    expect(state.players[0]).toMatchObject({ position: tileIndex('jakarta'), cash: 1400 });
     expect(events).toContainEqual({ type: 'tokenMoved', seat: 0, from: 2, to: 35, steps: -3, by: 'card' });
   });
 

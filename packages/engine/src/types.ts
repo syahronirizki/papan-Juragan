@@ -79,6 +79,8 @@ export interface Player {
   gaveUp?: true;
   /** Has passed or reached Gajian, in a mode where that allows building everywhere. */
   lapped?: true;
+  /** Still to be paid back to the bank. */
+  loan?: number;
 }
 
 export interface TileState {
@@ -171,7 +173,7 @@ type SimpleMove =
   | { type: 'roll' | 'payJam' | 'usePass' | 'endTurn' }
   | { type: 'fly' | 'build' | 'sell' | 'mortgage' | 'redeem' | 'freeBuild'; tile: number }
   | { type: 'buy' | 'decline' | 'pass' | 'bookFlight' | 'skipFlight' | 'taxFixed' | 'taxShare' }
-  | { type: 'acceptTrade' | 'rejectTrade' | 'cancelTrade' | 'settleDebt' };
+  | { type: 'acceptTrade' | 'rejectTrade' | 'cancelTrade' | 'settleDebt' | 'borrow' | 'repay' };
 /** What a player can ask for. Giving up is not among the options, so that no bot and no clock ever picks it: see `mayGiveUp`. */
 export type Move = SimpleMove | { type: 'giveUp' } | { type: 'bid'; amount: number } | { type: 'offerTrade'; to: Seat; give: Goods; get: Goods };
 export type Action = Move & { seat: Seat };
@@ -194,10 +196,10 @@ export type GameEvent =
   | { type: 'bidPassed'; seat: Seat; tile: number }
   | { type: 'auctionEnded'; seat: Seat | null; tile: number; amount: number }
   | { type: 'cardDrawn'; seat: Seat; card: string }
-  /** Card money from the bank. */
-  | { type: 'received'; seat: Seat; amount: number }
-  /** To another player, or into the pot when `to` is null. */
-  | ({ type: 'paid' } & Debt)
+  /** From the bank: for a card, or borrowed, and then `loan` is what has to be paid back. */
+  | { type: 'received'; seat: Seat; amount: number; loan?: number }
+  /** To another player, or into the pot when `to` is null. With `loan` it pays back what was borrowed: that goes to the bank, and this much is left. */
+  | ({ type: 'paid'; loan?: number } & Debt)
   | { type: 'potCollected'; seat: Seat; amount: number }
   | { type: 'jammed'; seat: Seat }
   | { type: 'jamRollFailed'; seat: Seat; left: number }

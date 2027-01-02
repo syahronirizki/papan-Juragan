@@ -20,7 +20,7 @@ export const moveSchema = z.discriminatedUnion('type', [
   z.strictObject({
     type: z.literal([
       'roll', 'payJam', 'usePass', 'endTurn', 'buy', 'decline', 'pass', 'bookFlight', 'skipFlight',
-      'acceptTrade', 'rejectTrade', 'cancelTrade', 'settleDebt', 'taxFixed', 'taxShare', 'giveUp',
+      'acceptTrade', 'rejectTrade', 'cancelTrade', 'settleDebt', 'borrow', 'repay', 'taxFixed', 'taxShare', 'giveUp',
     ]),
   }),
   z.strictObject({ type: z.literal(['fly', 'build', 'sell', 'mortgage', 'redeem', 'freeBuild']), tile }),
@@ -81,6 +81,7 @@ export const matchSchema = z.object({
       out: whole.nullable(),
       gaveUp: z.literal(true).optional(),
       lapped: z.literal(true).optional(),
+      loan: whole.optional(),
     }),
   ),
   tiles: z.array(z.object({ owner: seat.nullable(), level: whole, mortgaged: z.boolean(), feePaid: z.literal(true).optional() })),
@@ -109,9 +110,12 @@ export const eventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('auctionEnded'), seat: seat.nullable(), tile, amount: whole }),
   z.object({ type: z.literal(['bought', 'bidPlaced', 'mortgaged', 'redeemed']), seat, tile, amount: whole }),
   z.object({ type: z.literal('bidPassed'), seat, tile }),
-  z.object({ type: z.literal(['salaryPaid', 'received', 'potCollected']), seat, amount: whole }),
+  z.object({ type: z.literal(['salaryPaid', 'potCollected']), seat, amount: whole }),
+  // A page from before 1.0.17 does not know `loan` here. It leaves it out, and then this is money from the bank and to the bank.
+  z.object({ type: z.literal('received'), seat, amount: whole, loan: whole.optional() }),
   z.object({ type: z.literal('cardDrawn'), seat, card: z.string() }),
-  z.object({ type: z.literal(['paid', 'debtStarted']), ...debt }),
+  z.object({ type: z.literal('paid'), ...debt, loan: whole.optional() }),
+  z.object({ type: z.literal('debtStarted'), ...debt }),
   z.object({ type: z.literal(['jammed', 'flightBooked', 'flightCancelled']), seat }),
   z.object({ type: z.literal('jamRollFailed'), seat, left: whole }),
   z.object({ type: z.literal('jamLeft'), seat, how: z.enum(['fee', 'pass', 'doubles']) }),

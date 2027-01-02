@@ -17,7 +17,7 @@ function fromBank(event: GameEvent, mode: ModeId): number {
     case 'redeemed':
       return -event.amount;
     case 'paid':
-      return event.to === null && mode === 'klasik' ? -event.amount : 0;
+      return event.to === null && (mode === 'klasik' || event.loan !== undefined) ? -event.amount : 0;
     case 'bankrupt':
       return event.to === null && mode === 'klasik' ? -event.cash : 0;
     default:
@@ -34,6 +34,7 @@ function must(condition: boolean, what: string): void {
 
 function check(state: MatchState): void {
   for (const { cash } of state.players) must(Number.isInteger(cash) && cash >= 0, `cash is ${cash}`);
+  for (const { loan, out } of state.players) must(loan === undefined || (Number.isInteger(loan) && loan > 0 && loan <= 720 && out === null && state.mode !== 'klasik'), `loan is ${loan}`);
   state.tiles.forEach(({ owner, level, mortgaged }, index) => {
     must(level >= 0 && level <= (TILES[index]!.type === 'city' ? rulesOf(state.mode).maxLevel : 0), `level ${level} on tile ${index}`);
     must(!mortgaged || level === 0, `mortgaged with buildings on tile ${index}`);
@@ -93,13 +94,16 @@ describe('random legal play', () => {
   it('only changes the total through the bank, and never breaks the state', () => {
     let finished = 0;
     const gaveUp = new Set<ModeId>();
+    const loans = { borrow: 0, repay: 0 };
     for (let seed = 0; seed < 120; seed++) {
       const { end, actions } = randomMatch(seed);
       if (end.step.type === 'over') finished++;
       if (actions.some(({ type }) => type === 'giveUp')) gaveUp.add(end.mode);
+      for (const { type } of actions) if (type === 'borrow' || type === 'repay') loans[type]++;
     }
     expect(finished).toBeGreaterThan(20);
     expect(gaveUp.size).toBe(4); // it happened in every mode
+    expect(Math.min(loans.borrow, loans.repay)).toBeGreaterThan(20);
   }, 60_000);
 
   it('replays to the identical state from the same seed and actions', () => {

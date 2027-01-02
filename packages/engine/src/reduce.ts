@@ -6,6 +6,7 @@ import {
   freeBuilds,
   isLegal,
   legalActions,
+  loanFor,
   mortgageValue,
   nextBid,
   redeemPrice,
@@ -13,6 +14,7 @@ import {
   solventSeats,
   standings,
   taxFor,
+  toRepay,
   transferFee,
 } from './rules.ts';
 import type { Action, CityTile, Debt, DeckId, GameEvent, MatchState, ModeId, Opening, Player, Result, Rolls, Seat, Step, Tile, Trade } from './types.ts';
@@ -196,6 +198,11 @@ function apply(g: Game, action: Action, rolls: Rolls): void {
     }
     case 'settleDebt':
       return settle(g, seat);
+    case 'borrow':
+      borrow(g, seat);
+      return advance(g);
+    case 'repay':
+      return repay(g, seat, player.loan!);
     case 'giveUp':
       bankrupt(g, seat, s.step.type === 'debt' ? s.debts[0]!.to : null, true);
       return solventSeats(s).length === 1 ? finish(g, 'lastStanding') : advance(g);
@@ -318,6 +325,7 @@ function moveForward(g: Game, steps: number, by: 'dice' | 'card' | 'flight'): vo
     player.cash += salary;
     if (buildAfterLap) player.lapped = true;
     g.events.push({ type: 'salaryPaid', seat: s.turn, amount: salary });
+    repay(g, s.turn, salary * RULES.loanHold);
   }
   land(g);
 }
@@ -498,12 +506,37 @@ function raise(g: Game, seat: Seat, how: 'sell' | 'mortgage', index: number): vo
   }
 }
 
-/** Sells buildings, then mortgages, cheapest first, until the debt can be paid or nothing is left. */
+/** Borrows what is missing for the debt. */
+function borrow(g: Game, seat: Seat): void {
+  const amount = loanFor(g.s, seat);
+  const loan = toRepay(amount);
+  const player = g.s.players[seat]!;
+  player.cash += amount;
+  player.loan = loan;
+  g.events.push({ type: 'received', seat, amount, loan });
+}
+
+/** Pays this much of the loan back to the bank, or less when less is owed or there. Without a loan nothing happens. */
+function repay(g: Game, seat: Seat, most: number): void {
+  const player = g.s.players[seat]!;
+  const { loan = 0, cash } = player;
+  const amount = Math.min(most, loan, cash);
+  if (amount === 0) return;
+  player.cash -= amount;
+  player.loan = loan - amount;
+  if (player.loan === 0) delete player.loan;
+  g.events.push({ type: 'paid', seat, to: null, amount, reason: 'interest', loan: loan - amount });
+}
+
+/** Sells buildings, then mortgages, cheapest first, until the debt can be paid or nothing is left. Only then it borrows, if that is enough. */
 function settle(g: Game, seat: Seat): void {
   const { s } = g;
   while (s.players[seat]!.cash < s.debts[0]!.amount) {
     const sale = cheapest(s, seat, 'sell') ?? cheapest(s, seat, 'mortgage');
-    if (sale === undefined) break;
+    if (sale === undefined) {
+      if (loanFor(s, seat) > 0) borrow(g, seat);
+      break;
+    }
     raise(g, seat, sale.type, sale.tile);
   }
   advance(g);
@@ -522,6 +555,8 @@ function bankrupt(g: Game, seat: Seat, to: Seat | null, gaveUp = false): void {
   const full = rulesOf(s.mode).fullBankruptcy;
   const tiles = s.tiles.flatMap(({ owner }, index) => (owner === seat ? [index] : []));
   if (full) for (const index of tiles) if (s.tiles[index]!.level > 0) sellDown(g, seat, index, 0);
+  repay(g, seat, Infinity);
+  delete player.loan;
   const fee = to === null ? 0 : transferFee(s, tiles);
   g.events.push({ type: 'bankrupt', seat, to, cash: player.cash, tiles, ...(gaveUp && { gaveUp }) });
   if (to === null) toBank(s, player.cash);

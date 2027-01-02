@@ -158,11 +158,11 @@ function fingerprint(mode: ModeId, tiles?: number): string {
 }
 
 // Taken from 1.0.5 before Klasik was added, and for Klasik on 36 tiles from 1.0.9: a match that began before 1.0.10 has those, and goes on with them.
-// Whoever changes these modes or the bots on purpose takes new ones, as 1.0.14 did for Normal.
+// Whoever changes these modes or the bots on purpose takes new ones, as 1.0.14 did for Normal, and 1.0.17 for the three with a higher Gaji and loans.
 it.each([
-  ['cepat', '7325ffc8'],
-  ['normal', 'b292d11f'],
-  ['tuntas', 'f81bd0bc'],
+  ['cepat', '13a7f9db'],
+  ['normal', 'eee93d56'],
+  ['tuntas', '93e5cd3b'],
   ['klasik', 'd1a43c6e', 36],
 ] as [ModeId, string, number?][])('%s is played exactly as before', (mode, before, tiles) => {
   expect(fingerprint(mode, tiles)).toBe(before);

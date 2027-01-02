@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { defaultMove, legalActions, netWorth, rentFor, tileIndex, waitingFor } from '../src/index.ts';
 import type { Goods, MatchState, Seat } from '../src/index.ts';
-import { blank, dice, landOn, nextCard, own, play, refuse, tile, types } from './helpers.ts';
+import { blank, dice, landOn, nextCard, noLoans, own, play, refuse, tile, types } from './helpers.ts';
 
 const at = tileIndex;
 const cash = (state: MatchState) => state.players.map((p) => p.cash);
@@ -273,6 +273,8 @@ describe('trade', () => {
 });
 
 describe('debt', () => {
+  noLoans();
+
   /** Seat 0 has 20 cash and owes seat 1 the 110 rent of Padang with a Warung. */
   const owing = (players = 2, ...tiles: string[]) => {
     const start = blank(players);
@@ -367,6 +369,8 @@ describe('debt', () => {
 });
 
 describe('the end of a match', () => {
+  noLoans();
+
   it('comes when one solvent player is left', () => {
     const start = blank(2);
     start.players[0]!.cash = 5;
