@@ -41,6 +41,23 @@ function goBack(): void {
   document.querySelector<HTMLElement>('.screen [data-key=leave]')?.focus({ focusVisible: true });
 }
 
+/**
+ * An enlarged page stays enlarged while the phone turns, and then half of the buttons are off the screen. So for a
+ * moment it may not be larger than it is, until the phone has turned. After that two fingers can enlarge it again.
+ */
+const meta = document.querySelector<HTMLMetaElement>('meta[name=viewport]')!;
+const usual = meta.content;
+function upTo(scale: number): void {
+  meta.content = `${usual}, maximum-scale=${scale}`;
+  document.body.style.minHeight = `${scale}px`; // Chrome looks at the new limit only when something moves. The page is taller than that anyway
+}
+let turning: ReturnType<typeof setTimeout> | undefined;
+matchMedia('(orientation: portrait)').addEventListener('change', () => {
+  upTo(1);
+  clearTimeout(turning);
+  turning = setTimeout(upTo, 500, 5); // as far as browsers go by themselves
+});
+
 listenKeys(perform, () => view.value.screen === 'plaza', walk);
 followLink();
 effect(() => void document.documentElement.classList.toggle('calm', calm.value));

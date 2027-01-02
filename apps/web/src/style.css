@@ -688,6 +688,8 @@ input[type='checkbox'],
   position: fixed;
   inset: 0;
   pointer-events: none;
+  /* Two fingers are for the board. If one of them met a panel, the browser would enlarge the page instead. */
+  touch-action: pan-x pan-y;
 }
 
 .hud > * {
