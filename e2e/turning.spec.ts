@@ -44,7 +44,7 @@ const middle = async (element: Locator): Promise<[number, number]> => {
   return [x + width / 2, y + height / 2];
 };
 
-/** Every button, field and panel that can be seen, with its place on the screen as a person sees it. */
+/** Every button, field and panel that can be seen, with its place on the screen as a person sees it. Numbers are left out, because clocks run on. */
 const places = (page: Page) =>
   page.evaluate(() => {
     const { scale, offsetLeft, offsetTop } = visualViewport!;
@@ -52,7 +52,7 @@ const places = (page: Page) =>
       .filter((element) => element.checkVisibility({ visibilityProperty: true }))
       .map((element) => {
         const { left, top, width, height } = element.getBoundingClientRect();
-        return `${element.tagName} ${element.className || element.id} "${(element.ariaLabel || element.textContent!).trim().slice(0, 20)}": ${[left - offsetLeft, top - offsetTop, width, height].map((n) => Math.round(n * scale)).join(' ')}`;
+        return `${element.tagName} ${element.className || element.id} "${(element.ariaLabel || element.textContent!).trim().slice(0, 20).replace(/\d+/g, '…')}": ${[left - offsetLeft, top - offsetTop, width, height].map((n) => Math.round(n * scale)).join(' ')}`;
       });
   });
 
