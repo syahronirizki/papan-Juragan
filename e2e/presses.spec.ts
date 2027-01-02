@@ -2,7 +2,7 @@
 import { publicView, type GameEvent, type PublicState } from '@juragan/engine';
 import type { Page } from '@playwright/test';
 import './debug';
-import { ending, enter, heard, ME, meIn, moment, say, SEATS, show, snapshotOf } from './fake';
+import { comeBack, die, ending, enter, heard, ME, meIn, moment, rejoined, say, SEATS, show, snapshotOf } from './fake';
 import { expect, test } from './fixtures';
 import { create, join, offered, open, pair, press, settled } from './play';
 
@@ -22,6 +22,29 @@ async function slow(page: Page): Promise<(milliseconds: number) => void> {
   });
   return (milliseconds) => void (wait = milliseconds);
 }
+
+// ---------------------------------------------------------------- A line that dies
+
+test('AC-10.6 a move on a line that died without a word: it says so, connects again within seconds and sends the move again', async ({ page }) => {
+  await enter(page, snapshotOf(ROLL, { seats: people }));
+  await settled(page);
+  await heard(page);
+  const roll = page.locator('[data-move=roll]');
+  await die(page);
+  const pressed = Date.now();
+  await roll.click();
+  await page.waitForTimeout(500);
+  await expect(notice(page)).toHaveText(''); // most answers take less than a second
+  await expect(notice(page)).toHaveText('Masih mengirim…', { timeout: 2500 });
+  await expect(notice(page)).toHaveText('Sambungan terputus. Mencoba lagi…', { timeout: 8000 });
+  await rejoined(page, snapshotOf(ROLL, { seats: people }));
+  expect(Date.now() - pressed).toBeLessThan(12_000); // 6 seconds and the next try, with time to spare for a busy computer
+  expect(await heard(page)).toEqual([expect.objectContaining({ t: 'action', revision: ROLL.revision, move: { type: 'roll' } })]);
+  await expect(notice(page)).toHaveText('Masih mengirim…'); // now it is on its way again
+  await expect(roll).toHaveAttribute('aria-disabled', 'true');
+  await say(page, { t: 'events', events: [], match: { ...ROLL, revision: ROLL.revision + 1 }, clock: null, now: 0 });
+  await expect(notice(page)).toHaveText('');
+});
 
 // ---------------------------------------------------------------- An auction
 
@@ -54,6 +77,46 @@ test('in an auction the button waits for the answer to its own press, whoever bi
   await pass.click();
   await tell(page, { type: 'auction', tile: tile + 1, bid: 0, bidder: null, active }, [{ type: 'auctionEnded', seat: other, tile, amount: bid }, { type: 'auctionStarted', tile: tile + 1, seats: active }], 4);
   await expect(pass).not.toHaveAttribute('aria-disabled');
+});
+
+test('AC-10.6 a bid is sent again after the line broke, also when somebody else bid in the meantime', async ({ page }) => {
+  /** The same auction, a little later. */
+  const later = (revision: number, step: Partial<typeof AUCTION.step>) => snapshotOf({ ...AUCTION, revision: AUCTION.revision + revision, step: { ...AUCTION.step, ...step } as PublicState['step'] }, { seats: people });
+  await enter(page, snapshotOf(AUCTION, { seats: people }));
+  await settled(page);
+  await heard(page);
+  const button = page.locator('[data-move=bid]');
+  await page.locator('#bid').fill(String(bid + 100));
+  await button.click();
+  const [first] = await heard(page);
+  expect(first).toEqual(expect.objectContaining({ t: 'action', move: { type: 'bid', amount: bid + 100 } }));
+  await comeBack(page, later(1, { bid: bid + 20, bidder: other }));
+  expect(await heard(page)).toEqual([first]);
+  await expect(button).toHaveAttribute('aria-disabled', 'true'); // its answer is still to come
+
+  // It counted, and only the answer got lost: nothing to send, and nobody has to wait.
+  await comeBack(page, later(2, { bid: bid + 100, bidder: mine }));
+  expect(await heard(page)).toEqual([]);
+  await expect(notice(page)).toHaveText('');
+  await comeBack(page, later(3, { bid: bid + 120, bidder: other }));
+  await settled(page, AUCTION.revision + 3);
+
+  // Somebody else bid more: it says why it does not count, and the next press is free.
+  await page.locator('#bid').fill(String(bid + 140));
+  await button.click();
+  await heard(page);
+  await comeBack(page, later(4, { bid: bid + 200, bidder: other }));
+  expect(await heard(page)).toEqual([]);
+  await expect(notice(page)).toHaveText(FIRST);
+  await expect(button).not.toHaveAttribute('aria-disabled');
+
+  // An auction for another tile has nothing to do with it.
+  await button.click();
+  await heard(page);
+  await comeBack(page, later(5, { tile: tile + 1, bid: 0, bidder: null }));
+  expect(await heard(page)).toEqual([]);
+  await expect(notice(page)).toHaveText('');
+  await expect(page.locator('[data-move=pass]')).not.toHaveAttribute('aria-disabled');
 });
 
 test('a bid that came too late is answered with the reason, until the next press', async ({ page }) => {

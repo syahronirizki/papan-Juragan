@@ -38,6 +38,14 @@ export const deadline = signal<number | null>(null);
 export const allowed = signal(0);
 /** The action the server has not answered yet. */
 export const unanswered = signal<ActionMessage | null>(null);
+/** It has been on its way for so long that somebody may wonder whether it was heard. Most answers take less than a second. */
+export const late = signal(false);
+effect(() => {
+  late.value = false;
+  if (!unanswered.value) return;
+  const timer = setTimeout(() => (late.value = true), 1500);
+  return () => clearTimeout(timer);
+});
 
 /** The match as the board shows it. It trails the server for as long as the board plays what happened. */
 export const shown = signal<PublicState | null>(null);
@@ -463,9 +471,9 @@ function take(snapshot: Snapshot): void {
   if (snapshot.phase !== 'results') again.value = false;
   const isNews = snapshot.match?.revision !== room.value?.match?.revision || (snapshot.match !== null && !shown.value);
   if (isNews) queue.skip(); // while the seats of the old match are still there: whoever left is not in the new room
+  caughtUp(room.value?.match ?? null, snapshot.match);
   room.value = snapshot;
   tick(snapshot);
-  answered(snapshot.match);
   if (!isNews) return;
   lastRoll.value = lastCard.value = null; // nobody tells what was thrown or drawn in between
   log.value = [];
@@ -487,6 +495,19 @@ function answered(match: PublicState | null): void {
   if (match?.revision !== unanswered.value?.revision) unanswered.value = null;
 }
 
+/**
+ * The same, when nobody told what happened in between. What was meant for an auction still counts while that auction
+ * waits for us. Only a bid above the current one is open: the server says nothing about what it has done already.
+ */
+function caughtUp(before: PublicState | null, match: PublicState | null): void {
+  const move = unanswered.value?.move;
+  if (before?.step.type === 'auction' && match?.step.type === 'auction' && before.step.tile === match.step.tile && isMine(match)) {
+    if (move?.type === 'pass' || (move?.type === 'bid' && move.amount > match.step.bid)) return;
+    if (move?.type === 'bid') problem.value = 'outbid';
+  }
+  answered(match);
+}
+
 export function send(message: ClientMessageInput): void {
   connection?.send(JSON.stringify(message));
 }
@@ -505,6 +526,7 @@ export function act(move: Move): void {
   problem.value = null;
   unanswered.value = { t: 'action', id: `${match.revision}-${actions++}`, revision: match.revision, move };
   send(unanswered.value);
+  connection?.ask(); // a line that died without a word is noticed now, and not when the time has run out
 }
 
 // ---------------------------------------------------------------- What follows from the room

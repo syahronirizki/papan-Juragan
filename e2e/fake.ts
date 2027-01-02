@@ -50,15 +50,22 @@ export async function serve(page: Page): Promise<void> {
     class Socket extends EventTarget {
       static OPEN = 1;
       readyState = 0;
+      dead = false;
       constructor() {
         super();
-        Object.assign(window, { heard, say: (message: unknown) => this.dispatchEvent(new MessageEvent('message', { data: JSON.stringify(message) })) });
+        Object.assign(window, {
+          heard,
+          say: (message: unknown) => this.dispatchEvent(new MessageEvent('message', { data: JSON.stringify(message) })),
+          drop: () => this.dispatchEvent(new CloseEvent('close', { code: 1006 })),
+          die: () => void (this.dead = true),
+        });
         setTimeout(() => {
           this.readyState = 1;
           this.dispatchEvent(new Event('open'));
         });
       }
       send(text: string) {
+        if (this.dead) return;
         if (text !== 'ping') heard.push(JSON.parse(text));
         else queueMicrotask(() => this.dispatchEvent(new MessageEvent('message', { data: 'pong' }))); // never before it was sent
       }
@@ -68,9 +75,25 @@ export async function serve(page: Page): Promise<void> {
   });
 }
 
-type Fake = { say(message: ServerMessage): void; heard: ClientMessageInput[] };
+type Fake = { say(message: ServerMessage): void; drop(): void; die(): void; heard: ClientMessageInput[] };
 export const say = (page: Page, message: ServerMessage) => page.evaluate((message) => (window as unknown as Fake).say(message), message);
 export const heard = (page: Page) => page.evaluate(() => (window as unknown as Fake).heard.splice(0));
+
+/** Nothing gets through any more, and the page is not told. */
+export const die = (page: Page) => page.evaluate(() => (window as unknown as Fake).die());
+
+/** The line breaks, and the page comes back by itself to a match that went on until here. */
+export async function comeBack(page: Page, snapshot: Snapshot): Promise<void> {
+  await page.evaluate(() => (window as unknown as Fake).drop());
+  await rejoined(page, snapshot);
+}
+
+/** The page has connected again by itself, and is told how the match stands. */
+export async function rejoined(page: Page, snapshot: Snapshot): Promise<void> {
+  await page.waitForFunction(() => (window as unknown as Fake).heard.some(({ t }) => t === 'hello'));
+  await heard(page);
+  await say(page, { t: 'welcome', seat: ME, token: '0'.repeat(32), snapshot });
+}
 
 export function snapshotOf(match: PublicState | null, more: Partial<Snapshot> = {}): Snapshot {
   return { phase: 'playing', mode: 'cepat', host: ME, seats: SEATS.slice(0, match?.players.length ?? 4), match, highlights: null, pausesLeft: 2, clock: null, now: 0, payments: [], ...more };

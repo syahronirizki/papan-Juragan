@@ -118,17 +118,72 @@ describe('connection', () => {
     expect(count()).toBe(2);
   });
 
-  it('notices a connection that died without a word', () => {
+  it('notices a connection that died without a word within 16 seconds', () => {
     last().open();
-    const { length } = last().sent;
-    vi.advanceTimersByTime(20_000);
-    expect(last().sent.slice(length)).toEqual(['ping']);
+    last().say('welcome');
+    vi.advanceTimersByTime(10_000);
+    expect(last().sent).toEqual(['ping']);
     last().say('pong');
-    vi.advanceTimersByTime(19_000);
+    vi.advanceTimersByTime(9000);
     expect(count()).toBe(1);
-    expect(log).toEqual(['opened']); // the answer is nobody else's business
-    vi.advanceTimersByTime(12_000);
-    expect(log).toEqual(['opened', 'lost']);
+    expect(log).toEqual(['opened', 'welcome']); // the answer is nobody else's business
+    vi.advanceTimersByTime(6900);
+    expect(log).toEqual(['opened', 'welcome']);
+    vi.advanceTimersByTime(200);
+    expect(log).toEqual(['opened', 'welcome', 'lost']);
+  });
+
+  it('notices it within 6 seconds when it is asked, which a move does', () => {
+    last().open();
+    last().say('welcome');
+    vi.advanceTimersByTime(3000);
+    connection.ask();
+    expect(last().sent).toEqual(['ping']);
+    vi.advanceTimersByTime(5900); // the slowest answer on a poor line took 5.4 seconds
+    expect(log).toEqual(['opened', 'welcome']);
+    vi.advanceTimersByTime(200);
+    expect(log).toEqual(['opened', 'welcome', 'lost']);
+    vi.advanceTimersByTime(600);
+    expect(count()).toBe(2);
+  });
+
+  it('gives the first message more time, because that one may hold a whole match', () => {
+    last().open();
+    connection.ask();
+    vi.advanceTimersByTime(19_000);
+    expect(log).toEqual(['opened']);
+    last().say('welcome');
+    connection.ask();
+    vi.advanceTimersByTime(6100);
+    expect(log).toEqual(['opened', 'welcome', 'lost']);
+    // And again after every new connection.
+    vi.advanceTimersByTime(600);
+    last().open();
+    vi.advanceTimersByTime(29_000);
+    expect(log).toEqual(['opened', 'welcome', 'lost', 'opened']);
+    vi.advanceTimersByTime(1100);
+    expect(log.at(-1)).toBe('lost');
+  });
+
+  it('does not wait forever for a socket that stays halfway closed', () => {
+    last().open();
+    last().say('welcome');
+    last().readyState = 2;
+    vi.advanceTimersByTime(16_100);
+    expect(log).toEqual(['opened', 'welcome', 'lost']);
+  });
+
+  it('does not put off the next try when it is asked without a connection', () => {
+    last().open();
+    last().say('welcome');
+    last().end(1006);
+    connection.ask();
+    vi.advanceTimersByTime(600);
+    expect(count()).toBe(2);
+    connection.ask(); // not open yet
+    vi.advanceTimersByTime(10_100);
+    expect(count()).toBeGreaterThan(1);
+    expect(log.filter((entry) => entry === 'lost')).toHaveLength(2);
   });
 
   it('checks the connection when the page is looked at again (AC-10.7)', () => {

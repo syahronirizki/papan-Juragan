@@ -80,6 +80,7 @@ const id = {
   // ---- Connection
   connecting: 'Menyambung…',
   reconnecting: 'Sambungan terputus. Mencoba lagi…',
+  stillSending: 'Masih mengirim…',
   badCode: 'Kode terdiri dari 5 huruf atau angka. Periksa lagi.',
   notFound: 'Ruangan tidak ditemukan. Periksa kodenya atau buat ruangan baru.',
   lost: 'Sambungan terputus. Masuk lagi dengan kode yang sama.',
@@ -610,6 +611,7 @@ const en: Record<TextKey, string> = {
 
   connecting: 'Connecting…',
   reconnecting: 'Connection lost. Trying again…',
+  stillSending: 'Still sending…',
   badCode: 'A code has 5 letters or digits. Check it again.',
   notFound: 'Room not found. Check the code or create a new room.',
   lost: 'Connection lost. Join again with the same code.',

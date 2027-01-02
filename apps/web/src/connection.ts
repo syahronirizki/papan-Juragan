@@ -14,9 +14,13 @@ const FINAL = new Set<number>([CLOSE.badMessage, CLOSE.removed, CLOSE.roomNotFou
 const FIRST_WAIT = 500;
 const LONGEST_WAIT = 15_000;
 /** After this much silence, ask whether anyone is there. The server answers a ping without waking the room. */
-const QUIET = 20_000;
-/** For an answer, or for a socket to open. */
-const PATIENCE = 10_000;
+const QUIET = 10_000;
+/** For a socket to open. */
+const OPENING = 10_000;
+/** For an answer. On a poor line the slowest of 953 took 5.4 seconds. */
+const PATIENCE = 6000;
+/** For the first one after a ping, because that one may hold a whole match: up to 30 kB. */
+const FIRST_PATIENCE = 20_000;
 
 export class Connection {
   readonly #url: string;
@@ -24,6 +28,8 @@ export class Connection {
   readonly #listeners = new AbortController();
   #socket: WebSocket | null = null;
   #tries = 0;
+  /** This socket has brought something already. */
+  #heard = false;
   /** Only ever waits for one thing: the next try, the next ping, or an answer. */
   #timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -44,6 +50,11 @@ export class Connection {
     return true;
   }
 
+  /** Is anyone there? Without an answer the connection counts as gone, and a new one is made. */
+  ask(): void {
+    if (this.#socket?.readyState === WebSocket.OPEN) this.#ping(); // otherwise whatever it is waiting for now goes on
+  }
+
   close(): void {
     this.#listeners.abort();
     clearTimeout(this.#timer);
@@ -54,7 +65,8 @@ export class Connection {
 
   #connect(): void {
     const socket = (this.#socket = new WebSocket(this.#url));
-    this.#after(PATIENCE, () => this.#lose());
+    this.#heard = false;
+    this.#after(OPENING, () => this.#lose());
     socket.addEventListener('open', () => {
       if (socket !== this.#socket) return;
       this.#listen();
@@ -63,6 +75,7 @@ export class Connection {
     socket.addEventListener('message', ({ data }) => {
       if (socket !== this.#socket) return;
       this.#tries = 0;
+      this.#heard = true;
       this.#listen();
       if (data !== 'pong') this.#handlers.message(String(data));
     });
@@ -80,13 +93,13 @@ export class Connection {
 
   #ping(): void {
     this.send('ping');
-    this.#after(PATIENCE, () => this.#lose());
+    this.#after(this.#heard ? PATIENCE : FIRST_PATIENCE, () => this.#lose());
   }
 
   /** Something changed around us: make sure the connection is there, now. */
   #check(): void {
     if (!this.#socket) this.#connect();
-    else if (this.#socket.readyState === WebSocket.OPEN) this.#ping();
+    else this.ask();
   }
 
   #lose(): void {

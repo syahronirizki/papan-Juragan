@@ -5,7 +5,7 @@ import type { ComponentChildren, TargetedPointerEvent } from 'preact';
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { PLAYER_COLORS } from './colors';
 import { money, t } from './i18n';
-import { allowed, called, deadline, myself, nameOf, problem, readerOf, room, seatInfo, status } from './room';
+import { allowed, called, deadline, late, myself, nameOf, problem, readerOf, room, seatInfo, status } from './room';
 import { PATTERNS, REGIONS as REGION_IDS, type Region } from './scene/layout';
 import { close } from './screen';
 import { calm, settings, type Action } from './settings';
@@ -292,7 +292,7 @@ export const BackToMatch = () => (called.value ? <Main timed onPress={close}>{`$
 
 /** How the connection is doing, or what went wrong. Empty most of the time, but always there, so that it is read aloud. */
 export function Notice() {
-  const text = status.value === 'connecting' ? t('connecting') : status.value === 'lost' ? t('reconnecting') : problem.value && t(problem.value);
+  const text = status.value === 'connecting' ? t('connecting') : status.value === 'lost' ? t('reconnecting') : late.value ? t('stillSending') : problem.value && t(problem.value);
   return (
     <p class="notice" role="status">
       {text}
