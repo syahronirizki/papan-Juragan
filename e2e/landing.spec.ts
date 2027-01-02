@@ -76,22 +76,19 @@ for (const [width, height] of [[360, 640], [640, 360], [768, 1024], [1366, 768]]
     await settled(page);
     // One on each side of the board, and the longest sign there is: after the first lap.
     const sides = [0, 1, 2, 3].map((side) => MOVES.find(({ move, before, events }) => Math.floor(move.to / 9) === side && before.players[move.seat]!.lapped === (side ? true : undefined) && !events.some(({ type }) => type === 'cardDrawn' || (side > 0 && type === 'salaryPaid')) && (side > 0 || move.to < move.from))!);
-    let looked = 0;
     for (const one of sides) {
       const where = TILES[one.move.to]!.name;
+      await expect.poll(async () => (await boxes(page)).length, `${where}: the sign before it is gone`).toBe(0);
       await play(page, one);
       await expect.poll(async () => (await boxes(page)).length, where).toBe(1);
       await page.waitForTimeout(400); // while it opens it is a little too large for a moment
       const free = await page.evaluate(() => window.__juragan.stage.area);
-      const [box] = await boxes(page, one.move.seat);
-      if (!box) continue; // it has been up for long enough
-      looked++;
+      const box = (await boxes(page, one.move.seat))[0]!;
       expect(box.bottom, `${where}: above the head`).toBeLessThanOrEqual(box.head.y + 2);
       expect(box.top, `${where}: in sight`).toBeGreaterThanOrEqual(free.top - 2);
       expect(box.left).toBeLessThan(box.foot.x);
       expect(box.right).toBeGreaterThan(box.foot.x);
     }
-    expect(looked).toBeGreaterThanOrEqual(3);
   });
 
 test('on a phone the sign gives way when people have a lot to say, and nobody\'s words are covered', async ({ newPlayer }) => {
